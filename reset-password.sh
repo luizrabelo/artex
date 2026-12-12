@@ -207,9 +207,28 @@ else
 
   # Credentials for psql in the container: prefer command-line values, then POSTGRES_* in .env,
   # then fall back to the Compose defaults (artex).
+  # Parse .env WITHOUT sourcing it (audit S2): sourcing executes arbitrary
+  # code from a tampered .env and exports every key to child processes. Only
+  # the POSTGRES_* keys below are read, as plain data (optional surrounding
+  # quotes stripped; values may contain '=').
   if [[ -f .env ]]; then
-    # shellcheck disable=SC1091
-    set -a; . ./.env; set +a
+    while IFS='=' read -r env_key env_val || [[ -n "$env_key" ]]; do
+      env_key="${env_key#"${env_key%%[![:space:]]*}"}"; env_key="${env_key%"${env_key##*[![:space:]]}"}"
+      case "$env_key" in
+        "export POSTGRES_USER"|POSTGRES_USER) env_key="POSTGRES_USER" ;;
+        "export POSTGRES_DB"|POSTGRES_DB) env_key="POSTGRES_DB" ;;
+        "export POSTGRES_PASSWORD"|POSTGRES_PASSWORD) env_key="POSTGRES_PASSWORD" ;;
+        *) continue ;;
+      esac
+      env_val="${env_val#"${env_val%%[![:space:]]*}"}"; env_val="${env_val%"${env_val##*[![:space:]]}"}"
+      if [[ ${#env_val} -ge 2 ]]; then
+        case "$env_val" in
+          \"*\") env_val="${env_val:1:-1}" ;;
+          \'*\') env_val="${env_val:1:-1}" ;;
+        esac
+      fi
+      printf -v "$env_key" '%s' "$env_val"
+    done < .env
   fi
   DUSER="${USER:-${POSTGRES_USER:-artex}}"
   DNAME="${DBNAME:-${POSTGRES_DB:-artex}}"
