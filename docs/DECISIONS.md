@@ -65,3 +65,13 @@ First real `go build ./...` + `go vet ./...` + `go test ./...` run
 - **New unit tests:** login throttler + client IP
   (`server/auth_throttle_test.go`), smoke-test env scrub
   (`selfupdate/smoke_env_test.go`).
+- **PG-backed subset** (throwaway `postgres:16-alpine`, `ARTEX_PG_DSN`):
+  auth / notify / finding-traffic / finding-workflow tests pass after a
+  Windows portability fix in the evidence store (directory fsync is
+  unsupported on Windows; `evidence/store.go` now skips the dir sync
+  there) and one test-string alignment (`cannot be read from the
+  current task`).
+- **Docker smoke:** image builds with the pinned layers; container
+  runs as uid 10001 (`artex`); compose stack (Postgres + artex) serves
+  `/api/health` and the auth init/login flow, with the A1 login
+  throttle observed live (5×401 → 429 + `Retry-After`).
