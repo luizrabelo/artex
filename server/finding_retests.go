@@ -150,7 +150,7 @@ func (s *Server) findingRetestTools() []actool.CoreTool {
 					return actool.Errorf(err.Error()), nil
 				}
 				if r == nil {
-					return actool.Errorf("No retest record is associated with the current session. Start a retest from the finding details.")
+					return actool.Errorf("No retest record is associated with the current session. Start a retest from the finding details."), nil
 				}
 				var constraints []db.Constraint
 				f, err := s.m.pg.GetFinding(r.FindingID)

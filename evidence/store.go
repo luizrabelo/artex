@@ -13,6 +13,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -112,6 +113,11 @@ func (s *Store) writeBody(r io.Reader, expectedLength int64, expectedHash string
 		return "", err
 	}
 	defer d.Close()
+	if runtime.GOOS == "windows" {
+		// Directory fsync is unsupported on Windows (Sync fails with access
+		// denied); rename durability there rests on the file sync above.
+		return hash, nil
+	}
 	return hash, d.Sync()
 }
 

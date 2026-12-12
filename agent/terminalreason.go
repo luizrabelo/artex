@@ -61,7 +61,7 @@ func terminalText(ctx context.Context, term *harness.Terminal, tr *runTrace) (st
 		if !ok {
 			short = "cancellation reason unavailable"
 		}
-		stage := "during execution"
+		stage := "execution"
 		switch reason {
 		case harness.ReasonAbortedStreaming:
 			stage = "model response generation"
@@ -113,7 +113,7 @@ func terminalText(ctx context.Context, term *harness.Terminal, tr *runTrace) (st
 		fmt.Fprintf(&b, "- **Tool running at interruption**: `%s` (ran for %s; **no result returned**)\n\n  ```json\n  %s\n  ```\n",
 			tr.name, roundDur(time.Since(tr.at)), firstLine(tr.input, 300))
 	} else {
-		fmt.Fprintf(&b, "- **Last tool before interruption**: `%s` (returned normally)\n", tr.name)
+		fmt.Fprintf(&b, "- **Last tool before interruption**: `%s` (returned successfully)\n", tr.name)
 	}
 	return sum, b.String()
 }

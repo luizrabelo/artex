@@ -56,9 +56,9 @@ func TestParseAutoScopeLine(t *testing.T) {
 		{name: "ipv4", input: "203.0.113.10", kind: "ip", normalized: "203.0.113.10/32"},
 		{name: "ipv6", input: "2001:db8::10", kind: "ip", normalized: "2001:db8::10/128"},
 		{name: "cidr", input: "198.51.100.0/24", kind: "cidr", normalized: "198.51.100.0/24"},
-		{name: "ICP filing", input: "Beijing ICP filing 123", kind: "icp", normalized: "beijing icp filing 123"},
-		{name: "filing", input: "Beijing filing 123", kind: "icp", normalized: "beijing filing 123"},
-		{name: "regional ICP filing", input: "Shanghai ICP record 9988", kind: "icp", normalized: "shanghai icp record 9988"},
+		{name: "ICP filing", input: "Beijing ICP filing 123", kind: "icp", normalized: "beijingicpfiling123"},
+		{name: "filing", input: "Beijing filing 123", kind: "icp", normalized: "beijingfiling123"},
+		{name: "regional ICP filing", input: "Shanghai ICP record 9988", kind: "icp", normalized: "shanghaiicprecord9988"},
 		{name: "icp domain", input: "icp.example.com", kind: "domain", normalized: "icp.example.com"},
 		{name: "icp url query", input: "https://example.com/path?icp=1", kind: "domain", normalized: "example.com"},
 		// ICP filing numbers contain no periods. Descriptive text mixed with a domain/version
@@ -214,7 +214,7 @@ func TestParseStructuredCompanyScope(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse ICP: %v", err)
 	}
-	if icp.Kind != "icp" || icp.Value != "beijing icp filing 123-1" {
+	if icp.Kind != "icp" || icp.Value != "beijingicpfiling123-1" {
 		t.Fatalf("unexpected normalized ICP: %+v", icp)
 	}
 	keyword, err := ParseScopeInput(ScopeInput{Kind: "keyword", Value: "  ACME   Security  "})

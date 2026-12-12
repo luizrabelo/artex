@@ -216,7 +216,7 @@ func TestDeepenFindingCreatesAuditedIntentAndRevivesTask(t *testing.T) {
 	var persistedAudit db.Activity
 	auditCount := 0
 	for _, item := range activity {
-		if item.Worker == "system" && strings.Contains(item.Summary, "User-submitted finding deep-dive intent") {
+		if item.Worker == "system" && strings.Contains(item.Summary, "Manually submitted intent for deeper exploitation") {
 			persistedAudit = item
 			auditCount++
 		}

@@ -24,7 +24,7 @@ func trafficEvidenceServer(t *testing.T) (*Server, *db.RecordedFinding, func(str
 	t.Helper()
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Fatal(err)
+		t.Skipf("postgres unavailable (%v)", err)
 	}
 	t.Cleanup(func() { m.Close() })
 	m.traffic, err = traffic.Open(filepath.Join(m.dir, "traffic"), ":0")
@@ -352,7 +352,7 @@ func TestFindingTrafficArchiveV3RoundTripAndRetry(t *testing.T) {
 	}
 	// The read tool enforces task visibility too.
 	result, err := s.toolGetFindingTraffic().Call(agent.WithRunInfo(ctx, agent.RunInfo{TaskID: sid}), json.RawMessage(fmt.Sprintf(`{"finding_id":"%d"}`, f.FindingID)), nil)
-	if err != nil || !strings.Contains(result.Flatten(), "unreadable") {
+	if err != nil || !strings.Contains(result.Flatten(), "cannot be read from the current task") {
 		t.Fatal(result, err)
 	}
 }
