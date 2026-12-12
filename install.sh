@@ -23,7 +23,19 @@ ensure_docker(){
   case "$(uname -s)" in
     Linux)
       if [ "$(ask 'Install Docker automatically? (y/n)' y)" = y ]; then
-        curl -fsSL https://get.docker.com | sh
+        # Download first and confirm before executing (audit S1): never pipe a
+        # remote script straight into sh. The temp file path and SHA-256 are
+        # shown so the script can be inspected (less) before consenting.
+        local docker_script; docker_script="$(mktemp)"
+        curl -fsSL https://get.docker.com -o "$docker_script" || { rm -f "$docker_script"; die "Failed to download the Docker install script"; }
+        info "Downloaded Docker install script to $docker_script"
+        info "SHA-256: $(sha256sum "$docker_script" | cut -d' ' -f1)"
+        if [ "$(ask 'Execute the downloaded Docker install script? (y/n)' n)" != y ]; then
+          rm -f "$docker_script"
+          die "Skipped. Install Docker manually and re-run ./install.sh"
+        fi
+        sh "$docker_script"
+        rm -f "$docker_script"
         sudo usermod -aG docker "$USER" || true
         ok "Docker installed (log out and back in to use Docker without sudo)"
       else
