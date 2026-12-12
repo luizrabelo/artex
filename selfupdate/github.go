@@ -13,7 +13,14 @@ import (
 // Repo is the release source. It is hard-coded rather than configurable: allowing
 // users who can edit config to change the update source would create a remote-code-
 // execution path, which is unacceptable for a penetration-testing platform.
-const Repo = "Autumn-27/artex"
+//
+// This fork repoints the source from the upstream "Autumn-27/artex" to
+// "luizrabelo/artex" (audit finding F1): binaries built from this fork must never
+// self-update to upstream builds, which would silently discard the translation
+// and audit patches. Trust currently rests on the release's SHA256SUMS
+// (integrity only, no signature); signing releases with a maintainer key is
+// tracked as pre-release work in docs/SECURITY-AUDIT.md.
+const Repo = "luizrabelo/artex"
 
 // latestURL is GitHub's "latest stable release" endpoint, which skips prereleases and drafts.
 const latestURL = "https://api.github.com/repos/" + Repo + "/releases/latest"
