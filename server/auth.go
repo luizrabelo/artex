@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"log"
 	"math/big"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -46,6 +49,19 @@ func validatePassword(pw string) string {
 	return ""
 }
 
+// generateJWTKey returns a fresh 32-character random signing key.
+func generateJWTKey() ([]byte, error) {
+	buf := make([]byte, 32)
+	for i := range buf {
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(keyChars))))
+		if err != nil {
+			return nil, fmt.Errorf("generate jwt key: %w", err)
+		}
+		buf[i] = keyChars[n.Int64()]
+	}
+	return buf, nil
+}
+
 // loadOrCreateJWTKey reads the 32-byte signing key from keyDir/jwt.key. keyDir is
 // the project base dir (next to the executable), NOT the browsable workspace root
 // (dataDir) — the signing key must never be listable/downloadable via the file
@@ -69,19 +85,37 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 	if data, err := os.ReadFile(path); err == nil && len(strings.TrimSpace(string(data))) >= 32 {
 		return []byte(strings.TrimSpace(string(data))), nil
 	}
-	buf := make([]byte, 32)
-	for i := range buf {
-		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(keyChars))))
-		if err != nil {
-			return nil, fmt.Errorf("generate jwt key: %w", err)
-		}
-		buf[i] = keyChars[n.Int64()]
+	buf, err := generateJWTKey()
+	if err != nil {
+		return nil, err
 	}
 	if err := os.WriteFile(path, buf, 0600); err != nil {
 		return nil, fmt.Errorf("write jwt key: %w", err)
 	}
 	log.Printf("[auth] wrote new JWT key to %s", path)
 	return buf, nil
+}
+
+// rotateJWTKey replaces the HS256 signing key with a fresh random one and
+// persists it (0600, via temp-file rename). Every JWT issued under the old
+// key stops verifying immediately — invoked after a password change so a
+// stolen token cannot outlive the credential it was minted from (audit A2).
+func (s *Server) rotateJWTKey() error {
+	newKey, err := generateJWTKey()
+	if err != nil {
+		return err
+	}
+	tmp := s.jwtKeyPath + ".tmp"
+	if err := os.WriteFile(tmp, newKey, 0o600); err != nil {
+		return fmt.Errorf("write rotated jwt key: %w", err)
+	}
+	if err := os.Rename(tmp, s.jwtKeyPath); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("install rotated jwt key: %w", err)
+	}
+	s.jwtKey = newKey
+	log.Printf("[auth] JWT signing key rotated after password change; all previous sessions revoked")
+	return nil
 }
 
 // signJWT issues a 7-day HS256 token for user ARTEX.
@@ -257,7 +291,99 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "Failed to save: "+err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]any{"ok": true})
+	// Revoke every outstanding token (audit A2): rotate the signing key so
+	// JWTs minted before this change — including a stolen one — stop working.
+	if err := s.rotateJWTKey(); err != nil {
+		log.Printf("[auth] JWT key rotation after password change failed: %v", err)
+		writeErr(w, 500, "Password changed, but session revocation failed; restart the server to revoke existing sessions")
+		return
+	}
+	tok, err := signJWT(s.jwtKey)
+	if err != nil {
+		writeErr(w, 500, "Failed to generate token")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "token": tok})
+}
+
+// Login throttling (audit finding A1). The username is fixed and known, so
+// without a brake an attacker can guess passwords online at bcrypt speed.
+// After a few free failures per source IP, further attempts are delayed with
+// exponential backoff (429 + Retry-After) before any password comparison.
+// State is in-memory and per-process: a restart clears it, which is fine —
+// backoff is a speed bump, not a lockout promise. X-Forwarded-For is
+// deliberately ignored (trusting it would let attackers rotate fake IPs);
+// behind a reverse proxy all clients share the proxy's bucket.
+const (
+	loginFreeFailures = 5
+	loginBaseBackoff  = time.Second
+	loginMaxBackoff   = 60 * time.Second
+)
+
+type loginAttemptState struct {
+	failures     int
+	blockedUntil time.Time
+}
+
+type loginThrottler struct {
+	mu   sync.Mutex
+	byIP map[string]*loginAttemptState
+}
+
+var loginThrottle = &loginThrottler{byIP: map[string]*loginAttemptState{}}
+
+func (t *loginThrottler) retryAfter(ip string) time.Duration {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	st := t.byIP[ip]
+	if st == nil {
+		return 0
+	}
+	return time.Until(st.blockedUntil)
+}
+
+func (t *loginThrottler) recordFailure(ip string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	st := t.byIP[ip]
+	if st == nil {
+		st = &loginAttemptState{}
+		t.byIP[ip] = st
+	}
+	st.failures++
+	if st.failures >= loginFreeFailures {
+		shift := st.failures - loginFreeFailures
+		if shift > 6 {
+			shift = 6
+		}
+		d := loginBaseBackoff << shift
+		if d > loginMaxBackoff {
+			d = loginMaxBackoff
+		}
+		st.blockedUntil = time.Now().Add(d)
+	}
+	if len(t.byIP) > 4096 { // opportunistic sweep of expired entries
+		now := time.Now()
+		for k, v := range t.byIP {
+			if v.blockedUntil.Before(now) {
+				delete(t.byIP, k)
+			}
+		}
+	}
+}
+
+func (t *loginThrottler) recordSuccess(ip string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.byIP, ip)
+}
+
+// loginClientIP extracts the source IP from RemoteAddr (never X-Forwarded-For).
+func loginClientIP(r *http.Request) string {
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil && host != "" {
+		return host
+	}
+	return r.RemoteAddr
 }
 
 // POST /api/auth/login — validates username/password and returns a JWT.
@@ -274,7 +400,14 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "Invalid request format")
 		return
 	}
+	clientIP := loginClientIP(r)
+	if wait := loginThrottle.retryAfter(clientIP); wait > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+		writeErr(w, 429, "Too many failed login attempts; try again later")
+		return
+	}
 	if req.Username != "ARTEX" {
+		loginThrottle.recordFailure(clientIP)
 		writeErr(w, 401, "Username or password is incorrect")
 		return
 	}
@@ -288,9 +421,11 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)); err != nil {
+		loginThrottle.recordFailure(clientIP)
 		writeErr(w, 401, "Username or password is incorrect")
 		return
 	}
+	loginThrottle.recordSuccess(clientIP)
 	tok, err := signJWT(s.jwtKey)
 	if err != nil {
 		writeErr(w, 500, "Failed to generate token")
