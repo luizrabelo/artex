@@ -29,9 +29,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # @playwright/cli: provides playwright-cli; verify it is executable with --help after installation.
 # Install playwright (browser management) and use --with-deps to provision Chromium and its system dependencies,
 # so MCP/CLI can run on first launch in the container without downloading a browser.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN npm install -g @playwright/mcp@0.0.87 @playwright/cli@0.1.26 playwright@1.66.0 \
     && playwright-cli --help \
     && playwright install --with-deps chromium \
+    && chmod -R a+rX /ms-playwright \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # Precompiled binary for the corresponding architecture (dist/amd64/artex or dist/arm64/artex)
@@ -42,6 +44,17 @@ COPY dist/${TARGETARCH}/artex /app/artex
 COPY start.sh /app/start.sh
 RUN chmod +x /app/artex /app/start.sh
 COPY skills/ /app/skills/
+# Run as an unprivileged user (audit K1). UID/GID are build args so operators
+# can match the host ownership of the bind-mounted ./data directory, e.g.:
+#   docker build --build-arg ARTEX_UID=$(id -u) --build-arg ARTEX_GID=$(id -g) .
+# /app ownership also lets the in-app updater stage/swap binaries as this user.
+ARG ARTEX_UID=10001
+ARG ARTEX_GID=10001
+RUN groupadd -g ${ARTEX_GID} artex \
+    && useradd -u ${ARTEX_UID} -g artex -m -s /bin/bash artex \
+    && mkdir -p /app/data \
+    && chown -R artex:artex /app
+USER artex
 # Persist data/ (SQLite + jwt.key).
 VOLUME ["/app/data"]
 EXPOSE 8787 8788

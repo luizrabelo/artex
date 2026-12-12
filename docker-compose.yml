@@ -37,8 +37,14 @@ services:
       # proxy with TLS in front. The MITM proxy port stays loopback always.
       - "127.0.0.1:8787:8787"
       - "127.0.0.1:8788:8788"
+    cap_add:
+      # Raw-socket features (nmap SYN scan, ping) for the unprivileged
+      # container user (audit K1); no other capabilities are granted.
+      - NET_RAW
     volumes:
       # Mount the data directory (including jwt.key, SQLite, etc.) at data/ in the project root.
+      # The container runs as uid 10001 by default (see Dockerfile ARTEX_UID);
+      # on Linux, chown ./data to that uid/gid if the container cannot write.
       # This makes it easy to inspect or back up from the host and preserves data across rebuilds.
       - ./data:/app/data
       # Mount the project's skills directory in the container (overriding the image's /app/skills).
