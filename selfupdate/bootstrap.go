@@ -179,6 +179,30 @@ func verifyStaged(p Paths) error {
 	return smokeTest(p.New)
 }
 
+// smokeTestEnv builds a minimal environment for the smoke-test subprocess:
+// only what a bare `-h` invocation needs to start (loader PATH, home/temp
+// locations, locale/timezone). The downloaded binary must never see the
+// operator's full environment, which may hold API keys, tokens, or DSNs
+// (audit finding F2). Comparison is case-insensitive for Windows env blocks.
+func smokeTestEnv() []string {
+	keep := []string{
+		"PATH", "HOME", "USERPROFILE", "SystemRoot",
+		"WINDIR", "TEMP", "TMP", "TMPDIR",
+		"LANG", "LC_ALL", "LC_CTYPE", "TZ",
+	}
+	env := []string{smokeEnv + "=1"}
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		for _, name := range keep {
+			if strings.EqualFold(k, name) {
+				env = append(env, kv)
+				break
+			}
+		}
+	}
+	return env
+}
+
 // smokeTest launches the new binary with -h to verify that it runs on this system.
 // This catches truncated downloads, incorrect architecture (exec format error), and missing dependencies.
 func smokeTest(bin string) error {
@@ -189,7 +213,7 @@ func smokeTest(bin string) error {
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, bin, "-h")
-	cmd.Env = append(os.Environ(), smokeEnv+"=1")
+	cmd.Env = smokeTestEnv()
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
 		return errors.New("smoke test timed out (new binary did not respond)")
