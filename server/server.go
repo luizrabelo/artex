@@ -43,8 +43,8 @@ type Server struct {
 	engine *Engine
 	ctx    context.Context
 
-	skillDir string // root directory for skill subdirectories
-	jwtKey   []byte // HS256 signing key loaded from / generated into dataDir/jwt.key
+	skillDir   string // root directory for skill subdirectories
+	jwtKey     []byte // HS256 signing key loaded from / generated into dataDir/jwt.key
 	jwtKeyPath string // path of the jwt.key file; written on rotation (password change)
 
 	// concMu serializes concurrency-cap decisions (admission + reconcile) so a

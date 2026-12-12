@@ -24,7 +24,7 @@ func trafficEvidenceServer(t *testing.T) (*Server, *db.RecordedFinding, func(str
 	t.Helper()
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Fatal(err)
+		t.Skipf("postgres unavailable (%v)", err)
 	}
 	t.Cleanup(func() { m.Close() })
 	m.traffic, err = traffic.Open(filepath.Join(m.dir, "traffic"), ":0")

@@ -86,7 +86,7 @@ func TestTelegramPackingUsesRuneBudget(t *testing.T) {
 	if kept <= 0 || kept >= len(m.Items) {
 		t.Fatalf("expected only part of the batch to fit, got %d", kept)
 	}
-	if !strings.Contains(text, "continue in the next message") {
+	if !strings.Contains(text, "will be sent in the next message") {
 		t.Fatalf("expected a notice that some items remain:\n%.300s", text)
 	}
 }

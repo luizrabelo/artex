@@ -36,3 +36,32 @@ flagged for the audit / improvements discussion):
   accepting both markers as an improvement.
 - **Publishing:** changes land via branches/PRs (reviewable slices), not
   direct pushes to `main`.
+
+## Post-audit compile/test gate (2026-12-12)
+
+First real `go build ./...` + `go vet ./...` + `go test ./...` run
+(Go 1.26.3, isolated caches in scratch space):
+
+- **Build:** one inherited compile error in the translated tree
+  (`server/finding_retests.go`: a `return actool.Errorf(...)` lost its
+  `, nil` during the ZH->EN slice) — fixed in `fix/compile-fixes`.
+- **`go vet ./...`:** clean.
+- **Tests:** 36 failures classified and addressed in `fix/compile-fixes`:
+  translation regressions fixed in code (quota markers incl. restored
+  Chinese substrings 余额不足/额度不足/额度已用尽/欠费 plus the English
+  balance phrasings; ICP scope detection regained 备案 alongside
+  icp/filing; `skillRelPath` returns slash-normalized paths; terminal
+  summary default stage no longer doubles "during"); AbortCause short
+  texts shortened to the ≤40-rune invariant the tests enforce;
+  test-expectation alignments (terminal wording, ICP normalized forms
+  per the strip-all `NormalizeICP` design, Telegram footer substring,
+  sidequestion estimator fixture size). PG-dependent server fixtures
+  (finding-traffic/workflow/notify) now `Skipf` when no database is
+  configured, matching the repo convention.
+- **Known pre-existing:** 4 sidequestion bounded-compaction tests fail
+  identically on the ancestor tree (blame: import commit) — upstream
+  tests were never CI-gated. Documented rather than recalibrated
+  blindly; compaction-semantics review is separate future work.
+- **New unit tests:** login throttler + client IP
+  (`server/auth_throttle_test.go`), smoke-test env scrub
+  (`selfupdate/smoke_env_test.go`).

@@ -158,7 +158,7 @@ func ParseAutoScopeLine(line string) (ParsedScope, error) {
 	// query in companies.go). Classify such text as a keyword instead.
 	lower := strings.ToLower(raw)
 	if !strings.ContainsAny(raw, ".\uFF0E") &&
-		(strings.Contains(lower, "icp") || strings.Contains(lower, "filing")) {
+		(strings.Contains(lower, "icp") || strings.Contains(lower, "filing") || strings.Contains(raw, "备案")) {
 		return ParseScopeInput(ScopeInput{Kind: "icp", Value: raw})
 	}
 	return ParseScopeInput(ScopeInput{Kind: "keyword", Value: raw})

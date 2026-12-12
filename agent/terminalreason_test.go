@@ -88,7 +88,7 @@ func TestTerminalTextDirectContextCancellationKeepsCause(t *testing.T) {
 	ctx, cancel := context.WithCancelCause(context.Background())
 	cancel(AbortChatStoppedByUser)
 	summary, detail := terminalText(ctx, &harness.Terminal{Err: context.Canceled}, &runTrace{startedAt: time.Now()})
-	if !strings.Contains(summary, "User stopped") || !strings.Contains(detail, "chat_stopped_by_user") {
+	if !strings.Contains(summary, "stopped by user") || !strings.Contains(detail, "chat_stopped_by_user") {
 		t.Fatalf("direct context cancellation lost cause: %q\n%s", summary, detail)
 	}
 	if !strings.Contains(detail, "context_canceled") {
@@ -103,7 +103,7 @@ func TestTerminalTextAbortedPreservesPartialOutput(t *testing.T) {
 		Reason: harness.ReasonAbortedStreaming,
 		Text:   "Partially generated answer",
 	}, &runTrace{startedAt: time.Now()})
-	if !strings.Contains(summary, "User paused") {
+	if !strings.Contains(summary, "paused by user") {
 		t.Fatalf("abort summary lost cause: %q", summary)
 	}
 	if !strings.Contains(detail, "Partially generated answer") {
@@ -126,7 +126,7 @@ func TestTerminalTextCompletedToolNotBlamed(t *testing.T) {
 func TestTerminalTextNonAbortReasons(t *testing.T) {
 	trace := &runTrace{startedAt: time.Now()}
 	summary, _ := terminalText(context.Background(), &harness.Terminal{Reason: harness.ReasonMaxTurns}, trace)
-	if !strings.Contains(summary, "run budget limit") || strings.Contains(summary, "interrupted") {
+	if !strings.Contains(summary, "Run budget limit") || strings.Contains(summary, "interrupted") {
 		t.Fatalf("unexpected max_turns summary: %q", summary)
 	}
 	summary, detail := terminalText(context.Background(), &harness.Terminal{

@@ -35,7 +35,7 @@ var (
 		"The task is being deleted (DELETE /api/tasks/{id}). The deletion barrier cancelled its running Planner, Workers, and main agent; this run's result will no longer be used.")
 	AbortPausedOnReload = cause("paused_on_reload", "Task pause state restored by backend",
 		"On startup, the backend restored the task's paused state from the database. This run was cancelled; normally no agents are running during recovery.")
-	AbortGoalMet = cause("goal_met", "Planner determined that the task goal was met",
+	AbortGoalMet = cause("goal_met", "Planner declared the goal met",
 		"The planner determined that the task goal was met and marked the task done, then cancelled any remaining Workers. Their intents are marked stopped, not failed.")
 	AbortSettleDrainTimeout = cause("settle_drain_timeout", "Task timeout wrap-up wait expired",
 		"After the task timed out, the system waited for running Workers to wrap up gracefully, but the 90-second drain grace period was insufficient, so they were force-cancelled. Intents are marked exhausted; facts and assets written during wrap-up are preserved.")
@@ -47,7 +47,7 @@ var (
 		"The user paused the running Worker. This call was cancelled and the intent is now paused; the intent, facts, findings, and activity records already written are preserved. It will restart from the beginning when resumed.")
 	AbortWorkCancelledByUser = cause("work_cancelled_by_user", "Worker intent deleted by user",
 		"The user deleted the running Worker. This call was cancelled; after the Worker exits its write section, the server applies the selected deletion mode: soft deletion only marks it deleted and preserves all output, while hard deletion cascades to remove the intent and downstream nodes supported only by it.")
-	AbortWorkFinished = cause("work_finished", "Worker finished normally and released context",
+	AbortWorkFinished = cause("work_finished", "Worker finished; context released",
 		"The Worker finished normally, and the engine released its context resources in detachWork. This is not an interrupted run; if this appears in an interruption message, cancellation raced with cleanup.")
 	AbortPausedRaceGuard = cause("paused_race_guard", "New run rejected while task is paused",
 		"The engine rejected a new execution context while the task is paused, preventing a race between claiming work and pausing from starting another Worker. Already claimed intents return to the frontier.")
@@ -55,9 +55,9 @@ var (
 	// Main Agent and standalone conversation contexts.
 	AbortChatStoppedByUser = cause("chat_stopped_by_user", "Current conversation stopped by user",
 		"The user clicked Stop to interrupt the main agent or session agent run. Activity records already produced are preserved; you can send another message.")
-	AbortChatPausedWithTask = cause("chat_paused_with_task", "Task paused and main-agent conversation cancelled",
+	AbortChatPausedWithTask = cause("chat_paused_with_task", "Task paused; chat cancelled",
 		"Pausing the task also cancelled the running main-agent conversation. Activity records already produced are preserved; this message will not be replayed automatically when the task resumes.")
-	AbortChatTurnFinished = cause("chat_turn_finished", "Conversation turn finished normally and released context",
+	AbortChatTurnFinished = cause("chat_turn_finished", "Chat turn finished; context released",
 		"This conversation turn finished normally, and the server is releasing its context resources. This is not an interrupted run; if this appears in an interruption message, cancellation raced with cleanup.")
 
 	// Process-level and per-run hard backstop.
