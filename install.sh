@@ -8,6 +8,10 @@ ok(){   printf '\033[32m[+]\033[0m %s\n' "$*"; }
 warn(){ printf '\033[33m[!]\033[0m %s\n' "$*"; }
 die(){  printf '\033[31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 ask(){  local p="$1" d="${2:-}" a; read -rp "$p${d:+ [$d]}: " a; echo "${a:-$d}"; }
+# Silent variant for secrets: no echo, prompt on stderr (safe inside $(...)).
+ask_secret(){  local p="$1" d="${2:-}" a=""; read -rsp "$p: " a || true; echo >&2; echo "${a:-$d}"; }
+# Escape &, | and \ for use in the replacement side of sed s|...|...| (audit S4).
+sed_escape(){  printf '%s' "$1" | sed 's/[&|\]/\\&/g'; }
 rand(){ head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24; }
 
 # ── Docker detection / automatic installation ────
@@ -36,11 +40,12 @@ install_docker(){
   if [ ! -f .env ]; then
     cp .env.example .env 2>/dev/null || true
     local pw key
-    pw="$(ask 'Postgres password (press Enter to generate randomly)' "$(rand)")"
-    key="$(ask 'ANTHROPIC_API_KEY (optional; configure later in the UI)' '')"
-    sed -i.bak "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${pw}|" .env
-    sed -i.bak "s|^ANTHROPIC_API_KEY=.*|ANTHROPIC_API_KEY=${key}|" .env
+    pw="$(ask_secret 'Postgres password (press Enter to generate randomly)' "$(rand)")"
+    key="$(ask_secret 'ANTHROPIC_API_KEY (optional; configure later in the UI)' '')"
+    sed -i.bak "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(sed_escape "$pw")|" .env
+    sed -i.bak "s|^ANTHROPIC_API_KEY=.*|ANTHROPIC_API_KEY=$(sed_escape "$key")|" .env
     rm -f .env.bak
+    chmod 600 .env || true
     ok "Generated .env (POSTGRES_PASSWORD is set)"
   else
     info "Using existing .env"
@@ -60,7 +65,7 @@ install_local(){
   case "$(ask 'Select an option' 1)" in
     2)
       ensure_docker
-      local pw; pw="$(ask 'Postgres password (press Enter to generate randomly)' "$(rand)")"
+      local pw; pw="$(ask_secret 'Postgres password (press Enter to generate randomly)' "$(rand)")"
       docker run -d --name artex-pg -p 5432:5432 \
         -e POSTGRES_USER=artex -e POSTGRES_PASSWORD="$pw" -e POSTGRES_DB=artex \
         -v artex-pg:/var/lib/postgresql/data postgres:16-alpine
@@ -69,7 +74,7 @@ install_local(){
       DB_HOST="$(ask 'Database host' 127.0.0.1)"
       DB_PORT="$(ask 'Port' 5432)"
       DB_USER="$(ask 'Username' artex)"
-      DB_PASS="$(ask 'Password' '')"
+      DB_PASS="$(ask_secret 'Password' '')"
       DB_NAME="$(ask 'Database name' artex)"
       DB_SSL="$(ask 'sslmode (disable/require)' disable)" ;;
   esac
@@ -87,6 +92,7 @@ install_local(){
   }
 }
 JSON
+  chmod 600 config.json || true
   ok "Generated config.json"
 
   # Check for Go.
