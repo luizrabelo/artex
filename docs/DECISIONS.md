@@ -76,3 +76,12 @@ First real `go build ./...` + `go vet ./...` + `go test ./...` run
   runs as uid 10001 (`artex`); compose stack (Postgres + artex) serves
   `/api/health` and the auth init/login flow, with the A1 login
   throttle observed live (5×401 → 429 + `Retry-After`).
+- **govulncheck** (Dec 2026 DB): 9 reachable module vulnerabilities
+  fixed by upgrading `golang.org/x/net` v0.58.0 → v0.64.0 and
+  `github.com/klauspost/compress` v1.18.6 → v1.20.2. The remaining
+  reachable findings are Go stdlib issues fixed in go1.26.12; the
+  release CI floats `setup-go` "1.26" to the latest patch.
+- **Web build:** static export (`next build` with `NEXT_EXPORT=1`)
+  passes with all routes prerendered, and the `embedui` binary
+  builds/runs with `web/out` staged into `server/webui/dist` (the
+  release step).
