@@ -17,8 +17,9 @@ Status legend: `[x]` section complete · `[ ]` pending.
       `reset-password.sh`, `dev.sh` (2026-12-12)
 - [ ] Execution surface: `agent/`, `intercept/`, `sidequestion/`, `skills/`,
       sandbox/Docker
-- [ ] Network egress map: `notify/` webhooks, `llmpool/`, `llmrec/`,
+- [x] Network egress map: `notify/` webhooks, `llmpool/`, `llmrec/`,
       `llmhttp`-equivalents, `mcphttp/`, `traffic/`, update-check callers
+      (2026-12-12, surface map below; per-package deep reads continue)
 - [ ] Auth surface: `/api/update/*` and other privileged endpoints
 - [ ] Dependencies: `go.mod/go.sum`, `web/package-lock.json`
       (`govulncheck` / `npm audit`, typosquat review)
@@ -167,3 +168,85 @@ Verdict for the scripts: **no backdoor indicators found**. The update and
 build paths are conventional and transparent; `reset-password.sh` is
 above-average careful about argv leakage. Items S1–S5 are hardening
 candidates for the improvements phase.
+
+## Execution & egress surface map (resulting Go code)
+
+Method: ripgrep sweeps over all `.go` files (tests included), followed by
+context reads of every production-relevant hit. Counts are files matched.
+
+| Pattern | Files | Classification |
+|---|---|---|
+| `exec.Command` | 2 | `selfupdate` smoke test; `server/customtool.go` Python runner (below) |
+| `syscall.` | 3 | signal handling (`cmd/artex`), SSRF dialer signature (`notify/http.go`) |
+| `unsafe` package | **0** | all hits are the word in strings/variable names |
+| `encoding/base64` | 5 | `notify` webhook signing/encoding (4), `db` (1); no decode-and-execute |
+| `net.Dial` | 3 | all in `notify` (SSRF-guarded dialer) |
+| `http.Get/Post/NewRequest` | 12 | LLM clients, MCP client, notify, selfupdate, enrich |
+| `os.Environ()` | 2 | `server` (custom tools), `selfupdate` (smoke test, see F2) |
+| `/dev/tcp`, `bash -i`, `reverse shell` | 1 | prompt guidance text in `server/assembly.go`, not a code path |
+| `curl`/`wget` in `skills/` scripts | 0 | none |
+
+### Execution
+
+Only two `exec.Command` sites exist in the whole backend:
+
+1. `selfupdate/bootstrap.go` — smoke test of staged binaries (see F2).
+2. `server/customtool.go` `execPython` — the **custom-tools runner**:
+   operator-defined Python tools are written to a temp file under
+   `<workdir>/.tools/`, executed with a configured interpreter, params as
+   JSON on stdin plus `TOOL_<NAME>` env mirrors, timeout (default 120 s),
+   output captured. This is declared functionality (user-defined tools),
+   i.e. code execution by design for whoever may author custom tools.
+   The authorization boundary for tool authoring is verified in the auth
+   unit (next). Minor notes: child inherits the server environment plus
+   session proxy env; combined output is uncapped in memory.
+
+Agent shell tools (`shell_open` etc.) are not implemented via
+`os/exec` in this codebase; they route through the injected tool context
+assembled in `server` (with `guard`/`intercept` involvement). Tracing
+that routing and its sandboxing is part of the execution-surface deep
+read that follows the auth unit.
+
+### Egress (production hosts in non-test code)
+
+- `github.com` / `api.github.com` / `*.githubusercontent.com` —
+  self-update only, allowlisted (see selfupdate section).
+- `api.telegram.org` — Telegram notifications (`notify/telegram.go`).
+- DingTalk (`oapi.dingtalk.com`), Feishu (`open.feishu.cn`), WeCom
+  (`qyapi.weixin.qq.com`) — notification channels in `notify/`, using
+  operator-configured webhooks; the dialer in `notify/http.go`
+  (`blockInternalDial`) blocks internal addresses (SSRF guard; tests
+  cover `169.254.169.254` metadata-IP blocking).
+- LLM providers — operator-configured base URLs via `llmpool`/`llmrec`/
+  `mcphttp` clients; defaults are `https://api.openai.com/v1` and
+  `https://api.anthropic.com` when unconfigured (`server/server_mgmt.go`).
+  Prompts/task data going to the configured provider is the product's
+  declared function.
+- `traffic/` proxying forwards to operator-scoped target hosts — the
+  tool's purpose, gated by the same auth as the rest of the server.
+
+Everything else in host/IP greps is test fixtures: `example.com`,
+`evil.com` negative tests, RFC 5737 documentation IPs
+(`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`), and loopback.
+
+### Findings
+
+- **E1 (info hygiene) — real-looking IP in tool schema:**
+  `traffic/traffic.go` uses `107.172.96.177` as the example host in
+  `traffic_search` parameter descriptions (3 occurrences). No traffic is
+  sent to it by the code; it is likely the author's own test-host example
+  leaking into prompts/schema. Replace with an RFC 5737 example.
+- **E2 (by-design, verify authz) — custom-tools Python runner** executes
+  operator-authored code with the server's privileges and environment.
+  Acceptable for a single-operator pentest platform *iff* tool authoring
+  and execution are restricted to the authenticated administrator; the
+  auth unit verifies this before release.
+- **E3 (note) — egress breadth is configuration-driven.** Beyond the
+  hard-coded notification/update hosts above, destinations come from
+  operator settings (LLM base URLs, webhooks, MCP servers). Defaults in
+  DB seeds, if any, are checked in the dependencies/config pass.
+
+Verdict for the surface map: **no hidden channels found**. Production
+egress is confined to declared product functions with operator-supplied
+destinations; execution is confined to the smoke test and the declared
+custom-tools runner.
