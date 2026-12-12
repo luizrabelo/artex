@@ -22,8 +22,9 @@ Status legend: `[x]` section complete · `[ ]` pending.
       (2026-12-12, surface map below; per-package deep reads continue)
 - [x] Auth surface: `/api/update/*` and other privileged endpoints
       (2026-12-12)
-- [ ] Dependencies: `go.mod/go.sum`, `web/package-lock.json`
-      (`govulncheck` / `npm audit`, typosquat review)
+- [x] Dependencies: `go.mod/go.sum`, `web/package-lock.json`
+      (`npm audit` executed; `govulncheck` pending a Go 1.26 toolchain —
+      see section)
 - [ ] Obfuscation checks: base64 blobs, `unsafe`, reflection, hardcoded
       IPs/domains, suspicious env vars
 - [ ] `screenshots/wx.png` divergence (binary changed in the cousins'
@@ -316,3 +317,58 @@ Consequences verified:
 Verdict for auth: **no backdoor or bypass found**. The wrap-everything
 middleware, fail-closed password flows, and alg-pinned verification are
 solid for a single-operator tool; A1/A2 are the priority hardening items.
+
+## Dependencies
+
+### Go (`go.mod` / `go.sum`, go 1.26.3)
+
+Static review of the full module graph (12 direct, ~40 indirect):
+
+- **No `replace` directives** — no local-path or fork replacements hiding
+  behind familiar names. All modules resolve through the public proxy
+  with sumdb verification (`build.sh` pins `GOSUMDB=sum.golang.org`).
+- Direct dependencies are mainstream or declared-function libraries:
+  `golang-jwt/jwt/v5`, `jackc/pgx/v5` (Postgres), `google/uuid`,
+  `klauspost/compress`, `miekg/dns`, `projectdiscovery/dnsx` (recon),
+  `lqqyt2423/go-mitmproxy` (traffic capture — the product's declared MITM
+  feature), `modernc.org/sqlite`, `golang.org/x/{crypto,net,text}`.
+- **D1 (structural) — `github.com/Autumn-27/norma v0.4.3`**, the original
+  author's own agent-framework library, imported by **79 files** across
+  `agent/`, `server/`, `llmpool/`, `llmrec/`, `mcphttp/`, `sidequestion/`,
+  `traffic/`, and `guard/`. It is the execution core of the tool, and it
+  lives outside this repository: our grep-level assurance covers the
+  code here, not `norma`'s internals. Auditing `norma` itself (exec/net
+  surface, release integrity) is a required follow-up before treating
+  this fork as fully audited.
+- Versions are recent across the graph; nothing is pinned to an abandoned
+  or typosquat-looking name. `modernc.org/sqlite` brings a large
+  transpiled-libc dependency tree — supply-chain weight worth noting,
+  versions pinned by `go.sum`.
+
+`govulncheck` was **not** run: the audit environment has no Go toolchain
+(go 1.26.3 required). Recorded as a pre-release action: install the
+toolchain in an isolated environment, run `govulncheck ./...` (compiles,
+does not execute the program) and `go vet ./...`, attach output here.
+
+### Web (`web/package.json` / `package-lock.json`)
+
+- All 36 production + 12 dev direct dependencies are mainstream packages
+  (Next 16, React 19, Radix, TanStack, Biome, …) with caret ranges;
+  installs use `npm ci`, honoring the lockfile's integrity hashes.
+- Lockfile provenance verified: **772/772 `resolved` URLs are
+  `registry.npmjs.org`** — no git/tarball/private-registry dependencies.
+- The `prepare: husky` hook runs `.husky/pre-commit` on contributor
+  machines only; its content is benign (theme-preset generation +
+  lint-staged).
+- **`npm audit --omit=dev` (lockfile-only): 26 vulnerabilities —
+  3 critical, 15 high, 8 moderate** over 772 packages. Criticals include
+  `next`, `cross-spawn`, and `proxy-addr`; highs include
+  `@modelcontextprotocol/sdk`, `body-parser`, `sharp`, `undici`, `qs`,
+  `js-yaml`. Almost all are transitive pins inside the declared ranges,
+  so a lockfile refresh in the improvements phase should clear most.
+  Until then: hygiene debt, not backdoor evidence — but do not expose
+  the Next dev server publicly (dev.sh binds locally by design).
+
+Verdict for dependencies: **no typosquats, no rogue sources, no replace
+tricks**. Structural caveat is D1 (`norma` trust delegation); actionable
+debt is the npm lockfile refresh and the pending Go vulnerability scan.
