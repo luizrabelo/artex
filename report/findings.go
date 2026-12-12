@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/luizrabelo/artex/db"
 )
 
 // Rendering for the Findings page's export action: converts finding rows into a summary Markdown

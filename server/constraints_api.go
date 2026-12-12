@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/luizrabelo/artex/db"
 )
 
 // Human-facing CRUD endpoints for overview constraint management and resolution of

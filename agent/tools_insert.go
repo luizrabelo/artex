@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Autumn-27/artex/db"
 	actool "github.com/Autumn-27/norma/tool"
+	"github.com/luizrabelo/artex/db"
 )
 
 // assetInterceptCandidates extracts domain/IP/URL candidates from one asset input

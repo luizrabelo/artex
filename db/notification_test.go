@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/notify"
+	"github.com/luizrabelo/artex/notify"
 )
 
 // These tests connect to PostgreSQL (and skip if no database is available). They use

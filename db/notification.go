@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/notify"
+	"github.com/luizrabelo/artex/notify"
 )
 
 // This file handles notification channel configuration and events. Delivery claiming and state

@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Autumn-27/artex/db"
 	acperm "github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
+	"github.com/luizrabelo/artex/db"
 )
 
 // compactIntents distills intents to {id, summary, state, asset_ids, parents,
@@ -1213,7 +1213,7 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 
 func (t *ToolSet) goalMet() actool.CoreTool {
 	return writeTool("goal_met", "**Immediately end the entire task** — call this only when you have confirmed that **all task goals are truly achieved and the task is complete** (this means the whole task is complete; achieving only one goal/flag/vulnerability does **not** count — use prove_goal to mark that individual goal instead). ⚠️ This tool is not for ending the current planning round: if there are no new intents to dispatch or you are waiting for workers, simply end the round without calling it (zero intents is perfectly normal). Prefer proving goals individually with prove_goal; goal_met is a way to end the whole task directly without proving them one by one.",
-	obj(map[string]any{"reason": str("Reason for completion (must cite evidence that the goals were actually achieved; do not use a reason for merely ending this round, such as 'no new directions this round')")}, "reason"),
+		obj(map[string]any{"reason": str("Reason for completion (must cite evidence that the goals were actually achieved; do not use a reason for merely ending this round, such as 'no new directions this round')")}, "reason"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct{ Reason string }
 			_ = json.Unmarshal(in, &a)

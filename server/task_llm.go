@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/llmrec"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
+	"github.com/luizrabelo/artex/agent"
+	"github.com/luizrabelo/artex/db"
+	"github.com/luizrabelo/artex/llmrec"
 )
 
 type taskAgentBundle struct {

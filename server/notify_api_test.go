@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/notify"
+	"github.com/luizrabelo/artex/db"
+	"github.com/luizrabelo/artex/notify"
 )
 
 // End-to-end coverage for notifications: save finding → event → dispatch → real HTTP send.

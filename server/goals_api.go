@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/luizrabelo/artex/db"
 )
 
 // Human-facing CRUD endpoints for goal management. These write the same goal nodes

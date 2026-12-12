@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/artex/selfupdate"
+	"github.com/luizrabelo/artex/selfupdate"
 )
 
 // HTTP handlers for one-click updates. Download, validation, and installation

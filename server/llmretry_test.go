@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
+	"github.com/luizrabelo/artex/agent"
+	"github.com/luizrabelo/artex/db"
 )
 
 // With no configuration, the parsed result must be all zero values, preserving

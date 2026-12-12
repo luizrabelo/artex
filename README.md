@@ -69,8 +69,8 @@ Assets can be synchronized directly from [ScopeSentry](https://github.com/Autumn
 ### Option 1: One-line Install Script (Recommended)
 
 ```bash
-git clone https://github.com/Autumn-27/ARTEX.git
-cd ARTEX
+git clone https://github.com/luizrabelo/artex.git
+cd artex
 ./install.sh
 ```
 
@@ -84,10 +84,10 @@ After installation, open **http://localhost:8787** (visit `/setup` on first laun
 ### Option 2: Docker Compose (Manual)
 
 ```bash
-git clone https://github.com/Autumn-27/ARTEX.git
-cd ARTEX
+git clone https://github.com/luizrabelo/artex.git
+cd artex
 cp .env.example .env          # Set POSTGRES_PASSWORD and optionally ANTHROPIC_API_KEY
-docker compose up -d          # Pull the autumn27/artex and postgres images
+docker compose up -d          # Pull the luizrabelo/artex and postgres images
 # â†’ http://localhost:8787
 ```
 
@@ -100,7 +100,7 @@ Legacy SSE services usually establish an event stream with `GET /sse`, then rece
 
 ### Option 3: Download a Prebuilt Binary (Releases)
 
-Download the platform-specific zip from [Releases](https://github.com/Autumn-27/ARTEX/releases). Extract it to get `artex` + `start.sh` (`start.bat` on Windows) + `skills/` + `config.example.json`:
+Download the platform-specific zip from [Releases](https://github.com/luizrabelo/artex/releases). Extract it to get `artex` + `start.sh` (`start.bat` on Windows) + `skills/` + `config.example.json`:
 
 ```bash
 cp config.example.json config.json   # Configure the database connection
@@ -160,7 +160,7 @@ After clicking **Update**: the platform-specific release package is downloaded â
 ### Option 2: One-Click Update Script
 
 ```bash
-cd ARTEX
+cd artex
 ./update.sh
 ```
 
@@ -172,7 +172,7 @@ The script optionally runs `git pull` to fetch the latest code, then prompts you
 ### Option 3: Docker Compose (Manual)
 
 ```bash
-cd ARTEX
+cd artex
 git pull                       # Update compose / scripts (optional)
 # Set ARTEX_TAG=v0.2.0 in .env to pin a version; defaults to latest
 docker compose pull artex
@@ -182,7 +182,7 @@ docker image prune -f          # Remove old images (optional)
 
 ### Option 4: Prebuilt Binary (Releases)
 
-Download the new version's zip from [Releases](https://github.com/Autumn-27/ARTEX/releases). Stop the old process, replace `artex` and `skills/` (keep your `config.json` and `data/`), then restart:
+Download the new version's zip from [Releases](https://github.com/luizrabelo/artex/releases). Stop the old process, replace `artex` and `skills/` (keep your `config.json` and `data/`), then restart:
 
 ```bash
 cp -r <extracted-directory>/skills ./ && cp <extracted-directory>/artex ./

@@ -3,8 +3,8 @@ package server
 import (
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
+	"github.com/luizrabelo/artex/agent"
+	"github.com/luizrabelo/artex/db"
 )
 
 // Server-side retry-policy resolution (see the LLM retry design). Of the five layers:

@@ -2,9 +2,13 @@
 
 This file records notable changes to the project and follows the format of [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/).
 
-## [Unreleased]
+## Unreleased
 
-## [0.3.15] - 2026-10-07
+### Changed
+
+- **Repository migration**: the Go module and all internal imports moved from `github.com/Autumn-27/artex` to `github.com/luizrabelo/artex`, and the installation/release links now point to the maintained fork. The upstream repository is no longer reachable, so the historical compare links that targeted it were removed (their tags do not exist in this repository). The `github.com/Autumn-27/norma` SDK dependency is unchanged.
+
+## 0.3.15 - 2026-10-07
 
 ### Interception
 
@@ -103,7 +107,7 @@ This file records notable changes to the project and follows the format of [Keep
 
 - [@Autumn-27](https://github.com/Autumn-27)
 
-## [0.3.14] - 2026-09-24
+## 0.3.14 - 2026-09-24
 
 ### Task List
 
@@ -129,7 +133,7 @@ This file records notable changes to the project and follows the format of [Keep
 
 - [@Autumn-27](https://github.com/Autumn-27)
 
-## [0.3.13] - 2026-09-19
+## 0.3.13 - 2026-09-19
 
 ### Asset Interception
 
@@ -169,7 +173,7 @@ This file records notable changes to the project and follows the format of [Keep
 
 - [@Autumn-27](https://github.com/Autumn-27)
 
-## [0.3.12] - 2026-09-17
+## 0.3.12 - 2026-09-17
 
 ### Exploration Timeline
 
@@ -240,7 +244,7 @@ This file records notable changes to the project and follows the format of [Keep
 - [@RuoJi6](https://github.com/RuoJi6)
 - [@dingpotian](https://github.com/dingpotian)
 
-## [0.3.11] - 2026-09-15
+## 0.3.11 - 2026-09-15
 
 ### Operation Review
 
@@ -295,7 +299,7 @@ This file records notable changes to the project and follows the format of [Keep
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@RuoJi6](https://github.com/RuoJi6)
 
-## [0.3.10] - 2026-09-13
+## 0.3.10 - 2026-09-13
 
 ### Network
 
@@ -334,7 +338,7 @@ This file records notable changes to the project and follows the format of [Keep
 
 - [@Autumn-27](https://github.com/Autumn-27)
 
-## [0.3.9] - 2026-09-11
+## 0.3.9 - 2026-09-11
 
 ### Agent
 
@@ -431,7 +435,7 @@ This file records notable changes to the project and follows the format of [Keep
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@RuoJi6](https://github.com/RuoJi6)
 
-## [0.3.8] - 2026-09-09
+## 0.3.8 - 2026-09-09
 
 ### LLM
 
@@ -503,7 +507,7 @@ This file records notable changes to the project and follows the format of [Keep
 
 - [@Autumn-27](https://github.com/Autumn-27)
 
-## [0.3.7] - 2026-08-31
+## 0.3.7 - 2026-08-31
 
 ### LLM
 
@@ -567,7 +571,7 @@ This file records notable changes to the project and follows the format of [Keep
 - [@neouks](https://github.com/neouks)
 - [@begininvoke](https://github.com/begininvoke)
 
-## [0.3.6] - 2026-08-27
+## 0.3.6 - 2026-08-27
 
 ### LLM
 
@@ -595,7 +599,7 @@ This file records notable changes to the project and follows the format of [Keep
 
 - [@Autumn-27](https://github.com/Autumn-27)
 
-## [0.3.5] - 2026-08-25
+## 0.3.5 - 2026-08-25
 
 ### LLM
 
@@ -642,7 +646,7 @@ This file records notable changes to the project and follows the format of [Keep
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)
 
-## [0.3.4] - 2026-08-24
+## 0.3.4 - 2026-08-24
 
 ### UI
 
@@ -691,7 +695,7 @@ This file records notable changes to the project and follows the format of [Keep
 
 - [@neouks](https://github.com/neouks)
 
-## [0.3.3] - 2026-08-23
+## 0.3.3 - 2026-08-23
 
 ### Worker
 
@@ -840,7 +844,7 @@ This file records notable changes to the project and follows the format of [Keep
 
 - [@neouks](https://github.com/neouks)
 
-## [0.3.2] - 2026-08-20
+## 0.3.2 - 2026-08-20
 
 ### Added
 
@@ -881,13 +885,3 @@ This file records notable changes to the project and follows the format of [Keep
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)
 
-[Unreleased]: https://github.com/Autumn-27/ARTEX/compare/v0.3.10...HEAD
-[0.3.10]: https://github.com/Autumn-27/ARTEX/compare/v0.3.9...v0.3.10
-[0.3.9]: https://github.com/Autumn-27/ARTEX/compare/v0.3.8...v0.3.9
-[0.3.8]: https://github.com/Autumn-27/ARTEX/compare/v0.3.7...v0.3.8
-[0.3.7]: https://github.com/Autumn-27/ARTEX/compare/v0.3.6...v0.3.7
-[0.3.6]: https://github.com/Autumn-27/ARTEX/compare/v0.3.5...v0.3.6
-[0.3.5]: https://github.com/Autumn-27/ARTEX/compare/v0.3.4...v0.3.5
-[0.3.4]: https://github.com/Autumn-27/ARTEX/compare/v0.3.3...v0.3.4
-[0.3.3]: https://github.com/Autumn-27/ARTEX/compare/v0.3.2...v0.3.3
-[0.3.2]: https://github.com/Autumn-27/ARTEX/compare/v0.3.1...v0.3.2

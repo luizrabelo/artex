@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/notify"
+	"github.com/luizrabelo/artex/db"
+	"github.com/luizrabelo/artex/notify"
 )
 
 // HTTP API for notifications. All routes are registered behind requireAuth
