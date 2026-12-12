@@ -15,8 +15,9 @@ Status legend: `[x]` section complete · `[ ]` pending.
 - [x] `selfupdate/` package (this section, 2026-12-12)
 - [x] Shell scripts: `install.sh`, `update.sh`, `build.sh`, `start.sh/.bat`,
       `reset-password.sh`, `dev.sh` (2026-12-12)
-- [ ] Execution surface: `agent/`, `intercept/`, `sidequestion/`, `skills/`,
-      sandbox/Docker
+- [x] Execution surface: `agent/`, `intercept/`, `sidequestion/`, `skills/`,
+      sandbox/Docker (2026-12-12; in-repo trace complete — command
+      execution itself lives in the external `norma` library, see X2)
 - [x] Network egress map: `notify/` webhooks, `llmpool/`, `llmrec/`,
       `llmhttp`-equivalents, `mcphttp/`, `traffic/`, update-check callers
       (2026-12-12, surface map below; per-package deep reads continue)
@@ -430,3 +431,59 @@ Verdict for Docker: **no planted backdoor mechanisms** (no extra
 entrypoints, no socket mounts, no privileged mode); risks are the
 standard container-hardening set (K1/K5) and build reproducibility
 (K2/K3/K4).
+
+## Execution surface
+
+Question: where do the agent's shell tools (`Bash`, `shell_open`,
+`shell_send`, …) actually run, and what confines them?
+
+### Trace (in-repo boundary)
+
+- **No `os/exec` in agent code** (surface map) and **zero hits for
+  "sandbox"** across all Go sources. Tool *implementations* are
+  `CoreTool`s from the external library
+  `github.com/Autumn-27/norma/tool` (`actool`), including `Bash` and
+  `actool.ShellSessionTools()`.
+- `server/assembly.go` (`wireTools`/`ToolResolve`) is the policy layer:
+  tools are filtered by the DB tools table (enabled + bound to the
+  agent), wrapped with metering/decorators, and domain tools are
+  injected per binding. DB rows of `kind="shell"` are **inert hints**
+  appended to Bash's description — not callable (verified in code).
+- Interactive shell sessions are **opt-in per agent**
+  (`agents.interactive_shell` flag in DB) and additionally behind
+  `actool.InteractiveShellDisabled()` (single call site,
+  `assembly.go:312`; definition lives in `norma`, likely an env kill
+  switch — unverifiable from this repo).
+- Pre-execution controls in-repo: `guard` extracts Bash/`shell_open`/
+  `shell_send` commands into the audit log, and `intercept.Judge`
+  evaluates DB-configured rules for Bash, `shell_open`, `shell_send`,
+  WebFetch, web_search, Write/Edit/MultiEdit by default; `Ask`
+  verdicts block on human approval through a pending-approval manager,
+  with a configured fail action. All configuration surfaces sit behind
+  the operator JWT (auth section).
+- Indirect dependencies `creack/pty` + `hinshun/vt10x` in `go.mod`
+  strongly suggest `norma` implements shell sessions over a PTY —
+  inference only, not verified (see X2).
+
+### Findings
+
+- **X1 (design) — no in-process sandbox; confinement is the
+  deployment.** Commands execute with the privileges of the artex
+  process itself: on bare metal, the operator's OS user on the host;
+  in Docker, root inside the container (K1). This is coherent for a
+  single-operator pentesting agent — the shell *is* the product — but
+  it means deployment choice is the security boundary: container or
+  dedicated lab host, never a daily-driver machine holding unrelated
+  credentials. Document this explicitly for fork users.
+- **X2 (medium, linked to D1) — execution internals are external.**
+  The repo-level trace ends at the ToolResolve/guard/intercept
+  boundary; how `norma` spawns, PTY-allocates, times out, and cleans
+  up shell processes cannot be verified from this repository.
+  Auditing `norma` (pinned v0.4.3) with the same method as this
+  report is required to fully close the execution surface.
+
+Verdict for execution: **no hidden execution paths in this codebase** —
+the only in-repo process spawns remain the selfupdate smoke test and
+the operator-authored custom-tools Python runner (surface map), and
+agent shell access is policy-gated, audit-logged, and intercept-checked
+before it reaches the external tool library.
