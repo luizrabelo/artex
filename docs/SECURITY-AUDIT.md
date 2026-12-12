@@ -20,7 +20,8 @@ Status legend: `[x]` section complete · `[ ]` pending.
 - [x] Network egress map: `notify/` webhooks, `llmpool/`, `llmrec/`,
       `llmhttp`-equivalents, `mcphttp/`, `traffic/`, update-check callers
       (2026-12-12, surface map below; per-package deep reads continue)
-- [ ] Auth surface: `/api/update/*` and other privileged endpoints
+- [x] Auth surface: `/api/update/*` and other privileged endpoints
+      (2026-12-12)
 - [ ] Dependencies: `go.mod/go.sum`, `web/package-lock.json`
       (`govulncheck` / `npm audit`, typosquat review)
 - [ ] Obfuscation checks: base64 blobs, `unsafe`, reflection, hardcoded
@@ -250,3 +251,68 @@ Verdict for the surface map: **no hidden channels found**. Production
 egress is confined to declared product functions with operator-supplied
 destinations; execution is confined to the smoke test and the declared
 custom-tools runner.
+
+## Auth surface
+
+Files read: `server/auth.go` and `server/update.go` in full; routing and
+CORS in `server/server.go`; token handling in `web/src/lib/api.ts` /
+`auth.ts`.
+
+### Model
+
+Single-operator application: one fixed username (`ARTEX`), one password
+(bcrypt hash in DB settings), HS256 JWT (7-day TTL) as the only credential.
+`Handler()` wraps the **entire API mux** in `cors(requireAuth(mux))`;
+exemptions are `/api/auth/*` and `/api/health` only. The SPA shell/static
+assets are served publicly at `/` (standard; enforcement is server-side
+on `/api/`).
+
+Consequences verified:
+
+- `/api/update/apply` and `/api/update/rollback` require a valid JWT;
+  apply additionally re-checks version comparability and serializes via a
+  409-guarded single-flight hub. SSE progress stream sits behind the same
+  middleware (using `?token=` because `EventSource` cannot set headers).
+- Custom-tools authoring/execution endpoints — and notify, workspace,
+  intercept, tasks, settings — are behind the same JWT. **Finding E2 is
+  therefore resolved as designed**: in this single-user model, holding
+  the token *is* the operator, and code execution via custom tools is
+  the operator's own privilege. There is no role separation (no
+  read-only viewer exists), which matches the product shape.
+- JWT verification pins the HMAC family (`*jwt.SigningMethodHMAC` type
+  assertion in the keyfunc — `none`/RS256 confusion rejected), library
+  exp validation applies. Signing key: 32 random characters from
+  `crypto/rand`, file mode `0600`, stored in the project base dir — with
+  an explicit migration moving legacy keys out of the browsable workspace.
+- Password flows fail **closed**: DB read failures return 503 (never
+  treated as "unset"), first-time setup uses
+  `INSERT ... ON CONFLICT DO NOTHING` so concurrent init cannot overwrite
+  an existing password, password policy is enforced server-side
+  (8–72 bytes, matching bcrypt's limit), and `change-password` validates
+  both the JWT and the current password.
+
+### Findings
+
+- **A1 (medium) — no login throttling.** `authLogin` has no delay,
+  counter, or lockout; the username is fixed and known. Online guessing
+  is slowed only by bcrypt's cost. Add progressive delay/lockout,
+  especially if port 8787 is reachable beyond localhost.
+- **A2 (medium-low) — tokens survive password change.** Changing the
+  password does not rotate `jwt.key` or version tokens, so a stolen JWT
+  remains valid for up to 7 days regardless of rotation. Consider key
+  rotation on password change.
+- **A3 (low) — token transport tradeoffs.** `?token=` query credentials
+  for SSE leak into logs/history; the `artex_token` cookie is JS-set
+  (`SameSite=Lax`, no `Secure`) and a copy lives in `localStorage`, so
+  any future XSS in the SPA escalates to full operator access. Acceptable
+  for a localhost single-operator tool; revisit for hosted deployments.
+- **A4 (low) — permissive CORS.** `Access-Control-Allow-Origin: *`
+  without credentials, and `Authorization` is not an allowed header, so
+  browsers cannot call the API cross-origin with a token; residual risk
+  is low but origins should be pinned when the server is exposed beyond
+  localhost. (`PATCH` is also missing from `Allow-Methods` — functional
+  only, no same-origin impact.)
+
+Verdict for auth: **no backdoor or bypass found**. The wrap-everything
+middleware, fail-closed password flows, and alg-pinned verification are
+solid for a single-operator tool; A1/A2 are the priority hardening items.
