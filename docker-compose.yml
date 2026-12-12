@@ -32,7 +32,10 @@ services:
       # already ships ripgrep; set to empty to restore library behavior.
       NORMA_RIPGREP_NO_INSTALL: ${NORMA_RIPGREP_NO_INSTALL:-1}
     ports:
-      - "8787:8787"
+      # API binds to loopback only by default (audit K5). For LAN access,
+      # change 127.0.0.1 to 0.0.0.0 explicitly — or better, put a reverse
+      # proxy with TLS in front. The MITM proxy port stays loopback always.
+      - "127.0.0.1:8787:8787"
       - "127.0.0.1:8788:8788"
     volumes:
       # Mount the data directory (including jwt.key, SQLite, etc.) at data/ in the project root.

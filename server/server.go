@@ -3910,11 +3910,40 @@ func (s *Server) gc(w http.ResponseWriter, r *http.Request) {
 
 // --- utils ---
 
+// corsAllowedOrigins parses ARTEX_CORS_ORIGINS (comma-separated exact
+// origins). Empty means the local-development defaults (Next.js dev server
+// on :3000); the embedded-UI deployment is same-origin and needs no CORS
+// entries. Read once at startup via corsOrigins below.
+func corsAllowedOrigins() map[string]bool {
+	raw := strings.TrimSpace(os.Getenv("ARTEX_CORS_ORIGINS"))
+	if raw == "" {
+		return map[string]bool{
+			"http://localhost:3000": true,
+			"http://127.0.0.1:3000": true,
+		}
+	}
+	out := map[string]bool{}
+	for _, o := range strings.Split(raw, ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			out[o] = true
+		}
+	}
+	return out
+}
+
+var corsOrigins = corsAllowedOrigins()
+
 func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		// Reflect only allowlisted cross-origin callers (audit A4); other
+		// origins get no ACAO header and the browser blocks them. No
+		// Allow-Credentials: auth remains Bearer/cookie based, same-origin.
+		if origin := r.Header.Get("Origin"); origin != "" && corsOrigins[origin] {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Add("Vary", "Origin")
+		}
+		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type,Authorization")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(204)
 			return
