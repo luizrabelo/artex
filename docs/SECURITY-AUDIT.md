@@ -29,7 +29,7 @@ Status legend: `[x]` section complete · `[ ]` pending.
       IPs/domains, suspicious env vars
 - [ ] `screenshots/wx.png` divergence (binary changed in the cousins'
       translation commit; we kept the ancestor binary)
-- [ ] Docker: `Dockerfile`, `docker-compose*.yml` (images, mounts, ports)
+- [x] Docker: `Dockerfile`, `docker-compose*.yml` (2026-12-12) (images, mounts, ports)
 
 ## `selfupdate/` package
 
@@ -372,3 +372,61 @@ does not execute the program) and `go vet ./...`, attach output here.
 Verdict for dependencies: **no typosquats, no rogue sources, no replace
 tricks**. Structural caveat is D1 (`norma` trust delegation); actionable
 debt is the npm lockfile refresh and the pending Go vulnerability scan.
+
+## Docker
+
+Files read: `Dockerfile`, `docker-compose.yml`, `docker-compose.bench.yml`,
+`.dockerignore`.
+
+### Production image/compose
+
+- Image design: slim Python base + recon toolset (ripgrep, nmap, whois,
+  dnsutils, netcat, …) + Node 20 + Playwright/Chromium, then a
+  **precompiled** artex binary copied from the build context
+  (`dist/${TARGETARCH}/artex`, built by CI outside the image). The image
+  build itself compiles no project code — good supply-chain hygiene.
+- Compose positives: Postgres password is **mandatory**
+  (`${POSTGRES_PASSWORD:?...}` — stack refuses to start without it),
+  `postgres:16-alpine` pinned, healthcheck-gated startup, the MITM proxy
+  port 8788 bound to `127.0.0.1` only, no Docker socket mount, no
+  `privileged`/`cap_add`. `.dockerignore` excludes `.env`-style secrets,
+  data, and transcripts from the context.
+
+### Findings
+
+- **K1 (medium) — container runs as root.** No `USER` directive; the
+  process (with its agent shell tools, inside this container as the
+  sandbox) runs as root, and `./data` / `./skills` bind-mount host
+  directories. A container escape or agent-tool abuse lands as
+  root-in-container with host-writable mounts. A non-root user plus
+  dropped caps is the standard hardening (some recon tools want raw
+  sockets — grant `NET_RAW` narrowly if needed).
+- **K2 (low) — build-time `curl | bash`.** Node 20 comes from
+  `curl -fsSL https://deb.nodesource.com/setup_20.x | bash -` (official
+  source, build-time only, same pattern as S1 in `install.sh`). Pin or
+  checksum for reproducibility.
+- **K3 (low-medium) — unpinned `@latest` global installs.**
+  `@playwright/mcp@latest @playwright/cli@latest playwright@latest` plus
+  `playwright install --with-deps chromium`: every image rebuild
+  silently absorbs whatever `@latest` means that day, including a
+  compromised release. Pin exact versions.
+- **K4 (low) — mutable default image tag.** Compose defaults to
+  `autumn27/artex:latest`; deployments should pin `ARTEX_TAG` (and, for
+  this fork, the image coordinates follow the F1 repoint decision).
+- **K5 (medium-low) — UI/API port published on all interfaces.**
+  `8787:8787` binds `0.0.0.0` while the proxy correctly stays on
+  localhost. Combined with A1 (no login throttling), a host-exposed
+  deployment invites online password guessing. Document localhost /
+  reverse-proxy binding as the default posture.
+- **K6 (info) — bench compose is inert in base 0.3.15.**
+  `docker-compose.bench.yml` references `Dockerfile.bench` and
+  `bench/.env`, neither of which exists in the imported tree (verified
+  via `git ls-tree`; `.dockerignore` lists `bench/scheduler.py`,
+  `bench/entrypoint_v2.sh` etc., i.e. the benchmark harness was never
+  shipped). Its `network_mode: host` therefore has no effect today;
+  if the harness is ever restored, re-audit this file first.
+
+Verdict for Docker: **no planted backdoor mechanisms** (no extra
+entrypoints, no socket mounts, no privileged mode); risks are the
+standard container-hardening set (K1/K5) and build reproducibility
+(K2/K3/K4).
