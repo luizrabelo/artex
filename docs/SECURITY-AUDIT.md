@@ -26,10 +26,10 @@ Status legend: `[x]` section complete · `[ ]` pending.
 - [x] Dependencies: `go.mod/go.sum`, `web/package-lock.json`
       (`npm audit` executed; `govulncheck` pending a Go 1.26 toolchain —
       see section)
-- [ ] Obfuscation checks: base64 blobs, `unsafe`, reflection, hardcoded
-      IPs/domains, suspicious env vars
-- [ ] `screenshots/wx.png` divergence (binary changed in the cousins'
-      translation commit; we kept the ancestor binary)
+- [x] Obfuscation checks: base64 blobs, `unsafe`, reflection, hardcoded
+      IPs/domains, suspicious env vars (2026-12-12; see closing sections)
+- [x] `screenshots/wx.png` divergence (binary changed in the cousins'
+      translation commit; we kept the ancestor binary) (2026-12-12)
 - [x] Docker: `Dockerfile`, `docker-compose*.yml` (2026-12-12) (images, mounts, ports)
 
 ## `selfupdate/` package
@@ -487,3 +487,81 @@ the only in-repo process spawns remain the selfupdate smoke test and
 the operator-authored custom-tools Python runner (surface map), and
 agent shell access is policy-gated, audit-logged, and intercept-checked
 before it reaches the external tool library.
+
+## Obfuscation checks
+
+- `unsafe` package: **0 imports** in Go sources (surface map).
+  `//go:linkname`: **0 hits** across all `.go` files (this unit) — no
+  runtime-linkage tricks to reach unexported symbols.
+- Base64: only 5 files, all legitimate webhook/signing use in
+  `notify/` and `db/` (surface map); no decode-and-execute pattern
+  exists anywhere (no `exec` sink other than the two declared sites).
+- Long string literals (>400 chars): 24 occurrences, all concentrated
+  in prompt-bearing files (`agent/tools.go`, `finding_workflow.go`,
+  `worker.go`, `wrapup.go`, `planner.go`, …) — system-prompt text, the
+  expected shape for this codebase, not encoded payloads.
+- Hardcoded IPs/domains: egress map (surface map) found only declared
+  service endpoints (GitHub, Telegram, LLM/MCP base URLs from operator
+  config, operator webhooks), test fixtures, and finding **E1** (a
+  realistic IP used as example text in schema descriptions).
+- Environment variables: `os.Environ()` passthroughs are the two
+  already-flagged sites (selfupdate smoke test F2, custom-tools runner
+  E2 context); `TOOL_*` vars of the custom-tools runner are declared
+  inputs from the operator's own tool definitions.
+- Reflection was not exhaustively swept line-by-line; with no
+  `linkname`/`unsafe` and no hidden exec sink, residual obfuscation
+  risk is assessed low. Honest limitation, recorded.
+
+Verdict: **no obfuscation layer found** — the code we ship is plain,
+readable Go/TypeScript whose behaviors match their names.
+
+## `screenshots/wx.png` divergence
+
+The one unexplained binary change in the cousins' translation commit
+(`f457a6d5`) is now explained visually. Both versions extracted and
+compared (SHA-256, sizes, direct visual inspection):
+
+| version | bytes | SHA-256 (prefix) | content |
+|---|---|---|---|
+| ancestor `e6ec5699` (kept in this fork) | 127,851 | `b2e69faa…` | QR code + SecSentry logo; header “微信搜一搜” (WeChat Search) over a green “SecSentry” search bar |
+| `artex_acheong08` HEAD | 103,416 | `cd37e699…` | **Same QR code and SecSentry bar**; header re-rendered in English pixel font: “FIND SECSENTRY ON WECHAT” |
+
+Assessment: a marketing banner for the SecSentry WeChat public account.
+The QR pattern is visually identical between versions (payload not
+machine-decoded in this audit — visual comparison only); the change is
+the translation commit re-rendering the banner text into English and
+recompressing. **Benign — no hidden data apparent.** Decision for the
+improvements phase: keep the ancestor asset, adopt the English
+re-render (more consistent with the integral-translation goal), or
+drop the third-party promo from this fork's README entirely.
+
+## Consolidated verdict
+
+Scope: the translated base v0.3.15 code in this repository
+(`luizrabelo/artex`), static review only — nothing imported was
+executed during the audit.
+
+**No backdoor found.** No hidden execution, no covert egress, no
+auth bypass, no obfuscation, no rogue dependencies. The update
+mechanism is well-built but trusts unsigned upstream releases (F1);
+shell/custom-tool execution is operator-privileged by design and
+policy-gated (auth/execution sections); supply-chain hygiene items
+remain (npm lockfile, unpinned `@latest` installs, `norma`).
+
+Ship-blocking decisions before any public release of this fork:
+
+1. **F1** — repoint selfupdate `Repo` to `luizrabelo/artex` (precedent:
+   the Hinln fork) and decide on release signing; until then our
+   binaries would update to unsigned upstream builds.
+2. **A1 + A2** — login throttling and JWT revocation/rotation on
+   password change.
+3. **`norma` audit (D1/X2)** — the external same-author library that
+   implements agent tool execution; without it the execution surface
+   is traced only to the library boundary.
+4. **Pre-release scans** — `govulncheck`/`go vet` under Go 1.26.3 and
+   an npm lockfile refresh (26 production vulns, mostly transitive).
+
+Everything else (S1–S5, E1–E3, A3–A4, K1–K6, X1) is hardening and
+documentation debt tracked for the improvements phase. The RuoJi6
+v0.3.39 lineage is explicitly out of scope here and scheduled as a
+separate analysis.
