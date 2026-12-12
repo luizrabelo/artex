@@ -58,6 +58,15 @@ func run() int {
 	)
 	flag.Parse()
 
+	// Default NORMA_RIPGREP_NO_INSTALL=1 unless the operator explicitly set the
+	// variable (even to empty): without this, the norma library silently runs
+	// `npm install -g @vscode/ripgrep` (unpinned) on first Grep use when `rg`
+	// is missing from PATH (docs/NORMA-AUDIT.md, finding N1). Setting the
+	// variable to an empty value explicitly restores the auto-install.
+	if _, ok := os.LookupEnv("NORMA_RIPGREP_NO_INSTALL"); !ok {
+		_ = os.Setenv("NORMA_RIPGREP_NO_INSTALL", "1")
+	}
+
 	// hand the build version to the server package so GET /api/health can report it
 	// to the frontend top bar.
 	server.BuildVersion = version
