@@ -14,18 +14,22 @@ FROM python:3.12-slim-bookworm
 ARG TARGETARCH
 # Common tools: ripgrep / curl / vim, plus frequently used recon tools (adjust as needed).
 # Install Node 20.x from NodeSource: bookworm's apt nodejs is 18, while Playwright requires >=20.
+# The exact NodeSource package version is pinned below (audit K2) so image
+# rebuilds stay reproducible; bump it deliberately, not via @latest drift.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates ripgrep curl wget vim git jq unzip \
       dnsutils iputils-ping netcat-openbsd inetutils-telnet whois nmap \
     && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
+    && apt-get install -y --no-install-recommends nodejs=20.20.2-1nodesource1 \
     && rm -rf /var/lib/apt/lists/*
 # Install Playwright MCP and CLI globally so runtime does not download them through npx.
+# Exact versions are pinned (audit K3): @latest would silently absorb whatever
+# is published on rebuild day. Bump the three together and re-verify below.
 # @playwright/mcp: launch browser MCP directly with `npx @playwright/mcp` (already installed globally; no -y/@latest needed).
 # @playwright/cli: provides playwright-cli; verify it is executable with --help after installation.
 # Install playwright (browser management) and use --with-deps to provision Chromium and its system dependencies,
 # so MCP/CLI can run on first launch in the container without downloading a browser.
-RUN npm install -g @playwright/mcp@latest @playwright/cli@latest playwright@latest \
+RUN npm install -g @playwright/mcp@0.0.87 @playwright/cli@0.1.26 playwright@1.66.0 \
     && playwright-cli --help \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
