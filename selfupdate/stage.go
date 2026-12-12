@@ -198,6 +198,13 @@ func download(ctx context.Context, c *http.Client, a Asset, dst string, prog Pro
 	}
 	defer body.Close()
 
+	// Refuse oversized assets before transferring a single byte (audit F3):
+	// the extracted-binary cap is maxBinarySize, and a release zip larger
+	// than that cannot be a legitimate build of this program.
+	if a.Size > maxBinarySize {
+		return "", fmt.Errorf("asset %s is %s, exceeding the %s download limit; refusing to download", a.Name, humanSize(a.Size), humanSize(maxBinarySize))
+	}
+
 	f, err := os.Create(dst)
 	if err != nil {
 		return "", fmt.Errorf("create temporary file: %w", err)
@@ -206,8 +213,13 @@ func download(ctx context.Context, c *http.Client, a Asset, dst string, prog Pro
 
 	h := sha256.New()
 	pw := &progressWriter{total: a.Size, prog: prog, name: a.Name, last: time.Now()}
-	if _, err := io.Copy(io.MultiWriter(f, h, pw), body); err != nil {
+	// Cap the transfer itself (sentinel +1 byte) so a lying Content-Length
+	// cannot fill the disk before the hash check ever runs (audit F3).
+	if _, err := io.Copy(io.MultiWriter(f, h, pw), io.LimitReader(body, maxBinarySize+1)); err != nil {
 		return "", fmt.Errorf("download interrupted: %w", err)
+	}
+	if pw.written > maxBinarySize {
+		return "", fmt.Errorf("download exceeded the %s limit; refusing oversized asset %s", humanSize(maxBinarySize), a.Name)
 	}
 	if err := f.Sync(); err != nil {
 		return "", fmt.Errorf("failed to write download to disk: %w", err)
