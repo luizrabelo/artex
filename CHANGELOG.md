@@ -4,6 +4,14 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.9] - 2026-12-13
+
+### Argv-level intercept rules
+
+- **New `match_type="argv"` intercept rules** (migration `0003_argv_rules.sql` widens the CHECK): instead of regexing the raw command string, the command is parsed with a real shell parser (mvdan/sh) and every invocation's argv is reconstructed — pipelines, `&&`/`||`, `if/for/while/case` bodies, subshells and command substitutions are traversed; wrappers (`sudo`, `env`, `nice`, `timeout`, `stdbuf`, `busybox`, `xargs` incl. `-I`) are unwrapped to the real program; `bash -c <script>` payloads, shell functions, aliases and `trap` actions are expanded recursively. Patterns are space-separated per-token globs matched as an ordered subsequence against the argv (the program token also matches by basename), so `rm -*r* -*f*` catches `sudo rm -rf /`, `/bin/rm -fr /`, `bash -c 'rm -rf /'` and `echo x | xargs rm -rf` alike.
+- **Fail-closed on ambiguity**: `eval`, `source`/`.`, `trap`, dynamically-computed program names and unparsable input mark the command "possible-match". When argv rules are in force, the highest-priority argv rule that sees such a command escalates it to operator approval (`ask`) instead of letting it slip past the policy; with no argv rules configured, nothing changes. Malformed argv patterns are rejected at the API (which also requires `tool_input` target) and skipped at load.
+- **Seeded built-ins**: two argv deny rules mirroring the v1 recursive-force-delete regex (`rm` with both `-r` and `-f` in either order, priority 95), so the argv-level protection exists out of the box alongside the string regexes.
+
 ## [0.4.8] - 2026-12-13
 
 ### Sandbox execution (required by default)

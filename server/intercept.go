@@ -494,12 +494,20 @@ func validateInterceptRuleReq(req interceptRuleReq) error {
 		return fmt.Errorf("match_target must be tool_name or tool_input")
 	}
 	switch req.MatchType {
-	case "string", "regex":
+	case "string", "regex", "argv":
 	default:
-		return fmt.Errorf("match_type must be string or regex")
+		return fmt.Errorf("match_type must be string, regex or argv")
 	}
 	if req.Pattern == "" {
 		return fmt.Errorf("pattern cannot be empty")
+	}
+	if req.MatchType == "argv" {
+		if req.MatchTarget != "tool_input" {
+			return fmt.Errorf("argv rules require match_target tool_input")
+		}
+		if intercept.CompileArgvPattern(req.Pattern) == nil {
+			return fmt.Errorf("pattern is not a valid argv pattern (space-separated token globs, 1-64 tokens)")
+		}
 	}
 	switch req.Action {
 	case "allow", "deny", "ask":

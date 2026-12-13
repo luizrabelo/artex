@@ -271,6 +271,9 @@ ON CONFLICT (name) DO NOTHING`,
 	if err := d.seedDefaultInterceptRulesV3(); err != nil {
 		return fmt.Errorf("seed intercept rules v3: %w", err)
 	}
+	if err := d.seedDefaultInterceptRulesV4(); err != nil {
+		return fmt.Errorf("seed intercept rules v4: %w", err)
+	}
 	if err := d.seedDefaultAssetInterceptRules(); err != nil {
 		return fmt.Errorf("seed asset intercept rules: %w", err)
 	}
@@ -606,4 +609,36 @@ WHERE NOT EXISTS (SELECT 1 FROM intercept_rules WHERE name = $1)`,
 		return fmt.Errorf("rule %q: %w", name, err)
 	}
 	return d.SetSetting("intercept_default_rules_v3", "done")
+}
+
+// seedDefaultInterceptRulesV4 adds the argv-level twins of the v1
+// recursive-force-delete regex: match_type="argv" patterns evaluated
+// against reconstructed command invocations, so `sudo rm -rf /`,
+// `bash -c 'rm -rf /'`, `timeout 5 rm -rf /` or `xargs rm -rf` are caught
+// at the argv level even where the raw-string regexes miss the indirection.
+// Token globs match as an ordered subsequence (one bundled flag token
+// such as "-rf" may satisfy both flag patterns): `rm -*r* -*f*` requires
+// r-flag and f-flag tokens in that order (the pair covers either order).
+// Priority 95 sits just below the v1 regex floor (100). Own flag so it
+// lands on databases that already ran v1–v3.
+func (d *DB) seedDefaultInterceptRulesV4() error {
+	if v, _, _ := d.GetSetting("intercept_default_rules_v4"); v == "done" {
+		return nil
+	}
+	rules := []struct{ name, pattern string }{
+		{"[Built-in] Recursive force-delete rm (argv, -r before -f)", "rm -*r* -*f*"},
+		{"[Built-in] Recursive force-delete rm (argv, -f before -r)", "rm -*f* -*r*"},
+	}
+	for _, r := range rules {
+		if _, err := d.Exec(`
+INSERT INTO intercept_rules(name, enabled, priority, match_target, match_type, pattern, action, message, timeout_enabled, timeout_seconds, timeout_action)
+SELECT $1, true, 95, 'tool_input', 'argv', $2, 'deny', $3, false, 60, 'deny'
+WHERE NOT EXISTS (SELECT 1 FROM intercept_rules WHERE name = $1)`,
+			r.name, r.pattern,
+			"Recursive force deletion (rm with both -r and -f, however invoked — sudo/bash -c/timeout/xargs/alias) is prohibited; it could permanently damage the system or target environment.",
+		); err != nil {
+			return fmt.Errorf("rule %q: %w", r.name, err)
+		}
+	}
+	return d.SetSetting("intercept_default_rules_v4", "done")
 }
