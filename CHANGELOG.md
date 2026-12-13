@@ -4,6 +4,14 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.12] - 2026-12-13
+
+### One-click backup and transactional restore
+
+- **Backups from the API** (`POST /api/backup`, authenticated): runs `pg_dump` (plain SQL with `--clean --if-exists`, so it can apply over a live schema) into `<data>/backups/artex-backup-<UTC timestamp>.zip` together with a SHA-256 manifest; `{"with_data": true}` also archives the data directory (task workspaces etc., excluding the backup/restore staging areas) as `data.tar.gz` inside the same zip. Archives are written atomically (temp file + rename), listed by `GET /api/backup` with a cheap structural validity check, and rotated to the newest 14 on each create. Tool locations are overridable via `ARTEX_PG_DUMP_BIN`/`ARTEX_PSQL_BIN`; the Docker image now ships `postgresql-client`. Connection settings reach the tools via `PG*` environment variables derived from the DSN — the password never appears on a command line. Archives are not downloadable over HTTP; they stay on the host filesystem.
+- **Restore is validated first and applied atomically at boot.** `POST /api/backup/restore {name, password}` (password step-up) verifies the archive (manifest digests recomputed over every member), then stages it under `<data>/restore/` with a pending marker. On the next startup — before the database pool opens or migrations run — the dump is re-verified and applied with `psql -1` + `ON_ERROR_STOP`: any failure rolls the transaction back and the current database survives untouched, with the outcome recorded in `<data>/restore/status.json` (visible in `GET /api/backup` as `last_restore`) and the marker consumed so a bad archive cannot wedge restarts. The optional data archive is unpacked to a sibling `restored-data-<ts>/` directory for manual reconciliation, never over the live data dir. `DELETE /api/backup/{name}` (step-up) removes an archive; the archive staged for restore cannot be deleted.
+- **Limitations**: create is synchronous (bounded by a 10-minute timeout); a dump taken by an older `pg_dump` against a newer server is generally fine for our schema, but operators handling major-version jumps should point `ARTEX_PG_DUMP_BIN`/`ARTEX_PSQL_BIN` at version-matched tools.
+
 ## [0.4.11] - 2026-12-13
 
 ### Verified findings (proof of exploitation)

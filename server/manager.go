@@ -221,6 +221,7 @@ type DeleteTaskResult struct {
 type Manager struct {
 	dir         string
 	pg          *pgdb.DB
+	pgDSN       string // resolved DSN (backup/restore tooling; never logged)
 	assets      *pgdb.AssetStore
 	traffic     *traffic.Traffic       // process-wide recording proxy (may be nil)
 	enrich      *enrich.Engine         // engine-side asset auto-completion (DNS/HTTP)
@@ -378,6 +379,10 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 		return nil, err
 	}
 	log.Printf("[pg] database configuration source: %s", source)
+	// A restore staged via POST /api/backup/restore applies now — before
+	// the pool opens or migrations run — inside one transaction, so a
+	// failed apply preserves the current database (see backup.go).
+	applyPendingRestore(dir, dsn)
 	pg, err := pgdb.Open(dsn)
 	if err != nil {
 		return nil, err
@@ -392,7 +397,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	if err := pg.EnsureLLMUsageTable(); err != nil {
 		log.Printf("[llmusage] create table: %v", err)
 	}
-	m := &Manager{dir: dir, pg: pg, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg), egressGate: newGateCache()}
+	m := &Manager{dir: dir, pg: pg, pgDSN: dsn, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg), egressGate: newGateCache()}
 	if proxyAddr != "" {
 		tr, err := traffic.Open(filepath.Join(dir, "traffic"), proxyAddr)
 		if err != nil {

@@ -20,7 +20,7 @@ ARG TARGETARCH
 # pinned SHA-256 before execution (never curl|bash): when NodeSource rotates
 # setup_20.x the build fails closed until the pin is reviewed and bumped.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates ripgrep curl wget vim git jq unzip \
+      ca-certificates ripgrep curl wget vim git jq unzip postgresql-client \
       dnsutils iputils-ping netcat-openbsd inetutils-telnet whois nmap \
     && curl -fsSL https://deb.nodesource.com/setup_20.x -o /tmp/nodesource-setup.sh \
     && echo "2C4C6683A17B6F4128898A7B521E3C8BB725A99FFAF1B5E32AC97C6FA7D381BE  /tmp/nodesource-setup.sh" | sha256sum -c - \
