@@ -6,6 +6,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
 )
 
 // GetSetting distinguishes "key not found" from "read failed" only through error;
@@ -122,6 +125,157 @@ func TestRequireAuthRejectsQueryTokenOutsideSSE(t *testing.T) {
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/logs/stream?token="+token, nil))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("SSE GET with ?token= status=%d, want 200; body=%s", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestSignJWTIncludesUniqueJTI(t *testing.T) {
+	key := []byte(strings.Repeat("k", 32))
+	tok1, err := signJWT(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok2, err := signJWT(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tok1 == tok2 {
+		t.Fatal("two issued tokens must differ by jti")
+	}
+	c1, err := parseJWT(tok1, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2, err := parseJWT(tok2, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c1.ID == "" || c2.ID == "" || c1.ID == c2.ID {
+		t.Fatalf("issued jtis must be present and unique, got %q and %q", c1.ID, c2.ID)
+	}
+	if got := tokenRevocationKey(tok1, c1); got != "jti:"+c1.ID {
+		t.Fatalf("revocation key=%q, want jti key", got)
+	}
+}
+
+func TestRequireAuthRejectsRevokedTokenAndLegacyFallback(t *testing.T) {
+	key := []byte(strings.Repeat("r", 32))
+	s := &Server{m: &Manager{}, jwtKey: key}
+	handler := s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	token, err := signJWT(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, err := parseJWT(token, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.revokeToken(token, claims); err != nil {
+		t.Fatal(err)
+	}
+	recorder := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
+	r.Header.Set("Authorization", "Bearer "+token)
+	handler.ServeHTTP(recorder, r)
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked token status=%d, want 401; body=%s", recorder.Code, recorder.Body.String())
+	}
+
+	// A different session remains usable.
+	token2, err := signJWT(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder = httptest.NewRecorder()
+	r = httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
+	r.Header.Set("Authorization", "Bearer "+token2)
+	handler.ServeHTTP(recorder, r)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("fresh token status=%d, want 200; body=%s", recorder.Code, recorder.Body.String())
+	}
+
+	// Legacy pre-jti tokens can still be revoked via the token fingerprint.
+	legacy, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
+		Subject:   "ARTEX",
+		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		IssuedAt:  jwt.NewNumericDate(time.Now()),
+	}).SignedString(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyClaims, err := parseJWT(legacy, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyKey := tokenRevocationKey(legacy, legacyClaims)
+	if !strings.HasPrefix(legacyKey, "token:") || strings.Contains(legacyKey, legacy) {
+		t.Fatalf("legacy revocation key must be a fingerprint, got %q", legacyKey)
+	}
+	if err := s.revokeToken(legacy, legacyClaims); err != nil {
+		t.Fatal(err)
+	}
+	recorder = httptest.NewRecorder()
+	r = httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
+	r.Header.Set("Authorization", "Bearer "+legacy)
+	handler.ServeHTTP(recorder, r)
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked legacy token status=%d, want 401; body=%s", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestAuthLogoutRevokesTokenServerSide(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v)", err)
+	}
+	defer m.Close()
+
+	s := &Server{m: m, jwtKey: []byte(strings.Repeat("k", 32))}
+	token, err := signJWT(s.jwtKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, err := parseJWT(token, s.jwtKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settingKey := revokedTokenSettingKey(tokenRevocationKey(token, claims))
+	defer func() { _ = m.pg.DeleteSetting(settingKey) }()
+
+	r := httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
+	r.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	s.authLogout(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("logout status=%d, want 200; body=%s", w.Code, w.Body.String())
+	}
+	if cookie := w.Header().Get("Set-Cookie"); !strings.Contains(cookie, "artex_token=") || !strings.Contains(cookie, "Max-Age=0") {
+		t.Fatalf("logout must clear the auth cookie, Set-Cookie=%q", cookie)
+	}
+	if _, ok, err := m.pg.GetSetting(settingKey); err != nil || !ok {
+		t.Fatalf("revocation was not persisted: ok=%v err=%v", ok, err)
+	}
+
+	// A second logout with the same token is idempotent.
+	w = httptest.NewRecorder()
+	r = httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
+	r.Header.Set("Authorization", "Bearer "+token)
+	s.authLogout(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("second logout status=%d, want 200; body=%s", w.Code, w.Body.String())
+	}
+
+	// And the revoked credential no longer passes requireAuth.
+	recorder := httptest.NewRecorder()
+	r = httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
+	r.Header.Set("Authorization", "Bearer "+token)
+	s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})).ServeHTTP(recorder, r)
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked token after logout status=%d, want 401; body=%s", recorder.Code, recorder.Body.String())
 	}
 }
 

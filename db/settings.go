@@ -44,6 +44,28 @@ ON CONFLICT (key) DO NOTHING`, key, value)
 	return n > 0, nil
 }
 
+// DeleteSetting removes one setting key. Missing keys are not an error.
+func (d *DB) DeleteSetting(key string) error {
+	_, err := d.Exec(`DELETE FROM settings WHERE key=$1`, key)
+	return err
+}
+
+// DeleteExpiredSettingsByPrefix deletes numeric-valued settings under prefix
+// whose value (a Unix timestamp) is <= beforeUnix. It is the garbage
+// collection for the auth revoked-token denylist, whose rows become inert at
+// the revoked token's own expiry.
+func (d *DB) DeleteExpiredSettingsByPrefix(prefix string, beforeUnix int64) (int64, error) {
+	res, err := d.Exec(`
+DELETE FROM settings
+WHERE key LIKE $1 || '%'
+  AND value ~ '^[0-9]+$'
+  AND value::bigint <= $2`, prefix, beforeUnix)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // GetBool returns the boolean setting, or def when unset/unparseable.
 func (d *DB) GetBool(key string, def bool) bool {
 	v, ok, err := d.GetSetting(key)

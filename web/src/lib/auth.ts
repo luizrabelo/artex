@@ -31,6 +31,26 @@ export const auth = {
     document.cookie = `${TOKEN_KEY}=; path=/; max-age=0${secure}`;
   },
 
+  // Revoke the current session on the server (previously a copied token
+  // remained valid after client-only logout), then always clear the
+  // local credential so a network failure cannot trap the operator in the app.
+  async logout(): Promise<void> {
+    const token = this.getToken();
+    try {
+      if (token && token !== "mock-demo") {
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          credentials: "same-origin",
+        });
+      }
+    } catch {
+      // Best effort only: local cleanup below is unconditional.
+    } finally {
+      this.clearToken();
+    }
+  },
+
   // Read the current user from the JWT payload's sub field for display only; do not
   // verify the signature.
   getCurrentUser(): CurrentUser | null {

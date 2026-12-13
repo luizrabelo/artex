@@ -47,6 +47,12 @@ type Server struct {
 	jwtKey     []byte // HS256 signing key loaded from / generated into dataDir/jwt.key
 	jwtKeyPath string // path of the jwt.key file; written on rotation (password change)
 
+	// revokedTokens caches server-side logout revocations (revocation key ->
+	// token expiry). The durable copy lives in the settings KV store; this
+	// cache avoids a database round-trip for tokens revoked by this process.
+	revokedMu     sync.RWMutex
+	revokedTokens map[string]time.Time
+
 	// concMu serializes concurrency-cap decisions (admission + reconcile) so a
 	// scheduler tick and an HTTP settings change / task creation can't both count
 	// free slots off the same snapshot and over-promote past the limit.
@@ -664,6 +670,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/auth/status", s.authStatus)
 	mux.HandleFunc("POST /api/auth/init", s.authInit)
 	mux.HandleFunc("POST /api/auth/login", s.authLogin)
+	mux.HandleFunc("POST /api/auth/logout", s.authLogout)
 	mux.HandleFunc("POST /api/auth/change-password", s.authChangePassword)
 
 	mux.HandleFunc("GET /api/health", s.health)
