@@ -341,7 +341,8 @@ Do not duplicate or force intents; but when goals are unmet and there is an unco
 
 func plannerSystem(goal, dataDir, workDir string) string {
 	body := renderSystem("planner", plannerDefaultTmpl, PlannerVars{Goal: goal, DataDir: dataDir, Now: nowStr()})
-	return body + artifactSpec(workDir)
+	s := body + artifactSpec(workDir)
+	return s + untrustedDataTail(s)
 }
 
 // Plan runs one planning round. emit, if non-nil, receives the planner's execution
@@ -393,11 +394,14 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	taskDir := ensureRunDir(p.workDir, taskID, 0)
 	// Per-task temp dir + file-tool confinement to the task root (see taskenv.go).
 	tools = ConfineFileTools(tools, taskDir)
+	tools = WrapUntrustedBoundary(tools)
 	tmpEnv := TmpEnvVars(EnsureTaskTmpDir(taskDir))
 	ctx = intercept.WithReviewContext(ctx, taskDir, intercept.ReviewBackground{})
 	sysBody := plannerSystem(goal, p.workDir, taskDir)
+	constraints := ""
 	if p.wantConstraints() {
-		sysBody += constraintBlock(ts) // Inject any operational constraints into the system prompt to bound exploration.
+		constraints = constraintBlock(ts)
+		sysBody += constraints // Inject any operational constraints into the system prompt to bound exploration.
 	}
 	system, boundary := deferredSystem(sysBody, def)
 	// The planner has no independent wall-clock budget. With a deadline, clamp
@@ -471,7 +475,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		}
 	}
 	input := lead + situational + "\n\nBased on the situation above, assess the goals. When a goal is **truly achieved** (the desired result was obtained / the target vulnerability was confirmed), mark it met with prove_goal. **Hard requirement: if the goals are not met and there are no open or running intents (frontier_open=0 and running_intents is empty), you must produce at least one intent that advances the goals this round — there is no running work to wait for and no queued direction, so zero intents would leave the task stalled. You may produce no new intents only when existing open/running intents are making progress or the goals are met.**" +
-		renderPlannerTodos(opts.Todos.List())
+		renderPlannerTodos(opts.Todos.List()) + plannerGoalAnchor(goal, constraints)
 	// MaxDuration now interrupts a running tool at the wall-clock deadline and enters
 	// wrap-up in place (on the live context), so a stuck round cannot bypass wrap-up;
 	// no external hard-timeout context is needed. ctx carries only pause/kill/shutdown.

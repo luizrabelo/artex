@@ -99,7 +99,8 @@ Do not fabricate findings; answer only from data returned by tools.`
 
 func mainAgentSystem(goal, dataDir, workDir string) string {
 	body := renderSystem("mainagent", mainAgentDefaultTmpl, MainVars{Goal: goal, DataDir: dataDir, Now: nowStr()})
-	return body + artifactSpec(workDir)
+	s := body + artifactSpec(workDir)
+	return s + untrustedContentTail(s)
 }
 
 // Chat handles one human message and returns the assistant reply. emit, if
@@ -129,6 +130,7 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 	mainDir := ensureRunDir(m.workDir, taskID, 0)
 	// Per-task temp dir + file-tool confinement to the task root (see taskenv.go).
 	tools = ConfineFileTools(tools, mainDir)
+	tools = WrapUntrustedBoundary(tools)
 	tmpEnv := TmpEnvVars(EnsureTaskTmpDir(mainDir))
 	ctx = intercept.WithReviewWorkingDirectory(ctx, mainDir)
 	system, boundary := deferredSystem(mainAgentSystem(goal, m.workDir, mainDir), def)

@@ -292,7 +292,8 @@ func workerSystem(proxyAddr, caCert, dataDir, runDir string) string {
 	// caCert is present only when the recording MITM is on, which is exactly when
 	// the traffic_* tools are registered — so it gates the traffic-tool note.
 	// Optional finding guidance is added for every role after tool resolution.
-	return body + workerTrafficBlock(caCert != "") + workerArtifactSpec(runDir)
+	s := body + workerTrafficBlock(caCert != "") + workerArtifactSpec(runDir)
+	return s + untrustedContentTail(s)
 }
 
 // renderIntentTask formats the claimed intent for the worker's launch USER message:
@@ -401,6 +402,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// Per-task temp dir + file-tool confinement to the task root (see taskenv.go).
 	taskRoot := filepath.Dir(runDir)
 	tools = ConfineFileTools(tools, taskRoot)
+	tools = WrapUntrustedBoundary(tools)
 	tmpEnv := TmpEnvVars(EnsureTaskTmpDir(taskRoot))
 	// The run-wide intent is not the current tool action. Do not forward it or
 	// inherit a parent run's background into the action reviewer.
