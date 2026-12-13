@@ -4,6 +4,14 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.10] - 2026-12-13
+
+### User accounts and revocable sessions
+
+- **Real user accounts replace the single shared password.** Migration `0004_users_sessions.sql` adds `users` (username, bcrypt hash, enabled flag) and `sessions` (one row per issued token, keyed by the JWT `jti`, with expiry, revocation timestamp, user-agent and IP). At boot, the legacy `auth.password_hash` setting is folded into the fixed `ARTEX` account when no users exist yet; the setting is kept in sync on password changes so it can never resurrect a stale credential. The JWT format is unchanged (HS256, issuer/audience pinned, 24h TTL) — only the `sub` claim now carries the actual username.
+- **Sessions are server-side state, so revocation is immediate and per-token.** The auth middleware validates the session row (exists, unrevoked, unexpired, account still enabled) on every request. Logout revokes the presented session; a password change revokes every *other* session while keeping the current one (no more signing-key rotation); disabling an account revokes all of its sessions and blocks login. Tokens issued before this upgrade keep working only until the account's first tracked login (legacy denylist grace, bounded by the 24h TTL), after which row-less tokens are rejected.
+- **Account/session administration API** (all under `/api/auth/*`, session-validated, mutations additionally password-step-up-gated with the existing throttles preserved): `GET /api/auth/sessions` (caller's live sessions, current flagged), `DELETE /api/auth/sessions/{jti}` (revoke one own session), `GET /api/auth/users`, `POST /api/auth/users` (create account), `POST /api/auth/users/{id}/enabled` (enable/disable; self-disable refused). Login remains throttled per IP; unknown/disabled accounts burn a dummy bcrypt comparison so timing does not reveal account existence, and step-up / change-password now authenticate against the caller's own account.
+
 ## [0.4.9] - 2026-12-13
 
 ### Argv-level intercept rules
