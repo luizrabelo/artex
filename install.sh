@@ -78,7 +78,7 @@ install_local(){
     2)
       ensure_docker
       local pw; pw="$(ask_secret 'Postgres password (press Enter to generate randomly)' "$(rand)")"
-      docker run -d --name artex-pg -p 5432:5432 \
+      docker run -d --name artex-pg -p 127.0.0.1:5432:5432 \
         -e POSTGRES_USER=artex -e POSTGRES_PASSWORD="$pw" -e POSTGRES_DB=artex \
         -v artex-pg:/var/lib/postgresql/data postgres:16-alpine
       DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=artex DB_PASS="$pw" DB_NAME=artex DB_SSL=disable ;;
@@ -125,7 +125,7 @@ JSON
   ok "Build complete → ./artex"
 
   info "Starting… (press Ctrl-C to exit)"
-  ./artex
+  ./artex -addr 127.0.0.1:8787
 }
 
 echo "=============================="
