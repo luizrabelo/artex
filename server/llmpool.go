@@ -94,12 +94,21 @@ func (s *Server) poolChain(headID int64, headProv llm.Provider, headCfg agent.Co
 			break
 		}
 	}
-	if head == nil { // head excluded from the chain (bound + pool_exclude) — still leads
-		if p, err := s.m.pg.ProfileByID(headID); err == nil && p != nil {
-			head = p
-		} else {
+	if head == nil {
+		// The head is missing from PoolProfiles: either it is pool_excluded or
+		// it has no api key. An explicitly bound profile still leads its own
+		// chain, but pool_exclude on the globally active (default) profile is
+		// honored: no rotation chain is built around it and callers fall back
+		// to the bare provider (sole profile, no failover).
+		p, err := s.m.pg.ProfileByID(headID)
+		if err != nil || p == nil {
 			return nil
 		}
+		if p.IsDefault && p.PoolExclude {
+			log.Printf("[llmpool] active profile %q (%s) is pool_excluded; failover rotation disabled", p.Name, p.Model)
+			return nil
+		}
+		head = p
 	}
 	members := []*llmpool.Member{{
 		ID: head.ID, Name: head.Name, Model: head.Model, Format: head.Format,
