@@ -120,24 +120,157 @@ func (s *Server) rotateJWTKey() error {
 	return nil
 }
 
-// signJWT issues a 7-day HS256 token for user ARTEX.
+const revokedTokenSettingPrefix = "auth.revoked_tokens."
+
+// signJWT issues a 7-day HS256 token for user ARTEX. Each token carries a
+// random jti so logout can revoke that one session server-side without
+// disturbing the operator's other sessions.
 func signJWT(key []byte) (string, error) {
+	var jti [16]byte
+	if _, err := rand.Read(jti[:]); err != nil {
+		return "", fmt.Errorf("generate token id: %w", err)
+	}
+	now := time.Now()
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
+		ID:        hex.EncodeToString(jti[:]),
 		Subject:   "ARTEX",
-		ExpiresAt: jwt.NewNumericDate(time.Now().Add(jwtTTL)),
-		IssuedAt:  jwt.NewNumericDate(time.Now()),
+		ExpiresAt: jwt.NewNumericDate(now.Add(jwtTTL)),
+		IssuedAt:  jwt.NewNumericDate(now),
 	}).SignedString(key)
 }
 
-// verifyJWT returns true when tokenStr is a valid, non-expired HS256 token.
-func verifyJWT(tokenStr string, key []byte) bool {
-	t, err := jwt.Parse(tokenStr, func(t *jwt.Token) (any, error) {
+func parseJWT(tokenStr string, key []byte) (*jwt.RegisteredClaims, error) {
+	var claims jwt.RegisteredClaims
+	t, err := jwt.ParseWithClaims(tokenStr, &claims, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method")
 		}
 		return key, nil
 	})
-	return err == nil && t.Valid
+	if err != nil {
+		return nil, err
+	}
+	if !t.Valid {
+		return nil, fmt.Errorf("invalid token")
+	}
+	return &claims, nil
+}
+
+// verifyJWT returns true when tokenStr is a valid, non-expired HS256 token.
+// Callers that hold a Server should use parseJWT + isRevokedToken so logout
+// revocations are honored; this helper remains for stateless checks/tests.
+func verifyJWT(tokenStr string, key []byte) bool {
+	_, err := parseJWT(tokenStr, key)
+	return err == nil
+}
+
+// tokenRevocationKey identifies one session for the denylist. New tokens use
+// their jti; legacy tokens issued before jti existed fall back to a SHA-256
+// fingerprint of the whole token so an active pre-upgrade session can still be
+// logged out definitively.
+func tokenRevocationKey(token string, claims *jwt.RegisteredClaims) string {
+	if claims != nil && strings.TrimSpace(claims.ID) != "" {
+		return "jti:" + strings.TrimSpace(claims.ID)
+	}
+	sum := sha256.Sum256([]byte(token))
+	return "token:" + hex.EncodeToString(sum[:])
+}
+
+func revokedTokenSettingKey(revocationKey string) string {
+	return revokedTokenSettingPrefix + revocationKey
+}
+
+func (s *Server) isRevokedToken(token string, claims *jwt.RegisteredClaims) (bool, error) {
+	key := tokenRevocationKey(token, claims)
+	now := time.Now()
+
+	s.revokedMu.Lock()
+	if s.revokedTokens == nil {
+		s.revokedTokens = map[string]time.Time{}
+	}
+	if expiresAt, ok := s.revokedTokens[key]; ok {
+		if expiresAt.After(now) {
+			s.revokedMu.Unlock()
+			return true, nil
+		}
+		delete(s.revokedTokens, key)
+	}
+	s.revokedMu.Unlock()
+
+	if s.m == nil || s.m.pg == nil {
+		return false, nil
+	}
+	settingKey := revokedTokenSettingKey(key)
+	value, ok, err := s.m.pg.GetSetting(settingKey)
+	if err != nil {
+		return false, err
+	}
+	if !ok {
+		return false, nil
+	}
+	expiresUnix, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+	if err != nil || expiresUnix <= now.Unix() {
+		// Expired (or corrupt) rows are inert because the JWT's own exp has
+		// passed / validation failed upstream; delete best-effort.
+		_ = s.m.pg.DeleteSetting(settingKey)
+		return false, nil
+	}
+
+	expiresAt := time.Unix(expiresUnix, 0)
+	s.revokedMu.Lock()
+	if s.revokedTokens == nil {
+		s.revokedTokens = map[string]time.Time{}
+	}
+	s.revokedTokens[key] = expiresAt
+	s.revokedMu.Unlock()
+	return true, nil
+}
+
+func (s *Server) revokeToken(token string, claims *jwt.RegisteredClaims) error {
+	key := tokenRevocationKey(token, claims)
+	expiresAt := time.Now().Add(jwtTTL)
+	if claims != nil && claims.ExpiresAt != nil {
+		expiresAt = claims.ExpiresAt.Time
+	}
+	if !expiresAt.After(time.Now()) {
+		return nil
+	}
+
+	// Cache first: this process rejects the session immediately even if the
+	// durable write below is the part that fails.
+	s.revokedMu.Lock()
+	if s.revokedTokens == nil {
+		s.revokedTokens = map[string]time.Time{}
+	}
+	for k, exp := range s.revokedTokens {
+		if !exp.After(time.Now()) {
+			delete(s.revokedTokens, k)
+		}
+	}
+	s.revokedTokens[key] = expiresAt
+	s.revokedMu.Unlock()
+
+	if s.m == nil || s.m.pg == nil {
+		return nil
+	}
+	if err := s.m.pg.SetSetting(revokedTokenSettingKey(key), strconv.FormatInt(expiresAt.Unix(), 10)); err != nil {
+		return err
+	}
+	// Best-effort garbage collection so expired denylist rows do not grow the
+	// settings table without bound.
+	_, _ = s.m.pg.DeleteExpiredSettingsByPrefix(revokedTokenSettingPrefix, time.Now().Unix())
+	return nil
+}
+
+func clearAuthCookie(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "artex_token",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   r.TLS != nil,
+		SameSite: http.SameSiteLaxMode,
+	})
 }
 
 // extractToken reads the JWT from the Authorization: Bearer header or the
@@ -188,7 +321,17 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 			writeErr(w, 401, "Unauthorized")
 			return
 		}
-		if !verifyJWT(tok, s.jwtKey) {
+		claims, err := parseJWT(tok, s.jwtKey)
+		if err != nil {
+			writeErr(w, 401, "Token is invalid or expired")
+			return
+		}
+		revoked, err := s.isRevokedToken(tok, claims)
+		if err != nil {
+			writeErr(w, 503, errDataSourceUnavailable)
+			return
+		}
+		if revoked {
 			writeErr(w, 401, "Token is invalid or expired")
 			return
 		}
@@ -265,6 +408,38 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"token": tok})
 }
 
+// POST /api/auth/logout — revokes the presented session server-side until the
+// token's own expiry (persisted denylist + in-memory cache), then clears the
+// auth cookie. Repeating logout with an already-revoked token is idempotent:
+// it still clears the cookie and succeeds, so a flaky network or a second
+// tab cannot trap the operator in a half-logged-out state.
+func (s *Server) authLogout(w http.ResponseWriter, r *http.Request) {
+	if s.pg(w) == nil {
+		return
+	}
+	token := extractToken(r)
+	claims, err := parseJWT(token, s.jwtKey)
+	if err != nil {
+		writeErr(w, 401, "Unauthorized")
+		return
+	}
+	revoked, err := s.isRevokedToken(token, claims)
+	if err != nil {
+		writeErr(w, 503, errDataSourceUnavailable)
+		return
+	}
+	if !revoked {
+		if err := s.revokeToken(token, claims); err != nil {
+			log.Printf("[auth] logout revocation persist failed: %v", err)
+			clearAuthCookie(w, r)
+			writeErr(w, 500, "Logout failed on the server; the session was revoked only in this process")
+			return
+		}
+	}
+	clearAuthCookie(w, r)
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
 // POST /api/auth/change-password — changes the admin password. Requires a valid
 // token (this route is under /api/auth/* which requireAuth exempts, so the token
 // is validated here) AND the current password.
@@ -274,7 +449,8 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := extractToken(r)
-	if !verifyJWT(token, s.jwtKey) {
+	claims, err := parseJWT(token, s.jwtKey)
+	if err != nil {
 		writeErr(w, 401, "Unauthorized")
 		return
 	}
@@ -303,6 +479,15 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 	if wait := loginThrottle.retryAfterAny(throttleKeys...); wait > 0 {
 		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
 		writeErr(w, 429, "Too many failed password confirmation attempts; try again later")
+		return
+	}
+	revoked, err := s.isRevokedToken(token, claims)
+	if err != nil {
+		writeErr(w, 503, errDataSourceUnavailable)
+		return
+	}
+	if revoked {
+		writeErr(w, 401, "Unauthorized")
 		return
 	}
 	hash, ok, err := pg.GetSetting(authPassKey)
