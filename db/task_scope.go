@@ -201,8 +201,22 @@ func (s *AssetStore) AddAgentScope(taskID int64, kind, value, reason, source str
 		if v == "" {
 			return ts, fmt.Errorf("invalid IP/CIDR: %s", value)
 		}
-		if _, _, err := net.ParseCIDR(v); err != nil {
+		if _, ipnet, err := net.ParseCIDR(v); err != nil {
 			return ts, fmt.Errorf("invalid IP/CIDR: %s", value)
+		} else {
+			// Same width floors as ParseScopeLine (IPv4 >= /16, IPv6 >= /32),
+			// applied to every source (agent tool and manual handler alike).
+			ones, bits := ipnet.Mask.Size()
+			if bits == 128 && ipnet.IP.To4() != nil {
+				// An IPv4-mapped IPv6 CIDR parses with a 128-bit mask; fold
+				// it back to IPv4 prefix length so ::ffff:10.0.0.0/104
+				// cannot smuggle a v4 /8 past the IPv6 floor.
+				ones -= 96
+				bits = 32
+			}
+			if (bits == 32 && ones < 16) || (bits == 128 && ones < 32) {
+				return ts, fmt.Errorf("network range is too broad: %s", value)
+			}
 		}
 		ts.Net = v
 	case "icp", "keyword":
