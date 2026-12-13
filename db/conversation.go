@@ -138,6 +138,41 @@ func (d *DB) UpdateConversationProfile(id int64, llmProfileID *int64) error {
 	return tx.Commit()
 }
 
+// ListConversationsPage returns one page of threads in the same order as
+// ListConversations, plus the total count. page is 1-based; size is
+// clamped defensively (store-level safety independent of callers).
+func (d *DB) ListConversationsPage(page, size int) ([]*Conversation, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if size < 1 {
+		size = 50
+	}
+	if size > 500 {
+		size = 500
+	}
+	var total int
+	if err := d.QueryRow(`SELECT count(*) FROM conversations`).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	rows, err := d.Query(`SELECT ` + convCols + ` FROM conversations
+ORDER BY (pinned_at IS NOT NULL) DESC, pinned_at DESC NULLS LAST, updated_at DESC, id DESC
+LIMIT $1 OFFSET $2`, size, (page-1)*size)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	out := []*Conversation{}
+	for rows.Next() {
+		c, err := scanConv(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		out = append(out, &c)
+	}
+	return out, total, rows.Err()
+}
+
 // ListConversations returns all threads, most-recently-updated first.
 func (d *DB) ListConversations() ([]*Conversation, error) {
 	rows, err := d.Query(`SELECT ` + convCols + ` FROM conversations

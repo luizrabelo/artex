@@ -210,6 +210,51 @@ ON CONFLICT (host, port) WHERE status = 'pending' DO NOTHING`,
 	return n > 0, nil
 }
 
+// ListEgressApprovalsPage returns one page (newest first) plus the total
+// matching count; status "" matches all. Unlike ListEgressApprovals this
+// never silently truncates: callers walk pages until total is covered.
+func (d *DB) ListEgressApprovalsPage(status string, page, size int) ([]EgressApproval, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if size < 1 {
+		size = 50
+	}
+	if size > 500 {
+		size = 500
+	}
+	where := ""
+	var args []any
+	var total int
+	if status != "" {
+		where = ` WHERE status = $1`
+		args = append(args, status)
+		if err := d.QueryRow(`SELECT count(*) FROM egress_approvals WHERE status = $1`, status).Scan(&total); err != nil {
+			return nil, 0, err
+		}
+	} else {
+		if err := d.QueryRow(`SELECT count(*) FROM egress_approvals`).Scan(&total); err != nil {
+			return nil, 0, err
+		}
+	}
+	args = append(args, size, (page-1)*size)
+	q := fmt.Sprintf(`SELECT %s FROM egress_approvals%s ORDER BY created_at DESC, id DESC LIMIT $%d OFFSET $%d`,
+		egressApprovalCols, where, len(args)-1, len(args))
+	rows, err := d.Query(q, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	out, err := scanEgressApprovals(rows)
+	if err != nil {
+		return nil, 0, err
+	}
+	if out == nil {
+		out = []EgressApproval{}
+	}
+	return out, total, nil
+}
+
 // ListEgressApprovals returns approvals, newest first; status "" = all.
 func (d *DB) ListEgressApprovals(status string) ([]EgressApproval, error) {
 	q := `SELECT ` + egressApprovalCols + ` FROM egress_approvals`

@@ -1123,6 +1123,13 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 		active = t.ID
 	}
 	list := s.m.List()
+	// Opt-in pagination: without page/size params the legacy full list is
+	// returned; with them, only the requested page of DTOs is built.
+	page, size, paginated := parsePageParams(r.URL.Query())
+	totalTasks := len(list)
+	if paginated {
+		list = slicePage(list, page, size)
+	}
 	metrics, _ := s.m.PG().TaskListMetricsAll()
 	archiveBlockers, _ := s.m.PG().TaskArchiveBlockers()
 	dtos := make([]TaskDTO, 0, len(list))
@@ -1148,7 +1155,11 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 		}
 		dtos = append(dtos, dto)
 	}
-	writeJSON(w, 200, map[string]any{"tasks": dtos, "active": active})
+	resp := map[string]any{"tasks": dtos, "active": active}
+	if paginated {
+		addPageMeta(resp, totalTasks, page, size)
+	}
+	writeJSON(w, 200, resp)
 }
 
 func (s *Server) resolvedTaskStatus(t *Task) string {
@@ -3975,7 +3986,13 @@ func (s *Server) getAudit(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, []any{})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"entries": t.Guard.Audit(), "attributions": t.Guard.Attributions()})
+	entries := t.Guard.Audit()
+	resp := map[string]any{"entries": entries, "attributions": t.Guard.Attributions()}
+	if page, size, paginated := parsePageParams(r.URL.Query()); paginated {
+		resp["entries"] = slicePage(entries, page, size)
+		addPageMeta(resp, len(entries), page, size)
+	}
+	writeJSON(w, 200, resp)
 }
 
 // gc is a no-op stub (GC not yet implemented in the new asset store).
