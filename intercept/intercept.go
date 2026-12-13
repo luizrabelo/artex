@@ -133,12 +133,13 @@ type Reviewer func(ctx context.Context, profileID int64, prompt string, input Re
 // Interceptor loads intercept rules from the database and evaluates them on
 // tool calls. It is safe for concurrent use.
 type Interceptor struct {
-	db           *db.DB
-	mu           sync.RWMutex
-	cached       []compiledRule  // sorted by priority DESC; nil means not loaded yet
-	enabledTools map[string]bool // nil means not loaded yet
-	pending      *pendingManager
-	reviewer     Reviewer // nil = LLM fallback judge not wired
+	db                     *db.DB
+	mu                     sync.RWMutex
+	cached                 []compiledRule  // sorted by priority DESC; nil means not loaded yet
+	enabledTools           map[string]bool // nil means not loaded yet; empty map = loaded, no saved scope
+	enabledToolsConfigured bool            // true when intercept_enabled_tools was ever saved
+	pending                *pendingManager
+	reviewer               Reviewer // nil = LLM fallback judge not wired
 	// startedAt is the startup reconciliation cutoff: pending rows created
 	// before it belong to a previous process and have no live waiter.
 	startedAt time.Time
@@ -151,12 +152,76 @@ func (i *Interceptor) SetReviewer(r Reviewer) {
 	i.mu.Unlock()
 }
 
-// defaultEnabledTools is the hard-coded set of tools that enter the intercept
-// rule system when no intercept_enabled_tools setting has been saved.
+// defaultEnabledTools is the catalog of KNOWN side-effecting tools that enter
+// the intercept rule system when no intercept_enabled_tools setting has been
+// saved. It is used to pre-check the operator's scope UI. The effective
+// default behavior is broader than this list: without a saved scope, EVERY
+// tool that is not in readOnlyTools enters the decision path (see
+// toolEnabled) — including custom/MCP tool names that cannot be enumerated
+// here. The previous default (only these names, with everything else silently
+// allowed) let default-bound platform tools such as delete_assets_by_host,
+// custom tools and MCP tools bypass rules and judge entirely
+// (audit finding guard-uneven-default-tool-coverage).
 var defaultEnabledTools = []string{
 	"Bash", "WebFetch", "web_search",
-	"shell_open", "shell_send",
+	"shell_open", "shell_send", "shell_close",
 	"Write", "Edit", "MultiEdit",
+	"ExecuteExtraTool",
+	// Platform tools bound/seeded by the server (wrTool in
+	// server/platform_tools.go and server/orchestration.go).
+	"delete_assets_by_host", "create_skill", "update_skill_file",
+	"create_custom_tool", "update_custom_tool", "create_mcp", "update_mcp",
+	"spawn_task", "pause_task", "add_task_hint", "update_finding_report",
+	"bind_finding_traffic", "record_finding_retest_result",
+	// Agent-domain writes (writeTool/writeExpTool in agent/tools.go) and the
+	// asset writer (agent/tools_insert.go).
+	"add_intent", "prove_goal", "goal_met", "report_finding", "record_fact",
+	"set_goals", "set_constraints", "add_hint", "kill_work", "steer_work",
+	"expand_digest", "insert_assets",
+}
+
+// readOnlyTools names tools that produce no side effect beyond reading local
+// state or ephemeral session state. By default they never enter the intercept
+// decision path, so inverting the default does not turn routine reads and
+// session bookkeeping into approval prompts. The list mirrors the read-only
+// classifications already used at the definition sites: the SDK norma tools
+// with ReadOnly=true (Read/LS/Glob/Grep/sleep/shell_read/shell_list/
+// TaskList/TaskOutput/SearchExtraTools), the server/agent roTool and
+// readExpTool helpers, and the traffic readers. TodoWrite is included because
+// it only mutates a session-scoped todo list that is discarded on exit.
+// Everything else — platform/custom/MCP/deferred-exec tools and any future
+// tool name — is unknown here and therefore decided by default (fail-closed).
+var readOnlyTools = map[string]bool{
+	"Read": true, "LS": true, "Glob": true, "Grep": true,
+	"sleep": true, "shell_read": true, "shell_list": true,
+	"TaskList": true, "TaskOutput": true, "SearchExtraTools": true,
+	"TodoWrite":      true,
+	"graph_overview": true, "list_findings": true, "list_facts": true,
+	"node_detail": true, "list_goals": true,
+	"get_worker_output": true, "get_worker_trace": true,
+	"search_all_worker_traces": true, "list_worker_traces": true,
+	"list_assets":    true,
+	"traffic_search": true, "traffic_get": true, "traffic_blob": true,
+	"get_finding_traffic": true, "get_finding_retest_context": true,
+	"list_tasks": true, "list_llm_profiles": true,
+	"get_task_graph": true, "list_task_findings": true,
+	"get_task_worker_trace": true, "list_task_worker_traces": true,
+	"search_task_worker_traces": true, "get_task_node_detail": true,
+}
+
+// toolEnabled reports whether name enters the intercept decision path. When
+// the operator has saved an explicit scope (configured), the saved list is
+// authoritative — including for read-only names they chose to audit. When no
+// scope was ever saved, the default is inverted from the historical allowlist:
+// every tool except the known read-only set is decided, so a side-effecting
+// tool bound by default (delete_assets_by_host), a custom tool, or an MCP
+// tool can never silently bypass rules and judge merely by being absent from
+// a hard-coded list (audit finding guard-uneven-default-tool-coverage).
+func toolEnabled(name string, configured bool, scope map[string]bool) bool {
+	if configured {
+		return scope[name]
+	}
+	return !readOnlyTools[name]
 }
 
 // New creates an Interceptor backed by d. The rule cache is lazy-loaded on
@@ -172,6 +237,7 @@ func (i *Interceptor) Invalidate() {
 	i.mu.Lock()
 	i.cached = nil
 	i.enabledTools = nil
+	i.enabledToolsConfigured = false
 	i.mu.Unlock()
 }
 
@@ -197,24 +263,27 @@ func (i *Interceptor) loadLocked() error {
 	}
 	i.cached = out
 
-	// Load enabled-tools set from settings, falling back to hard-coded defaults.
+	// Load the operator-saved scope. Absent (or malformed) means "never
+	// configured": enabledToolsConfigured stays false and toolEnabled applies
+	// the fail-closed default (everything except readOnlyTools is decided).
+	// A malformed saved value previously collapsed to an empty set — silently
+	// allowing every tool — so it is now treated exactly like an absent one.
 	val, ok, _ := i.db.GetSetting("intercept_enabled_tools")
 	if !ok {
-		m := make(map[string]bool, len(defaultEnabledTools))
-		for _, n := range defaultEnabledTools {
-			m[n] = true
-		}
-		i.enabledTools = m
+		i.enabledTools = map[string]bool{}
+		i.enabledToolsConfigured = false
 	} else {
 		var names []string
 		if json.Unmarshal([]byte(val), &names) != nil {
 			i.enabledTools = map[string]bool{}
+			i.enabledToolsConfigured = false
 		} else {
 			m := make(map[string]bool, len(names))
 			for _, n := range names {
 				m[n] = true
 			}
 			i.enabledTools = m
+			i.enabledToolsConfigured = true
 		}
 	}
 	return nil
@@ -240,13 +309,13 @@ func (i *Interceptor) rules() ([]compiledRule, error) {
 	return i.cached, nil
 }
 
-// IsToolEnabled returns true if the named tool is in the intercept-enabled set
-// (i.e. it should enter the rule-matching path). Uses the same double-check lock
-// pattern as rules().
+// IsToolEnabled returns true if the named tool should enter the intercept
+// decision path (rule matching, then judge). Uses the same double-check lock
+// pattern as rules(). See toolEnabled for the default semantics.
 func (i *Interceptor) IsToolEnabled(name string) bool {
 	i.mu.RLock()
 	if i.enabledTools != nil {
-		v := i.enabledTools[name]
+		v := toolEnabled(name, i.enabledToolsConfigured, i.enabledTools)
 		i.mu.RUnlock()
 		return v
 	}
@@ -257,12 +326,14 @@ func (i *Interceptor) IsToolEnabled(name string) bool {
 	if i.enabledTools == nil {
 		_ = i.loadLocked()
 	}
-	return i.enabledTools[name]
+	return toolEnabled(name, i.enabledToolsConfigured, i.enabledTools)
 }
 
 // GetEnabledTools returns the ordered list of tool names that are currently
-// configured to enter the intercept rule system. When the setting has never been
-// saved the hard-coded default list is returned.
+// configured to enter the intercept rule system. When the setting has never
+// been saved (or is malformed) the known default catalog is returned, so the
+// scope UI does not show an empty scope while the effective default decides
+// nearly every tool.
 func (i *Interceptor) GetEnabledTools() ([]string, error) {
 	val, ok, err := i.db.GetSetting("intercept_enabled_tools")
 	if err != nil {
@@ -275,7 +346,9 @@ func (i *Interceptor) GetEnabledTools() ([]string, error) {
 	}
 	var names []string
 	if err := json.Unmarshal([]byte(val), &names); err != nil {
-		return []string{}, nil
+		out := make([]string, len(defaultEnabledTools))
+		copy(out, defaultEnabledTools)
+		return out, nil
 	}
 	return names, nil
 }
