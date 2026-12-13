@@ -265,7 +265,7 @@ func ParseScopeLine(line string) (ParsedScope, error) {
 	}
 	// Domain (registrable). Reject bare TLDs / public suffixes.
 	d := DomainKey(host)
-	if suf, icann := publicsuffix.PublicSuffix(d); icann && suf == d {
+	if suf, _ := publicsuffix.PublicSuffix(d); suf == d {
 		return r, fmt.Errorf("a bare TLD cannot be used as a scope: %s", raw)
 	}
 	r.Kind, r.Domain = "domain", d
