@@ -998,7 +998,18 @@ func (s *Server) Handler() http.Handler {
 // --- handlers ---
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, map[string]any{"ok": true, "service": "artex", "version": BuildVersion})
+	out := map[string]any{"ok": true, "service": "artex"}
+	// The build version is fingerprinting detail: only disclose it to
+	// authenticated callers (the settings update card polls with its
+	// session cookie). Anonymous probes still get a plain liveness answer.
+	if tok := extractToken(r); tok != "" {
+		if claims, err := parseJWT(tok, s.jwtKey); err == nil {
+			if revoked, rerr := s.isRevokedToken(tok, claims); rerr == nil && !revoked {
+				out["version"] = BuildVersion
+			}
+		}
+	}
+	writeJSON(w, 200, out)
 }
 
 func (s *Server) stats(w http.ResponseWriter, r *http.Request) {

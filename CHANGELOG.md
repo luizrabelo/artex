@@ -4,6 +4,17 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-13
+
+### Security hardening
+
+- **Startup secrets are scrubbed from the process environment**: after the database is open and the env-based LLM profile is resolved, the binary unsets `ARTEX_PG_DSN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, and any `ARTEX_` variable advertising a key/token/secret/password/DSN. Agent subprocesses (shell tools, custom tools, smoke tests) therefore cannot inherit the database credentials or provider keys. The operator's own shell environment is unaffected (a restarting supervisor relaunches with a fresh environment), and runtime code keeps working from its in-memory copies.
+- **The binary now binds loopback by default** (`-addr 127.0.0.1:8787`): a bare `./artex` is no longer exposed on all interfaces. The shipped Docker image still passes `-addr :8787` explicitly (port publishing targets the container interface, and the Compose service publishes the host port on loopback only), and the all-interfaces warning remains for operators who widen the bind themselves.
+- **Session JWTs are pinned to HS256 with issuer and audience**: signing now stamps `iss=artex` / `aud=artex-console`, and validation requires the exact HS256 algorithm plus matching issuer/audience (previously any HMAC variant verified, and no iss/aud existed). Tokens issued before this release stop verifying on upgrade — with the 24-hour TTL, operators simply sign in again.
+- **The build version is no longer disclosed to anonymous callers**: `GET /api/health` answers plain liveness (`ok`/`service`) without a valid session, and includes `version` only for authenticated requests (the settings update card polls with its session cookie and is unaffected).
+- **Minimum password length raised from 8 to 12 characters**, enforced server-side in the shared password validator (setup and change-password flows) and mirrored in the setup page. Existing passwords are unaffected.
+- **DSN redaction now also masks token-only userinfo** (`postgres://<token>@host/db`, where the bare username may itself be a credential), **credential-bearing query and fragment keys** (`access_token`, `token`, `auth`, `api_key`, `pgpassword`, …), and the keyword-form variants (`pgpassword=`, `passwd=`, `auth=`), case-insensitively, in both the parsed-URL and the malformed-DSN textual paths. Plain username-only DSNs are masked whole as well (fail closed).
+
 ## [0.4.2] - 2026-12-13
 
 ### Agent integrity
