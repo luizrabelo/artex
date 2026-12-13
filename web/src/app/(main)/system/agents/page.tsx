@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 import { toast } from "sonner";
 import { Bot, PlusIcon, Trash2Icon } from "lucide-react";
@@ -70,26 +71,23 @@ function AgentGridCard({
           <span className="text-muted-foreground font-mono text-xs">{agent.key}</span>
           {agent.builtin ? (
             <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-              Built-in
-            </Badge>
+              {tt("Built-in")}</Badge>
           ) : (
             <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-              Custom
-            </Badge>
+              {tt("Custom")}</Badge>
           )}
           {!agent.enabled && (
             <Badge variant="outline" className="text-destructive px-1.5 py-0 text-[10px]">
-              Disabled
-            </Badge>
+              {tt("Disabled")}</Badge>
           )}
         </div>
         <p className="text-muted-foreground line-clamp-2 min-h-8 text-xs">
           {agent.description || "(No description)"}
         </p>
         <div className="text-muted-foreground flex flex-wrap gap-1.5 text-[10px]">
-          <span className="rounded border px-1.5 py-0.5">MCP {agent.mcp_count ?? 0}</span>
-          <span className="rounded border px-1.5 py-0.5">Skill {agent.skill_count ?? 0}</span>
-          <span className="rounded border px-1.5 py-0.5">Tools {agent.tool_count ?? 0}</span>
+          <span className="rounded border px-1.5 py-0.5">{tt("MCP")}{agent.mcp_count ?? 0}</span>
+          <span className="rounded border px-1.5 py-0.5">{tt("Skill")}{agent.skill_count ?? 0}</span>
+          <span className="rounded border px-1.5 py-0.5">{tt("Tools")}{agent.tool_count ?? 0}</span>
         </div>
       </button>
       {!agent.builtin && (
@@ -105,14 +103,13 @@ function AgentGridCard({
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete agent “{agent.name}”?</AlertDialogTitle>
+              <AlertDialogTitle>{tt("Delete agent “")}{agent.name}”?</AlertDialogTitle>
               <AlertDialogDescription>
-                Its prompts, variables, visibility, and tool bindings will also be deleted. This action cannot be undone.
-              </AlertDialogDescription>
+                {tt("Its prompts, variables, visibility, and tool bindings will also be deleted. This action cannot be undone.")}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={del}>Delete</AlertDialogAction>
+              <AlertDialogCancel>{tt("Cancel")}</AlertDialogCancel>
+              <AlertDialogAction onClick={del}>{tt("Delete")}</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
@@ -152,44 +149,42 @@ function CreateAgentDialog({ onCreated }: { onCreated: (key: string) => void }) 
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="sm">
-          <PlusIcon /> New agent
-        </Button>
+          <PlusIcon /> {tt("New agent")}</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create custom agent</DialogTitle>
+          <DialogTitle>{tt("Create custom agent")}</DialogTitle>
           <DialogDescription>
-            Create a conversational assistant. The key is an internal identifier and cannot be changed after creation; use the name and description to identify it.
-          </DialogDescription>
+            {tt("Create a conversational assistant. The key is an internal identifier and cannot be changed after creation; use the name and description to identify it.")}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-2">
           <div className="grid gap-1.5">
-            <Label htmlFor="agent-key">Key</Label>
+            <Label htmlFor="agent-key">{tt("Key")}</Label>
             <Input
               id="agent-key"
-              placeholder="e.g. research_helper"
+              placeholder={tt("e.g. research_helper")}
               value={key}
               onChange={(e) => setKey(e.target.value)}
               className="font-mono"
             />
             {key.length > 0 && !keyOk && (
-              <span className="text-destructive text-xs">Must start with a lowercase letter and contain only lowercase letters, numbers, and underscores.</span>
+              <span className="text-destructive text-xs">{tt("Must start with a lowercase letter and contain only lowercase letters, numbers, and underscores.")}</span>
             )}
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="agent-name">Name</Label>
+            <Label htmlFor="agent-name">{tt("Name")}</Label>
             <Input
               id="agent-name"
-              placeholder="For example: Research assistant"
+              placeholder={tt("For example: Research assistant")}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="agent-desc">Description</Label>
+            <Label htmlFor="agent-desc">{tt("Description")}</Label>
             <Textarea
               id="agent-desc"
-              placeholder="Briefly describe what this agent does"
+              placeholder={tt("Briefly describe what this agent does")}
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -198,8 +193,7 @@ function CreateAgentDialog({ onCreated }: { onCreated: (key: string) => void }) 
         </div>
         <DialogFooter>
           <Button onClick={create} disabled={!canCreate}>
-            Create
-          </Button>
+            {tt("Create")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -223,10 +217,9 @@ export default function AgentsPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Agent</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{tt("Agent")}</h1>
           <p className="text-muted-foreground text-sm">
-            Configure built-in agent prompts and settings, and create or manage custom conversational agents
-          </p>
+            {tt("Configure built-in agent prompts and settings, and create or manage custom conversational agents")}</p>
         </div>
         <CreateAgentDialog
           onCreated={(key) => {
@@ -238,12 +231,12 @@ export default function AgentsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Agents</CardTitle>
-          <CardDescription>{agents.length} total</CardDescription>
+          <CardTitle>{tt("Agents")}</CardTitle>
+          <CardDescription>{agents.length} {tt("total")}</CardDescription>
         </CardHeader>
         <CardContent>
           {agents.length === 0 ? (
-            <p className="text-muted-foreground py-6 text-center text-sm">(No agents)</p>
+            <p className="text-muted-foreground py-6 text-center text-sm">{tt("(No agents)")}</p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {agents.map((a) => (
@@ -267,8 +260,7 @@ export default function AgentsPage() {
                   <span className="text-muted-foreground font-mono text-xs">{editing.key}</span>
                   {!editing.builtin && (
                     <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                      Custom
-                    </Badge>
+                      {tt("Custom")}</Badge>
                   )}
                 </SheetTitle>
                 <SheetDescription>{editing.description || "Prompts, settings, visible resources, and tool bindings"}</SheetDescription>

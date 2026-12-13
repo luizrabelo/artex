@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 import type { Graph as G6Graph } from "@antv/g6";
 import {
@@ -288,8 +289,7 @@ function RefList({ title, items }: { title: string; items: CoverageAssetRef[] })
             <span className="min-w-32 flex-1 break-words text-foreground">{r.summary || "—"}</span>
             {r.inherited && r.source_task_id && (
               <Badge variant="outline" className="shrink-0">
-                Source #{r.source_task_id} · Read-only
-              </Badge>
+                {tt("Source #")}{r.source_task_id} {tt("· Read-only")}</Badge>
             )}
           </div>
         ))}
@@ -349,42 +349,42 @@ function AssetSheet({
             <ScrollArea className="min-h-0 flex-1">
               <div className="flex w-full min-w-0 flex-col gap-4 p-4">
                 <section>
-                  <h4 className="text-muted-foreground mb-1 text-xs font-medium">Properties</h4>
-                  <DetailRow label="Type">{meta.label}</DetailRow>
-                  <DetailRow label="Test status">
+                  <h4 className="text-muted-foreground mb-1 text-xs font-medium">{tt("Properties")}</h4>
+                  <DetailRow label={tt("Type")}>{meta.label}</DetailRow>
+                  <DetailRow label={tt("Test status")}>
                     {node.in_scope ? (
                       node.tested ? (
-                        <span className="text-emerald-600 dark:text-emerald-400">Tested</span>
+                        <span className="text-emerald-600 dark:text-emerald-400">{tt("Tested")}</span>
                       ) : (
-                        <span className="text-neutral-500">Not tested</span>
+                        <span className="text-neutral-500">{tt("Not tested")}</span>
                       )
                     ) : (
-                      <span className="text-neutral-400">Out of scope (linked node)</span>
+                      <span className="text-neutral-400">{tt("Out of scope (linked node)")}</span>
                     )}
                   </DetailRow>
-                  <DetailRow label="Domain">{node.domain}</DetailRow>
-                  <DetailRow label="Root domain">{node.root_domain}</DetailRow>
-                  <DetailRow label="IP">{node.ip}</DetailRow>
-                  <DetailRow label="Port">{node.port ? node.port : undefined}</DetailRow>
-                  <DetailRow label="URL">
+                  <DetailRow label={tt("Domain")}>{node.domain}</DetailRow>
+                  <DetailRow label={tt("Root domain")}>{node.root_domain}</DetailRow>
+                  <DetailRow label={tt("IP")}>{node.ip}</DetailRow>
+                  <DetailRow label={tt("Port")}>{node.port ? node.port : undefined}</DetailRow>
+                  <DetailRow label={tt("URL")}>
                     {node.url ? <span className="font-mono text-xs break-all">{node.url}</span> : undefined}
                   </DetailRow>
-                  <DetailRow label="Title">{node.page_title}</DetailRow>
-                  <DetailRow label="Status code">{node.status_code ? node.status_code : undefined}</DetailRow>
-                  <DetailRow label="App">{node.app_name}</DetailRow>
-                  <DetailRow label="Asset ID">
+                  <DetailRow label={tt("Title")}>{node.page_title}</DetailRow>
+                  <DetailRow label={tt("Status code")}>{node.status_code ? node.status_code : undefined}</DetailRow>
+                  <DetailRow label={tt("App")}>{node.app_name}</DetailRow>
+                  <DetailRow label={tt("Asset ID")}>
                     {node.asset_id ? <span className="font-mono text-xs">{node.asset_id}</span> : undefined}
                   </DetailRow>
                 </section>
                 {refs && (refs.intents.length > 0 || refs.facts.length > 0 || refs.findings.length > 0) && (
                   <section className="flex flex-col gap-3 border-t pt-3">
-                    <RefList title="Linked intents" items={refs.intents} />
-                    <RefList title="Linked facts" items={refs.facts} />
-                    <RefList title="Linked findings" items={refs.findings} />
+                    <RefList title={tt("Linked intents")} items={refs.intents} />
+                    <RefList title={tt("Linked facts")} items={refs.facts} />
+                    <RefList title={tt("Linked findings")} items={refs.findings} />
                   </section>
                 )}
                 <section className="border-t pt-3">
-                  <h4 className="text-muted-foreground mb-1.5 text-xs font-medium">Raw data</h4>
+                  <h4 className="text-muted-foreground mb-1.5 text-xs font-medium">{tt("Raw data")}</h4>
                   <pre className="bg-muted/50 text-foreground max-w-full overflow-hidden rounded-md border p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap">
                     {raw}
                   </pre>
@@ -418,9 +418,9 @@ function FoldSheet({
           <>
             <SheetHeader className="border-b p-4">
               <SheetTitle className="text-base">
-                Hidden {meta.label} ({fold.hidden.length})
+                {tt("Hidden")}{meta.label} ({fold.hidden.length})
               </SheetTitle>
-              <p className="text-muted-foreground text-xs">Tested assets are shown first. Select “Show more” to add the next batch to the graph.</p>
+              <p className="text-muted-foreground text-xs">{tt("Tested assets are shown first. Select “Show more” to add the next batch to the graph.")}</p>
             </SheetHeader>
             <ScrollArea className="min-h-0 flex-1">
               <div className="flex flex-col gap-1 p-3">
@@ -449,7 +449,7 @@ function FoldSheet({
             </ScrollArea>
             <div className="border-t p-3">
               <Button className="w-full" variant="outline" onClick={() => onShowMore(fold.groupId)}>
-                Show more (+{FOLD_STEP})
+                {tt("Show more (+")}{FOLD_STEP})
               </Button>
             </div>
           </>
@@ -655,11 +655,11 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
         <div className="flex items-center justify-between gap-3">
           {total > 0 ? (
             <span className="text-muted-foreground">
-              In scope: <span className="text-foreground font-semibold tabular-nums">{inScope}</span>
+              {tt("In scope:")}<span className="text-foreground font-semibold tabular-nums">{inScope}</span>
               {coverageEnabled && (
                 <>
                   {" "}
-                  · Tested{" "}
+                  {tt("· Tested")}{" "}
                   <span className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{tested}</span>
                 </>
               )}
@@ -667,7 +667,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
           ) : (
             <span className="text-muted-foreground">{loading ? "Loading…" : "No in-scope assets (configure the task scope first)"}</span>
           )}
-          <Button variant="ghost" size="icon" className="size-6" onClick={fetchGraph} title="Refresh">
+          <Button variant="ghost" size="icon" className="size-6" onClick={fetchGraph} title={tt("Refresh")}>
             <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
           </Button>
         </div>
@@ -689,20 +689,16 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
           {coverageEnabled && (
             <>
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-3 rounded-full bg-emerald-500" /> Tested (highlighted)
-              </span>
+                <span className="size-3 rounded-full bg-emerald-500" /> {tt("Tested (highlighted)")}</span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-3 rounded-full bg-neutral-400" /> Not tested
-              </span>
+                <span className="size-3 rounded-full bg-neutral-400" /> {tt("Not tested")}</span>
             </>
           )}
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-3 rounded-full border border-dashed border-neutral-400 bg-neutral-200" /> Out of scope
-          </span>
+            <span className="size-3 rounded-full border border-dashed border-neutral-400 bg-neutral-200" /> {tt("Out of scope")}</span>
         </div>
         <p className="text-muted-foreground/80 border-border/60 border-t pt-2 leading-relaxed">
-          Force-directed layout. Drag nodes and scroll to zoom. Gray “⋯” nodes are collapsed groups; click to expand.
-        </p>
+          {tt("Force-directed layout. Drag nodes and scroll to zoom. Gray “⋯” nodes are collapsed groups; click to expand.")}</p>
       </div>
 
       <AssetSheet node={selectedAsset} taskId={taskId} onOpenChange={(o) => !o && setSelectedAsset(null)} />

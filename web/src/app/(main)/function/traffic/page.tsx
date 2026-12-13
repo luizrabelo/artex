@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import {
@@ -341,8 +342,8 @@ export default function TrafficPage() {
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Traffic</h1>
-          <p className="text-muted-foreground text-sm">Global capture proxy · All HTTP traffic</p>
+          <h1 className="text-xl font-semibold tracking-tight">{tt("Traffic")}</h1>
+          <p className="text-muted-foreground text-sm">{tt("Global capture proxy · All HTTP traffic")}</p>
         </div>
         <div className="flex items-center gap-4 text-sm">
           <span
@@ -358,8 +359,7 @@ export default function TrafficPage() {
           </span>
           {traffic?.proxy && <span className="font-mono text-xs text-muted-foreground">{traffic.proxy}</span>}
           <span className="text-xs text-muted-foreground">
-            <span className="tabular-nums">{traffic?.count ?? 0}</span> total
-          </span>
+            <span className="tabular-nums">{traffic?.count ?? 0}</span> {tt("total")}</span>
         </div>
       </div>
 
@@ -378,7 +378,7 @@ export default function TrafficPage() {
             collisionPadding={16}
           >
             <div className="flex items-center justify-between border-b px-3 py-2">
-              <span className="text-xs font-medium text-muted-foreground">Bulk delete by target</span>
+              <span className="text-xs font-medium text-muted-foreground">{tt("Bulk delete by target")}</span>
               <div className="flex items-center gap-1">
                 {hosts.length > 0 && (
                   <Tooltip>
@@ -396,7 +396,7 @@ export default function TrafficPage() {
                         {hostCountSortDirection === "desc" ? <ArrowDownWideNarrowIcon /> : <ArrowUpNarrowWideIcon />}
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>Sort packet count {hostCountSortDirection === "desc" ? "descending" : "ascending"}</TooltipContent>
+                    <TooltipContent>{tt("Sort packet count")}{hostCountSortDirection === "desc" ? "descending" : "ascending"}</TooltipContent>
                   </Tooltip>
                 )}
                 {hosts.length > 0 && (
@@ -413,7 +413,7 @@ export default function TrafficPage() {
             </div>
             <div className="max-h-64 overflow-y-auto">
               {hosts.length === 0 ? (
-                <div className="px-3 py-6 text-center text-xs text-muted-foreground">No traffic records</div>
+                <div className="px-3 py-6 text-center text-xs text-muted-foreground">{tt("No traffic records")}</div>
               ) : (
                 sortedHosts.map((h, index) => (
                   <label
@@ -447,13 +447,13 @@ export default function TrafficPage() {
                   setPickerOpen(false);
                 }}
               >
-                Delete selected ({selectedHosts.length})
+                {tt("Delete selected (")}{selectedHosts.length})
               </Button>
             </div>
           </PopoverContent>
         </Popover>
         <div className="relative w-48">
-          <Input placeholder="host…" value={host} onChange={(e) => setHost(e.target.value)} className="h-8" />
+          <Input placeholder={tt("host…")} value={host} onChange={(e) => setHost(e.target.value)} className="h-8" />
         </div>
         <Button
           variant="destructive"
@@ -464,8 +464,7 @@ export default function TrafficPage() {
           onClick={() => setDeleteMode("filter")}
         >
           <Trash2Icon className="size-3.5" />
-          Delete this target
-        </Button>
+          {tt("Delete this target")}</Button>
         {/* Outline rather than a second destructive button: this one ignores every
             filter, so it must not look one mis-click away from "Delete this target". */}
         <Button
@@ -477,12 +476,11 @@ export default function TrafficPage() {
           onClick={() => setDeleteMode("all")}
         >
           <EraserIcon className="size-3.5" />
-          Clear all
-        </Button>
+          {tt("Clear all")}</Button>
         <div className="relative max-w-sm flex-1">
           <SearchIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search all (URL / method / type / status code…)"
+            placeholder={tt("Search all (URL / method / type / status code…)")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="h-8 pl-8"
@@ -490,10 +488,10 @@ export default function TrafficPage() {
         </div>
         <Select value={method} onValueChange={setMethod}>
           <SelectTrigger size="sm" className="w-32">
-            <SelectValue placeholder="Method" />
+            <SelectValue placeholder={tt("Method")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All methods</SelectItem>
+            <SelectItem value="all">{tt("All methods")}</SelectItem>
             {METHODS.map((m) => (
               <SelectItem key={m} value={m}>
                 {m}
@@ -508,8 +506,7 @@ export default function TrafficPage() {
           <SelectContent>
             {PAGE_SIZES.map((n) => (
               <SelectItem key={n} value={String(n)}>
-                {n} / page
-              </SelectItem>
+                {n} {tt("/ page")}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -544,10 +541,10 @@ export default function TrafficPage() {
 
       {/* Advanced filters (issue #177): narrow 660k+ exchanges down to the one packet. */}
       <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5">
-        <span className="pl-1 text-xs font-medium text-muted-foreground">Advanced filters</span>
+        <span className="pl-1 text-xs font-medium text-muted-foreground">{tt("Advanced filters")}</span>
         <div className="relative w-56">
           <Input
-            placeholder="Response body (keyword, ≥3 characters)"
+            placeholder={tt("Response body (keyword, ≥3 characters)")}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             className="h-8"
@@ -555,7 +552,7 @@ export default function TrafficPage() {
         </div>
         <div className="relative w-52">
           <Input
-            placeholder="Path (e.g. /api/user/…)"
+            placeholder={tt("Path (e.g. /api/user/…)")}
             value={path}
             onChange={(e) => setPath(e.target.value)}
             className="h-8"
@@ -563,10 +560,10 @@ export default function TrafficPage() {
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger size="sm" className="w-28">
-            <SelectValue placeholder="Status code" />
+            <SelectValue placeholder={tt("Status code")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All status codes</SelectItem>
+            <SelectItem value="all">{tt("All status codes")}</SelectItem>
             {STATUS_BUCKETS.map((s) => (
               <SelectItem key={s} value={s}>
                 {s}
@@ -575,11 +572,11 @@ export default function TrafficPage() {
           </SelectContent>
         </Select>
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          <span>Response size</span>
+          <span>{tt("Response size")}</span>
           <Input
             type="number"
             min={0}
-            placeholder="Min (B)"
+            placeholder={tt("Min (B)")}
             value={respMin}
             onChange={(e) => setRespMin(e.target.value)}
             className="h-8 w-24"
@@ -588,7 +585,7 @@ export default function TrafficPage() {
           <Input
             type="number"
             min={0}
-            placeholder="Max (B)"
+            placeholder={tt("Max (B)")}
             value={respMax}
             onChange={(e) => setRespMax(e.target.value)}
             className="h-8 w-24"
@@ -597,20 +594,17 @@ export default function TrafficPage() {
         {hasAdvancedFilter ? (
           <Button variant="ghost" size="sm" className="h-8" onClick={resetAdvancedFilters}>
             <FilterXIcon className="size-3.5" />
-            Clear filters
-          </Button>
+            {tt("Clear filters")}</Button>
         ) : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-muted-foreground">{selectedFlows.size} traffic records selected</span>
+        <span className="text-sm text-muted-foreground">{selectedFlows.size} {tt("traffic records selected")}</span>
         <Button variant="outline" size="sm" disabled={selectedFlows.size === 0} onClick={() => setLinking(true)}>
-          Link to finding
-        </Button>
+          {tt("Link to finding")}</Button>
         {selectedFlows.size > 0 ? (
           <Button variant="ghost" size="sm" onClick={() => setSelectedFlows(new Set())}>
-            Clear selection
-          </Button>
+            {tt("Clear selection")}</Button>
         ) : null}
       </div>
       {/* History table */}
@@ -622,7 +616,7 @@ export default function TrafficPage() {
                 <TableRow>
                   <TableHead className="w-10">
                     <Checkbox
-                      aria-label="Select traffic on this page"
+                      aria-label={tt("Select traffic on this page")}
                       checked={exchanges.length > 0 && exchanges.every((e) => selectedFlows.has(e.id))}
                       onCheckedChange={(checked) =>
                         setSelectedFlows((previous) => {
@@ -638,27 +632,27 @@ export default function TrafficPage() {
                   </TableHead>
                   <SortableHead
                     field="ts"
-                    label="Time"
+                    label={tt("Time")}
                     activeField={sort.field}
                     direction={sort.direction}
                     onSort={toggleSort}
                     className="w-36"
                   />
-                  <TableHead className="w-44">host</TableHead>
-                  <TableHead className="w-20">Method</TableHead>
-                  <TableHead>URL</TableHead>
+                  <TableHead className="w-44">{tt("host")}</TableHead>
+                  <TableHead className="w-20">{tt("Method")}</TableHead>
+                  <TableHead>{tt("URL")}</TableHead>
                   <SortableHead
                     field="status"
-                    label="Status code"
+                    label={tt("Status code")}
                     activeField={sort.field}
                     direction={sort.direction}
                     onSort={toggleSort}
                     className="w-20"
                   />
-                  <TableHead className="w-36">content-type</TableHead>
+                  <TableHead className="w-36">{tt("content-type")}</TableHead>
                   <SortableHead
                     field="resp_len"
-                    label="Response size"
+                    label={tt("Response size")}
                     activeField={sort.field}
                     direction={sort.direction}
                     onSort={toggleSort}
@@ -743,15 +737,14 @@ export default function TrafficPage() {
               </SheetHeader>
               <Tabs defaultValue="request" className="min-h-0 flex-1 gap-0">
                 <TabsList className="mx-5 mt-4 grid w-auto grid-cols-2">
-                  <TabsTrigger value="request">Request</TabsTrigger>
-                  <TabsTrigger value="response">Response</TabsTrigger>
+                  <TabsTrigger value="request">{tt("Request")}</TabsTrigger>
+                  <TabsTrigger value="response">{tt("Response")}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="request" className="min-h-0 overflow-auto">
                   {detailLoading ? (
                     <div className="flex items-center gap-2 p-5 text-xs text-muted-foreground">
                       <Loader2Icon className="size-3.5 animate-spin" />
-                      Loading message…
-                    </div>
+                      {tt("Loading message…")}</div>
                   ) : (
                     <HttpCodeBlock raw={requestWithHost(detail?.req ?? "", selected)} />
                   )}
@@ -760,8 +753,7 @@ export default function TrafficPage() {
                   {detailLoading ? (
                     <div className="flex items-center gap-2 p-5 text-xs text-muted-foreground">
                       <Loader2Icon className="size-3.5 animate-spin" />
-                      Loading message…
-                    </div>
+                      {tt("Loading message…")}</div>
                   ) : (
                     <HttpCodeBlock raw={detail?.resp ?? ""} />
                   )}
@@ -784,34 +776,29 @@ export default function TrafficPage() {
             <AlertDialogDescription>
               {deleteMode === "all" && (
                 <>
-                  Permanently delete all <span className="font-semibold tabular-nums">{traffic?.count ?? 0}</span>{" "}
-                  traffic records (including raw requests/responses), regardless of the current filters. This cannot be undone. Traffic evidence linked to findings is stored separately and will not be affected.
-                  <br />
+                  {tt("Permanently delete all")}<span className="font-semibold tabular-nums">{traffic?.count ?? 0}</span>{" "}
+                  {tt("traffic records (including raw requests/responses), regardless of the current filters. This cannot be undone. Traffic evidence linked to findings is stored separately and will not be affected.")}<br />
                   <span className="text-muted-foreground">
-                    Storage will be compacted after clearing to reclaim disk space used by the index. Traffic recording will pause briefly during compaction.
-                  </span>
+                    {tt("Storage will be compacted after clearing to reclaim disk space used by the index. Traffic recording will pause briefly during compaction.")}</span>
                 </>
               )}
               {deleteMode === "selected" && (
                 <>
-                  Permanently delete all traffic records for <span className="font-semibold tabular-nums">{selectedHosts.length}</span> selected targets (
-                  <span className="font-mono">
+                  {tt("Permanently delete all traffic records for")}<span className="font-semibold tabular-nums">{selectedHosts.length}</span> {tt("selected targets (")}<span className="font-mono">
                     {selectedHosts.slice(0, 3).join(", ")}
                     {selectedHosts.length > 3 ? "…" : ""}
                   </span>
-                  ), including raw requests/responses. This cannot be undone.
-                </>
+                  {tt("), including raw requests/responses. This cannot be undone.")}</>
               )}
               {deleteMode === "filter" && (
                 <>
-                  Permanently delete all traffic records containing host <span className="font-mono font-semibold">{hostQ}</span>{" "}
-                  (including raw requests/responses). This cannot be undone.
-                </>
+                  {tt("Permanently delete all traffic records containing host")}<span className="font-mono font-semibold">{hostQ}</span>{" "}
+                  {tt("(including raw requests/responses). This cannot be undone.")}</>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{tt("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault();

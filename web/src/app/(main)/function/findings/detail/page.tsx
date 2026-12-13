@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import Link from "next/link";
@@ -118,8 +119,7 @@ function FindingDetailInner() {
         {loaded && (
           <Button asChild variant="outline">
             <Link href="/function/findings">
-              <ArrowLeftIcon /> Back to findings
-            </Link>
+              <ArrowLeftIcon /> {tt("Back to findings")}</Link>
           </Button>
         )}
       </div>
@@ -148,12 +148,12 @@ function FindingDetailInner() {
           <StatusBadge domain="severity" value={finding.severity} dot />
           <StatusBadge domain="finding" value={finding.status} dot />
           {finding.inherited && finding.source_task_id && (
-            <Badge variant="outline">Source task #{finding.source_task_id} · Read-only</Badge>
+            <Badge variant="outline">{tt("Source task #")}{finding.source_task_id} {tt("· Read-only")}</Badge>
           )}
         </div>
         <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="lineage">Attack path</TabsTrigger>
+          <TabsTrigger value="overview">{tt("Overview")}</TabsTrigger>
+          <TabsTrigger value="lineage">{tt("Attack path")}</TabsTrigger>
         </TabsList>
       </header>
 
@@ -166,7 +166,7 @@ function FindingDetailInner() {
             <div className="flex flex-col gap-4 lg:col-span-2">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm">Summary</CardTitle>
+                  <CardTitle className="text-sm">{tt("Summary")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm leading-relaxed whitespace-pre-wrap">{finding.summary || "(No summary)"}</p>
@@ -175,7 +175,7 @@ function FindingDetailInner() {
               <FindingRetestPanel key={id} findingId={id} readOnly={finding.inherited} onCompleted={load} />
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm">Evidence / PoC</CardTitle>
+                  <CardTitle className="text-sm">{tt("Evidence / PoC")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {finding.evidence ? (
@@ -183,7 +183,7 @@ function FindingDetailInner() {
                       {finding.evidence}
                     </pre>
                   ) : (
-                    <p className="text-sm text-muted-foreground">(No evidence)</p>
+                    <p className="text-sm text-muted-foreground">{tt("(No evidence)")}</p>
                   )}
                 </CardContent>
               </Card>
@@ -197,19 +197,19 @@ function FindingDetailInner() {
               {/* Detailed Markdown report below the evidence */}
               <Card>
                 <CardHeader className="flex-row items-center justify-between">
-                  <CardTitle className="text-sm">Detailed report</CardTitle>
+                  <CardTitle className="text-sm">{tt("Detailed report")}</CardTitle>
                   {finding.report && <CopyButton text={finding.report} successMessage="Detailed report copied" />}
                 </CardHeader>
                 <CardContent>
                   {finding.report_stale ? (
                     <Alert>
-                      <AlertDescription>Traffic evidence has changed; the detailed report needs to be updated.</AlertDescription>
+                      <AlertDescription>{tt("Traffic evidence has changed; the detailed report needs to be updated.")}</AlertDescription>
                     </Alert>
                   ) : null}
                   {finding.report ? (
                     <Markdown text={finding.report} />
                   ) : (
-                    <p className="text-sm text-muted-foreground">No detailed report.</p>
+                    <p className="text-sm text-muted-foreground">{tt("No detailed report.")}</p>
                   )}
                 </CardContent>
               </Card>
@@ -218,18 +218,18 @@ function FindingDetailInner() {
             {/* Right column: status */}
             <Card className="h-fit lg:sticky lg:top-24">
               <CardHeader>
-                <CardTitle className="text-sm">Status</CardTitle>
+                <CardTitle className="text-sm">{tt("Status")}</CardTitle>
               </CardHeader>
               <CardContent className="divide-y">
                 {/* Finding ID */}
-                <FieldRow label="Finding ID">
+                <FieldRow label={tt("Finding ID")}>
                   <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                     #{finding.id}
                   </code>
                 </FieldRow>
 
                 {/* Severity */}
-                <FieldRow label="Severity">
+                <FieldRow label={tt("Severity")}>
                   {finding.inherited ? (
                     <StatusBadge domain="severity" value={finding.severity} dot />
                   ) : (
@@ -251,7 +251,7 @@ function FindingDetailInner() {
                 </FieldRow>
 
                 {/* Triage status */}
-                <FieldRow label="Triage status">
+                <FieldRow label={tt("Triage status")}>
                   {finding.inherited ? (
                     <StatusBadge domain="finding" value={finding.status} dot />
                   ) : (
@@ -273,7 +273,7 @@ function FindingDetailInner() {
                 </FieldRow>
 
                 {/* Finding type */}
-                <FieldRow label="Finding type">
+                <FieldRow label={tt("Finding type")}>
                   {finding.vulnclass ? (
                     <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{finding.vulnclass}</code>
                   ) : (
@@ -282,7 +282,7 @@ function FindingDetailInner() {
                 </FieldRow>
 
                 {/* Affected assets */}
-                <FieldRow label="Affected assets">
+                <FieldRow label={tt("Affected assets")}>
                   {finding.assets && finding.assets.length > 0 ? (
                     <div className="flex flex-wrap justify-end gap-1">
                       {finding.assets.map((a) => (
@@ -301,7 +301,7 @@ function FindingDetailInner() {
                 </FieldRow>
 
                 {/* Task */}
-                <FieldRow label="Task">
+                <FieldRow label={tt("Task")}>
                   {finding.task_id ? (
                     <Link
                       href={`/function/tasks/detail?id=${finding.task_id}`}
@@ -312,12 +312,12 @@ function FindingDetailInner() {
                       <ArrowUpRightIcon className="size-3 shrink-0" />
                     </Link>
                   ) : (
-                    <span className="text-muted-foreground">— (task deleted)</span>
+                    <span className="text-muted-foreground">{tt("— (task deleted)")}</span>
                   )}
                 </FieldRow>
 
                 {/* Discovered at */}
-                <FieldRow label="Discovered">
+                <FieldRow label={tt("Discovered")}>
                   <span className="tabular-nums">{fmtTime(finding.ts)}</span>
                 </FieldRow>
               </CardContent>

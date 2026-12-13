@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { toast } from "sonner";
@@ -64,14 +65,13 @@ export function ChangePasswordDialog({
       <DialogContent className="sm:max-w-md">
         <form onSubmit={submit}>
           <DialogHeader>
-            <DialogTitle>Change password</DialogTitle>
+            <DialogTitle>{tt("Change password")}</DialogTitle>
             <DialogDescription>
-              The username is fixed as <b>ARTEX</b>. Verify your current password first. Existing login tokens remain valid until they expire.
-            </DialogDescription>
+              {tt("The username is fixed as")}<b>{tt("ARTEX")}</b>{tt(". Verify your current password first. Existing login tokens remain valid until they expire.")}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 py-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="cp-old">Current password</Label>
+              <Label htmlFor="cp-old">{tt("Current password")}</Label>
               <Input
                 id="cp-old"
                 type="password"
@@ -82,7 +82,7 @@ export function ChangePasswordDialog({
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="cp-new">New password</Label>
+              <Label htmlFor="cp-new">{tt("New password")}</Label>
               <Input
                 id="cp-new"
                 type="password"
@@ -93,7 +93,7 @@ export function ChangePasswordDialog({
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="cp-confirm">Confirm new password</Label>
+              <Label htmlFor="cp-confirm">{tt("Confirm new password")}</Label>
               <Input
                 id="cp-confirm"
                 type="password"
@@ -106,8 +106,7 @@ export function ChangePasswordDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-              Cancel
-            </Button>
+              {tt("Cancel")}</Button>
             <Button type="submit" disabled={saving}>
               {saving ? "Updating…" : "Change password"}
             </Button>

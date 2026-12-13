@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import Link from "next/link";
@@ -54,8 +55,8 @@ export function UpdateBadge() {
         <span className="relative inline-flex size-1.5 rounded-full bg-primary-foreground" />
       </span>
       <ArrowUpCircleIcon className="size-3.5" />
-      <span className="hidden sm:inline">New version {latest}</span>
-      <span className="sm:hidden">New version</span>
+      <span className="hidden sm:inline">{tt("New version")}{latest}</span>
+      <span className="sm:hidden">{tt("New version")}</span>
     </Link>
   );
 }

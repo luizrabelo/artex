@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { PlusIcon, Trash2Icon } from "lucide-react";
@@ -58,8 +59,8 @@ export function AssetInterceptRulesEditor({
               value={r.action}
               onChange={(e) => update(i, { action: e.target.value as "block" | "allow" })}
             >
-              <NativeSelectOption value="block">Block</NativeSelectOption>
-              <NativeSelectOption value="allow">Allow</NativeSelectOption>
+              <NativeSelectOption value="block">{tt("Block")}</NativeSelectOption>
+              <NativeSelectOption value="allow">{tt("Allow")}</NativeSelectOption>
             </NativeSelect>
             <NativeSelect
               size="sm"
@@ -81,7 +82,7 @@ export function AssetInterceptRulesEditor({
             />
             <Input
               className="w-[120px] shrink-0"
-              placeholder="Note (optional)"
+              placeholder={tt("Note (optional)")}
               value={r.note}
               onChange={(e) => update(i, { note: e.target.value })}
             />
@@ -98,8 +99,7 @@ export function AssetInterceptRulesEditor({
         );
       })}
       <Button type="button" size="sm" variant="outline" className="w-fit" onClick={add}>
-        <PlusIcon className="size-4" /> Add rule
-      </Button>
+        <PlusIcon className="size-4" /> {tt("Add rule")}</Button>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
@@ -32,15 +33,14 @@ interface TaskLLMProfileChainProps {
 }
 
 function ProfileRoleBadge({ index, currentIndex }: { index: number; currentIndex: number }) {
-  if (index === currentIndex) return <Badge variant="default">Current</Badge>;
+  if (index === currentIndex) return <Badge variant="default">{tt("Current")}</Badge>;
   if (index < currentIndex) {
     return (
-      <Badge variant="outline" title="Profiles before the current position will not be selected during automatic failover">
-        Skipped
-      </Badge>
+      <Badge variant="outline" title={tt("Profiles before the current position will not be selected during automatic failover")}>
+        {tt("Skipped")}</Badge>
     );
   }
-  return <Badge variant="secondary">Fallback {index - currentIndex}</Badge>;
+  return <Badge variant="secondary">{tt("Fallback")}{index - currentIndex}</Badge>;
 }
 
 export function TaskLLMProfileChain({
@@ -113,7 +113,7 @@ export function TaskLLMProfileChain({
           />
         </ComboboxChips>
         <ComboboxContent portalContainer={portalContainer}>
-          <ComboboxEmpty>No matching LLM profiles</ComboboxEmpty>
+          <ComboboxEmpty>{tt("No matching LLM profiles")}</ComboboxEmpty>
           <ComboboxList>
             {(id) => {
               const profile = profilesByID.get(id);
@@ -136,7 +136,7 @@ export function TaskLLMProfileChain({
       </Combobox>
 
       {value.length === 0 ? (
-        <p className="text-muted-foreground text-xs">Without a profile override, the task uses the agent’s or globally active profile.</p>
+        <p className="text-muted-foreground text-xs">{tt("Without a profile override, the task uses the agent’s or globally active profile.")}</p>
       ) : (
         <div className="flex flex-col divide-y rounded-lg border">
           {value.map((id, index) => {
@@ -159,7 +159,7 @@ export function TaskLLMProfileChain({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Move profile up"
+                    aria-label={tt("Move profile up")}
                     onClick={() => move(index, -1)}
                     disabled={disabled ? true : index === 0}
                   >
@@ -169,7 +169,7 @@ export function TaskLLMProfileChain({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Move profile down"
+                    aria-label={tt("Move profile down")}
                     onClick={() => move(index, 1)}
                     disabled={disabled ? true : index === value.length - 1}
                   >
@@ -179,7 +179,7 @@ export function TaskLLMProfileChain({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Remove profile"
+                    aria-label={tt("Remove profile")}
                     onClick={() => remove(id)}
                     disabled={disabled}
                   >
@@ -194,7 +194,7 @@ export function TaskLLMProfileChain({
 
       {onActiveProfileChange && value.length > 0 && (
         <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-          <span className="font-medium text-sm">Active profile</span>
+          <span className="font-medium text-sm">{tt("Active profile")}</span>
           <Select
             value={activeProfileId && value.includes(activeProfileId) ? activeProfileId : value[0]}
             onValueChange={onActiveProfileChange}

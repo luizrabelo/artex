@@ -1,4 +1,5 @@
 "use client";
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { CheckIcon, CopyIcon, WrapTextIcon } from "lucide-react";
@@ -178,7 +179,7 @@ export function HttpCodeBlock({ raw }: { raw: string }) {
       {/* biome-ignore lint/a11y/useSemanticElements: textarea cannot preserve line numbers and syntax-highlighting markup. */}
       <div
         role="textbox"
-        aria-label="HTTP message"
+        aria-label={tt("HTTP message")}
         aria-multiline="true"
         aria-readonly="true"
         tabIndex={0}

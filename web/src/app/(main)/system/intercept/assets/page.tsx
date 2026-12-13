@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { BanIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
@@ -181,45 +182,40 @@ export default function AssetInterceptPage() {
       <div className="flex items-center gap-2.5">
         <BanIcon className="h-5 w-5 shrink-0" />
         <div>
-          <h1 className="text-lg font-semibold leading-tight">Asset blocking</h1>
+          <h1 className="text-lg font-semibold leading-tight">{tt("Asset blocking")}</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Global asset blocklist: matching domains / IPs / URLs / network ranges are blocked, and no actions are performed against them.
-          </p>
+            {tt("Global asset blocklist: matching domains / IPs / URLs / network ranges are blocked, and no actions are performed against them.")}</p>
         </div>
       </div>
 
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
-          Supports exact and partial matching for domains / IPs / URLs, as well as CIDR ranges. Government (.gov / .gov.cn) and education (.edu /
-          .edu.cn) sites are blocked by default.
-        </p>
+          {tt("Supports exact and partial matching for domains / IPs / URLs, as well as CIDR ranges. Government (.gov / .gov.cn) and education (.edu / .edu.cn) sites are blocked by default.")}</p>
         <Button onClick={openNew} size="sm" className="shrink-0">
           <PlusIcon className="h-4 w-4" />
-          New rule
-        </Button>
+          {tt("New rule")}</Button>
       </div>
 
       <Card>
         <CardContent className="p-0">
           {loading ? (
-            <p className="p-6 text-sm text-muted-foreground">Loading…</p>
+            <p className="p-6 text-sm text-muted-foreground">{tt("Loading…")}</p>
           ) : rules.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
               <BanIcon className="h-8 w-8 text-muted-foreground/40" />
-              <p className="text-sm text-muted-foreground">No asset block rules</p>
+              <p className="text-sm text-muted-foreground">{tt("No asset block rules")}</p>
               <Button size="sm" variant="outline" onClick={openNew}>
                 <PlusIcon className="h-4 w-4" />
-                Create your first rule
-              </Button>
+                {tt("Create your first rule")}</Button>
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-[130px]">Type</TableHead>
-                  <TableHead>Match value</TableHead>
-                  <TableHead>Note</TableHead>
-                  <TableHead className="w-[64px] text-center">Enabled</TableHead>
+                  <TableHead className="w-[130px]">{tt("Type")}</TableHead>
+                  <TableHead>{tt("Match value")}</TableHead>
+                  <TableHead>{tt("Note")}</TableHead>
+                  <TableHead className="w-[64px] text-center">{tt("Enabled")}</TableHead>
                   <TableHead className="w-[80px]" />
                 </TableRow>
               </TableHeader>
@@ -238,8 +234,7 @@ export default function AssetInterceptPage() {
                       <div className="flex items-center gap-1.5">
                         {rule.builtin && (
                           <Badge variant="secondary" className="shrink-0 px-1 py-0 text-[10px]">
-                            Built-in
-                          </Badge>
+                            {tt("Built-in")}</Badge>
                         )}
                         <span className="truncate">{rule.note}</span>
                       </div>
@@ -275,11 +270,11 @@ export default function AssetInterceptPage() {
         <SheetContent side="right" className="flex flex-col gap-0 p-0 sm:max-w-md">
           <SheetHeader className="border-b px-6 py-4">
             <SheetTitle>{editing ? "Edit asset block rule" : "New asset block rule"}</SheetTitle>
-            <SheetDescription className="text-xs">Target assets matching this rule will be blocked globally.</SheetDescription>
+            <SheetDescription className="text-xs">{tt("Target assets matching this rule will be blocked globally.")}</SheetDescription>
           </SheetHeader>
 
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-5">
-            <Field label="Match type">
+            <Field label={tt("Match type")}>
               <Select value={form.kind} onValueChange={(v) => set({ kind: v as AssetInterceptKind })}>
                 <SelectTrigger>
                   <SelectValue />
@@ -302,7 +297,7 @@ export default function AssetInterceptPage() {
             </Field>
 
             <Field
-              label="Match value"
+              label={tt("Match value")}
               hint={
                 form.kind === "cidr"
                   ? "CIDR range, e.g. 192.168.0.0/16"
@@ -318,9 +313,9 @@ export default function AssetInterceptPage() {
               />
             </Field>
 
-            <Field label="Note (optional)">
+            <Field label={tt("Note (optional)")}>
               <Textarea
-                placeholder="Describe the purpose of this rule"
+                placeholder={tt("Describe the purpose of this rule")}
                 value={form.note}
                 onChange={(e) => set({ note: e.target.value })}
                 rows={2}
@@ -333,15 +328,13 @@ export default function AssetInterceptPage() {
             <div className="flex items-center gap-3">
               <Switch id="asset-rule-enabled" checked={form.enabled} onCheckedChange={(v) => set({ enabled: v })} />
               <Label htmlFor="asset-rule-enabled" className="cursor-pointer">
-                Enable this rule
-              </Label>
+                {tt("Enable this rule")}</Label>
             </div>
           </div>
 
           <SheetFooter className="border-t px-6 py-4 flex-row justify-end gap-2">
             <Button variant="outline" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
+              {tt("Cancel")}</Button>
             <Button onClick={handleSave} disabled={saving}>
               {saving ? "Saving…" : "Save"}
             </Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import { useState } from "react";
 
 import { Check, KeyRound, LogOut } from "lucide-react";
@@ -80,12 +81,10 @@ export function AccountSwitcher({
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setPwOpen(true)}>
             <KeyRound />
-            Change password
-          </DropdownMenuItem>
+            {tt("Change password")}</DropdownMenuItem>
           <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
             <LogOut />
-            Sign out
-          </DropdownMenuItem>
+            {tt("Sign out")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <ChangePasswordDialog open={pwOpen} onOpenChange={setPwOpen} />

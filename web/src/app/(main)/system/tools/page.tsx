@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 import { toast } from "sonner";
 import { PlayIcon, PlusIcon, RotateCcwIcon, SaveIcon, SearchIcon, Trash2Icon } from "lucide-react";
@@ -201,13 +202,12 @@ function ToolEditor({
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
         {trafficGated && (
           <div className="border-amber-500/40 bg-amber-500/10 text-muted-foreground rounded-md border px-3 py-2 text-xs">
-            This tool requires <b>traffic capture</b>. Enable traffic capture in Settings before assigning it to agents or enabling it.
-          </div>
+            {tt("This tool requires")}<b>{tt("traffic capture")}</b>{tt(". Enable traffic capture in Settings before assigning it to agents or enabling it.")}</div>
         )}
         {/* binding + switch */}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <div className="grid gap-1.5">
-            <Label className="text-muted-foreground text-xs">Assigned agents (determines which agents can use this tool)</Label>
+            <Label className="text-muted-foreground text-xs">{tt("Assigned agents (determines which agents can use this tool)")}</Label>
             <div className="flex flex-wrap gap-3">
               {agents.map((ag) => (
                 <label key={ag.key} className="flex items-center gap-2 text-sm">
@@ -220,20 +220,19 @@ function ToolEditor({
                   <span className="text-muted-foreground font-mono text-xs">{ag.key}</span>
                 </label>
               ))}
-              {agents.length === 0 && <span className="text-muted-foreground text-xs">(No agents)</span>}
+              {agents.length === 0 && <span className="text-muted-foreground text-xs">{tt("(No agents)")}</span>}
             </div>
           </div>
           <div className="flex items-center gap-2">
             <Switch checked={enabled} onCheckedChange={setEnabled} id={`en-${tool.key}`} />
             <Label htmlFor={`en-${tool.key}`} className="text-sm">
-              Enable
-            </Label>
+              {tt("Enable")}</Label>
           </div>
         </div>
 
         {/* description */}
         <div className="grid gap-1.5">
-          <Label className="text-muted-foreground text-xs">Tool description (sent to the model)</Label>
+          <Label className="text-muted-foreground text-xs">{tt("Tool description (sent to the model)")}</Label>
           <Textarea
             className="font-mono text-xs"
             rows={6}
@@ -245,9 +244,8 @@ function ToolEditor({
         {/* params */}
         <div className="grid gap-2">
           <Label className="text-muted-foreground text-xs">
-            Parameters (name, type, and required status are read-only; description and default value can be edited)
-          </Label>
-          {rows.length === 0 && <span className="text-muted-foreground text-xs">(No parameters)</span>}
+            {tt("Parameters (name, type, and required status are read-only; description and default value can be edited)")}</Label>
+          {rows.length === 0 && <span className="text-muted-foreground text-xs">{tt("(No parameters)")}</span>}
           {rows.map((r, i) => (
             <div
               key={(r.parentKey ?? "") + "." + r.name}
@@ -264,16 +262,15 @@ function ToolEditor({
                 </Badge>
                 {r.required && (
                   <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                    Required
-                  </Badge>
+                    {tt("Required")}</Badge>
                 )}
                 {r.parentKey && (
-                  <span className="text-muted-foreground text-[10px]">Item fields</span>
+                  <span className="text-muted-foreground text-[10px]">{tt("Item fields")}</span>
                 )}
               </div>
               <div className="grid gap-2">
                 <div className="grid gap-1">
-                  <Label className="text-muted-foreground text-[11px]">Description</Label>
+                  <Label className="text-muted-foreground text-[11px]">{tt("Description")}</Label>
                   <Input
                     className="text-xs"
                     value={r.description}
@@ -281,7 +278,7 @@ function ToolEditor({
                   />
                 </div>
                 <div className="grid gap-1">
-                  <Label className="text-muted-foreground text-[11px]">Default value</Label>
+                  <Label className="text-muted-foreground text-[11px]">{tt("Default value")}</Label>
                   <Input
                     className="text-xs"
                     placeholder={r.scalar ? "(blank = no default)" : "Scalars only"}
@@ -299,11 +296,9 @@ function ToolEditor({
       <Separator className="mt-4" />
       <div className="flex flex-wrap gap-2 p-4">
         <Button size="sm" onClick={save} disabled={saving}>
-          <SaveIcon /> Save
-        </Button>
+          <SaveIcon /> {tt("Save")}</Button>
         <Button size="sm" variant="outline" onClick={reset}>
-          <RotateCcwIcon /> Restore default
-        </Button>
+          <RotateCcwIcon /> {tt("Restore default")}</Button>
       </div>
     </div>
   );
@@ -321,29 +316,26 @@ function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
         <span className="font-mono text-sm font-medium">{tool.key}</span>
         {tool.system ? (
           <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-            System
-          </Badge>
+            {tt("System")}</Badge>
         ) : (
           <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-            Custom · {tool.kind}
+            {tt("Custom ·")}{tool.kind}
           </Badge>
         )}
         {tool.deferred && (
           <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-            deferred
-          </Badge>
+            {tt("deferred")}</Badge>
         )}
         {!tool.enabled && (
           <Badge variant="outline" className="text-destructive px-1.5 py-0 text-[10px]">
-            Disabled
-          </Badge>
+            {tt("Disabled")}</Badge>
         )}
         <Badge
           variant="secondary"
           className="ml-auto px-1.5 py-0 text-[10px] tabular-nums"
           title={`${tool.calls ?? 0} calls total`}
         >
-          Calls {tool.calls ?? 0}
+          {tt("Calls")}{tool.calls ?? 0}
         </Badge>
       </div>
       <p className="text-muted-foreground line-clamp-1 h-4 text-xs">
@@ -351,7 +343,7 @@ function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
       </p>
       <div className="mt-auto flex flex-wrap gap-1 pt-1">
         {tool.agents.length === 0 && (
-          <span className="text-muted-foreground text-[10px]">(No agents assigned)</span>
+          <span className="text-muted-foreground text-[10px]">{tt("(No agents assigned)")}</span>
         )}
         {tool.agents.map((a) => (
           <Badge key={a} variant="outline" className="px-1.5 py-0 text-[10px]">
@@ -402,14 +394,14 @@ export default function ToolsPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Tools</h1>
-          <p className="text-muted-foreground text-sm">Configure system tool descriptions and assignments, and manage custom tools (command/script/http)</p>
+          <h1 className="text-xl font-semibold tracking-tight">{tt("Tools")}</h1>
+          <p className="text-muted-foreground text-sm">{tt("Configure system tool descriptions and assignments, and manage custom tools (command/script/http)")}</p>
         </div>
         <div className="relative w-64">
           <SearchIcon className="text-muted-foreground absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
           <Input
             className="h-8 pl-8 text-sm"
-            placeholder="Search tool names, descriptions, agents…"
+            placeholder={tt("Search tool names, descriptions, agents…")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -418,14 +410,14 @@ export default function ToolsPage() {
 
       <Tabs defaultValue="system">
         <TabsList>
-          <TabsTrigger value="system">System tools</TabsTrigger>
-          <TabsTrigger value="custom">Custom tools</TabsTrigger>
+          <TabsTrigger value="system">{tt("System tools")}</TabsTrigger>
+          <TabsTrigger value="custom">{tt("Custom tools")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="system">
           <Card>
             <CardHeader>
-              <CardTitle>System tools</CardTitle>
+              <CardTitle>{tt("System tools")}</CardTitle>
               <CardDescription>
                 {query.trim()
                   ? `${systemTools.length} / ${allSystemCount} matches. Click a card to edit its description, parameter defaults, and agent assignments.`
@@ -453,7 +445,7 @@ export default function ToolsPage() {
             <CardHeader>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <CardTitle>Custom tools</CardTitle>
+                  <CardTitle>{tt("Custom tools")}</CardTitle>
                   <CardDescription>
                     {query.trim()
                       ? `shell/command/script/http · ${customTools.length} / ${allCustomCount} matches. Click a card to edit.`
@@ -461,8 +453,7 @@ export default function ToolsPage() {
                   </CardDescription>
                 </div>
                 <Button size="sm" onClick={() => setCustomEdit("new")}>
-                  <PlusIcon /> New custom tool
-                </Button>
+                  <PlusIcon /> {tt("New custom tool")}</Button>
               </div>
             </CardHeader>
             <CardContent>
@@ -491,7 +482,7 @@ export default function ToolsPage() {
             <>
               <SheetHeader className="px-4">
                 <SheetTitle className="font-mono">{selected.key}</SheetTitle>
-                <SheetDescription>Edit descriptions, parameter defaults, and agent assignments</SheetDescription>
+                <SheetDescription>{tt("Edit descriptions, parameter defaults, and agent assignments")}</SheetDescription>
               </SheetHeader>
               <ToolEditor
                 key={selected.key}
@@ -679,39 +670,39 @@ function CustomToolDialog({
       >
         <SheetHeader className="px-4">
           <SheetTitle>{isNew ? "Create custom tool" : `Edit ${tool?.key}`}</SheetTitle>
-          <SheetDescription>shell is a bash environment declaration (name and description tell the model it can be called from bash); command/script/http tools require execution details.</SheetDescription>
+          <SheetDescription>{tt("shell is a bash environment declaration (name and description tell the model it can be called from bash); command/script/http tools require execution details.")}</SheetDescription>
         </SheetHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
           <div className="grid gap-1.5">
-            <Label className="text-xs">Key</Label>
-            <Input className="font-mono" placeholder="For example: nmap_scan" value={key} disabled={!isNew}
+            <Label className="text-xs">{tt("Key")}</Label>
+            <Input className="font-mono" placeholder={tt("For example: nmap_scan")} value={key} disabled={!isNew}
               onChange={(e) => setKey(e.target.value)} />
           </div>
           <div className="grid gap-1.5">
-            <Label className="text-xs">Description (shown to the model)</Label>
+            <Label className="text-xs">{tt("Description (shown to the model)")}</Label>
             <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
 
           <div className="grid gap-1.5">
-            <Label className="text-xs">Type</Label>
+            <Label className="text-xs">{tt("Type")}</Label>
             <Select value={kind} onValueChange={(v) => setKind(v as "shell" | "command" | "script" | "http")}>
               <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="shell">shell (bash environment declaration)</SelectItem>
-                <SelectItem value="command">command (shell command template)</SelectItem>
-                <SelectItem value="script">script (Python script)</SelectItem>
-                <SelectItem value="http">http (API request)</SelectItem>
+                <SelectItem value="shell">{tt("shell (bash environment declaration)")}</SelectItem>
+                <SelectItem value="command">{tt("command (shell command template)")}</SelectItem>
+                <SelectItem value="script">{tt("script (Python script)")}</SelectItem>
+                <SelectItem value="http">{tt("http (API request)")}</SelectItem>
               </SelectContent>
             </Select>
             {kind === "shell" && (
-              <p className="text-muted-foreground text-xs">For well-known tools such as nmap, sqlmap, and ffuf. The model already knows how to use them; just declare that they can be called from bash. The name and description are added to the Bash tool description.</p>
+              <p className="text-muted-foreground text-xs">{tt("For well-known tools such as nmap, sqlmap, and ffuf. The model already knows how to use them; just declare that they can be called from bash. The name and description are added to the Bash tool description.")}</p>
             )}
           </div>
 
           {kind === "command" && (
             <div className="grid gap-1.5">
-              <Label className="text-xs">Command template (placeholders {"{param}"}, e.g. nmap -p {"{ports}"} {"{target}"})</Label>
+              <Label className="text-xs">{tt("Command template (placeholders")}{"{param}"}{tt(", e.g. nmap -p")}{"{ports}"} {"{target}"})</Label>
               <Textarea className="font-mono text-xs" rows={2} value={ex.command}
                 onChange={(e) => setEx({ ...ex, command: e.target.value })} />
             </div>
@@ -728,32 +719,31 @@ function CustomToolDialog({
             <div className="grid gap-2">
               <div className="flex gap-2">
                 <div className="grid gap-1.5">
-                  <Label className="text-xs">Method</Label>
+                  <Label className="text-xs">{tt("Method")}</Label>
                   <Input className="w-24" value={ex.method} onChange={(e) => setEx({ ...ex, method: e.target.value })} />
                 </div>
                 <div className="grid flex-1 gap-1.5">
-                  <Label className="text-xs">URL (may contain {"{param}"})</Label>
+                  <Label className="text-xs">{tt("URL (may contain")}{"{param}"})</Label>
                   <Input className="font-mono text-xs" value={ex.url} onChange={(e) => setEx({ ...ex, url: e.target.value })} />
                 </div>
               </div>
               <div className="grid gap-1.5">
-                <Label className="text-xs">Headers (JSON; may contain {"{param}"})</Label>
+                <Label className="text-xs">{tt("Headers (JSON; may contain")}{"{param}"})</Label>
                 <Textarea className="font-mono text-xs" rows={2} value={ex.headers}
                   placeholder={'{"Authorization": "Bearer {token}"}'} onChange={(e) => setEx({ ...ex, headers: e.target.value })} />
               </div>
               <div className="grid gap-1.5">
-                <Label className="text-xs">Body (may contain {"{param}"})</Label>
+                <Label className="text-xs">{tt("Body (may contain")}{"{param}"})</Label>
                 <Textarea className="font-mono text-xs" rows={2} value={ex.body} onChange={(e) => setEx({ ...ex, body: e.target.value })} />
               </div>
               <div className="flex items-center gap-4">
                 <div className="grid gap-1.5">
-                  <Label className="text-xs">Proxy URL (blank = direct)</Label>
+                  <Label className="text-xs">{tt("Proxy URL (blank = direct)")}</Label>
                   <Input className="font-mono text-xs w-56" value={ex.proxy} onChange={(e) => setEx({ ...ex, proxy: e.target.value })} />
                 </div>
                 <label className="mt-4 flex items-center gap-2 text-sm">
                   <Checkbox checked={ex.use_recording_proxy} onCheckedChange={(v) => setEx({ ...ex, use_recording_proxy: !!v })} />
-                  Use recording proxy
-                </label>
+                  {tt("Use recording proxy")}</label>
               </div>
             </div>
           )}
@@ -761,7 +751,7 @@ function CustomToolDialog({
           {kind !== "shell" && (
             <div className="flex items-center gap-3">
               <div className="grid gap-1.5">
-                <Label className="text-xs">Timeout (ms; blank = default)</Label>
+                <Label className="text-xs">{tt("Timeout (ms; blank = default)")}</Label>
                 <Input type="number" className="w-32" value={ex.timeout_ms} onChange={(e) => setEx({ ...ex, timeout_ms: e.target.value })} />
               </div>
             </div>
@@ -770,7 +760,7 @@ function CustomToolDialog({
           {kind !== "shell" && (
             <div className="grid gap-1.5">
               <Label className="text-xs">
-                Parameter JSON Schema{kind === "http" ? " (required for HTTP tools; must include properties)" : " (blank = generate a {args} wrapper)"}
+                {tt("Parameter JSON Schema")}{kind === "http" ? " (required for HTTP tools; must include properties)" : " (blank = generate a {args} wrapper)"}
               </Label>
               <Textarea className="font-mono text-xs" rows={4} value={schemaText}
                 placeholder={'{"type":"object","properties":{"target":{"type":"string"}},"required":["target"]}'}
@@ -779,7 +769,7 @@ function CustomToolDialog({
           )}
 
           <div className="grid gap-1.5">
-            <Label className="text-muted-foreground text-xs">Assigned agents</Label>
+            <Label className="text-muted-foreground text-xs">{tt("Assigned agents")}</Label>
             <div className="flex flex-wrap gap-3">
               {agents.map((a) => (
                 <label key={a.key} className="flex items-center gap-2 text-sm">
@@ -792,18 +782,16 @@ function CustomToolDialog({
 
           <div className="flex items-center gap-6">
             <label className="flex items-center gap-2 text-sm">
-              <Switch checked={enabled} onCheckedChange={setEnabled} /> Enable
-            </label>
+              <Switch checked={enabled} onCheckedChange={setEnabled} /> {tt("Enable")}</label>
             {kind !== "shell" && (
               <label className="flex items-center gap-2 text-sm">
-                <Switch checked={deferred} onCheckedChange={setDeferred} /> Deferred (for large sets of rarely used tools)
-              </label>
+                <Switch checked={deferred} onCheckedChange={setDeferred} /> {tt("Deferred (for large sets of rarely used tools)")}</label>
             )}
           </div>
 
           {kind !== "shell" && (
             <div className="grid gap-1.5 rounded-md border p-3">
-              <Label className="text-xs font-medium">Test run (uses the current form without saving)</Label>
+              <Label className="text-xs font-medium">{tt("Test run (uses the current form without saving)")}</Label>
               <Textarea className="font-mono text-xs" rows={2} value={paramsText}
                 placeholder={'Example parameter JSON, e.g. {"target":"example.com"}'}
                 onChange={(e) => setParamsText(e.target.value)} />
@@ -833,8 +821,7 @@ function CustomToolDialog({
           </Button>
           {!isNew && (
             <Button size="sm" variant="outline" className="text-destructive" onClick={del}>
-              <Trash2Icon /> Delete
-            </Button>
+              <Trash2Icon /> {tt("Delete")}</Button>
           )}
         </div>
       </SheetContent>

@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { BellIcon, PlusIcon, SendIcon, Trash2Icon } from "lucide-react";
@@ -270,22 +271,21 @@ export default function NotifyPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Notifications</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{tt("Notifications")}</h1>
           <p className="text-muted-foreground text-sm">
-            Send finding notifications to DingTalk, Feishu, WeCom, and other channels. Configure timing and filters for each channel.
-          </p>
+            {tt("Send finding notifications to DingTalk, Feishu, WeCom, and other channels. Configure timing and filters for each channel.")}</p>
         </div>
         {meta && (
           // Use a div instead of label: Switch already has aria-label, and an outer
           // label would not associate with a native control but would imply its text
           // toggles the switch.
           <div className="flex shrink-0 items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Master switch</span>
+            <span className="text-muted-foreground">{tt("Master switch")}</span>
             <Switch
               checked={meta.enabled}
               disabled={globalSaving}
               onCheckedChange={toggleGlobal}
-              aria-label="Notification master switch"
+              aria-label={tt("Notification master switch")}
             />
           </div>
         )}
@@ -293,12 +293,12 @@ export default function NotifyPage() {
 
       {meta && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <StatTile label="Channels" value={`${meta.stats.channels_on} / ${meta.stats.channels}`} hint="Enabled / total" />
-          <StatTile label="Delivered today" value={String(meta.stats.sent_today)} />
-          <StatTile label="Pending" value={String(meta.stats.pending)} />
-          <StatTile label="Failed" value={String(meta.stats.failed)} tone={meta.stats.failed > 0 ? "red" : undefined} />
+          <StatTile label={tt("Channels")} value={`${meta.stats.channels_on} / ${meta.stats.channels}`} hint="Enabled / total" />
+          <StatTile label={tt("Delivered today")} value={String(meta.stats.sent_today)} />
+          <StatTile label={tt("Pending")} value={String(meta.stats.pending)} />
+          <StatTile label={tt("Failed")} value={String(meta.stats.failed)} tone={meta.stats.failed > 0 ? "red" : undefined} />
           <StatTile
-            label="Oldest backlog"
+            label={tt("Oldest backlog")}
             value={formatBacklog(meta.stats.backlog_age_ms)}
             // Backlog age is more useful than count: three queued items could have
             // been waiting anywhere from 3 seconds to 3 hours.
@@ -310,21 +310,21 @@ export default function NotifyPage() {
 
       <Card className="gap-3">
         <CardHeader>
-          <CardTitle className="text-base">Global settings</CardTitle>
+          <CardTitle className="text-base">{tt("Global settings")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-2">
-            <Label htmlFor="n-base">Base URL</Label>
+            <Label htmlFor="n-base">{tt("Base URL")}</Label>
             <Input
               id="n-base"
-              placeholder="https://artex.example.com"
+              placeholder={tt("https://artex.example.com")}
               value={baseURL}
               onChange={(e) => setBaseURL(e.target.value)}
             />
-            <p className="text-muted-foreground text-xs">URL used by the “View details” button in notifications. Leave blank to omit the button.</p>
+            <p className="text-muted-foreground text-xs">{tt("URL used by the “View details” button in notifications. Leave blank to omit the button.")}</p>
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="n-digest">Digest interval (minutes)</Label>
+            <Label htmlFor="n-digest">{tt("Digest interval (minutes)")}</Label>
             <Input
               id="n-digest"
               type="number"
@@ -334,20 +334,19 @@ export default function NotifyPage() {
               value={digestMin}
               onChange={(e) => setDigestMin(e.target.value)}
             />
-            <p className="text-muted-foreground text-xs">Applies only to channels using digest mode.</p>
+            <p className="text-muted-foreground text-xs">{tt("Applies only to channels using digest mode.")}</p>
           </div>
           <div className="sm:col-span-2">
             <Button onClick={saveGlobal} disabled={globalSaving}>
-              Save global settings
-            </Button>
+              {tt("Save global settings")}</Button>
           </div>
         </CardContent>
       </Card>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as "channels" | "deliveries")} className="flex flex-col gap-4">
         <TabsList>
-          <TabsTrigger value="channels">Channels</TabsTrigger>
-          <TabsTrigger value="deliveries">Delivery history</TabsTrigger>
+          <TabsTrigger value="channels">{tt("Channels")}</TabsTrigger>
+          <TabsTrigger value="deliveries">{tt("Delivery history")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="channels">
@@ -358,7 +357,7 @@ export default function NotifyPage() {
               className="text-foreground/70 border-foreground/70 hover:bg-muted/60 hover:shadow-sm flex min-h-[130px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed transition"
             >
               <PlusIcon className="size-6" />
-              <span className="text-sm">Add channel</span>
+              <span className="text-sm">{tt("Add channel")}</span>
             </button>
 
             {channels.map((ch) => (
@@ -381,12 +380,12 @@ export default function NotifyPage() {
                         checked={ch.enabled}
                         onCheckedChange={() => toggleEnabled(ch)}
                         onClick={(e) => e.stopPropagation()}
-                        aria-label="Enable"
+                        aria-label={tt("Enable")}
                       />
                       <Button
                         size="icon"
                         variant="outline"
-                        aria-label="Delete"
+                        aria-label={tt("Delete")}
                         onClick={(e) => {
                           e.stopPropagation();
                           // Explicitly discard the Promise: removeChannel catches and
@@ -403,7 +402,7 @@ export default function NotifyPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">{KIND_LABEL[ch.kind] ?? ch.kind}</Badge>
                     <Badge variant="outline">{ch.mode === "digest" ? "Digest" : "Real time"}</Badge>
-                    {!ch.enabled && <Badge variant="outline">Disabled</Badge>}
+                    {!ch.enabled && <Badge variant="outline">{tt("Disabled")}</Badge>}
                   </div>
                   <FilterSummary filter={ch.filter} />
                 </CardContent>
@@ -430,7 +429,7 @@ export default function NotifyPage() {
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4">
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <Label>Channel type</Label>
+                <Label>{tt("Channel type")}</Label>
                 <Select
                   value={form.kind}
                   onValueChange={(v) => {
@@ -453,16 +452,15 @@ export default function NotifyPage() {
                 </Select>
                 {editing && (
                   <p className="text-muted-foreground text-xs">
-                    Channel type cannot be changed because each type uses different credentials. Create a new channel instead.
-                  </p>
+                    {tt("Channel type cannot be changed because each type uses different credentials. Create a new channel instead.")}</p>
                 )}
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="n-name">Channel name</Label>
+                <Label htmlFor="n-name">{tt("Channel name")}</Label>
                 <Input
                   id="n-name"
-                  placeholder="Incident response / Daily updates"
+                  placeholder={tt("Incident response / Daily updates")}
                   value={form.name}
                   onChange={(e) => setF({ name: e.target.value })}
                 />
@@ -470,8 +468,7 @@ export default function NotifyPage() {
 
               {fields.length === 0 ? (
                 <p className="text-muted-foreground text-sm">
-                  This channel’s form is not defined (missing CHANNEL_FIELDS entry). Add it and try again.
-                </p>
+                  {tt("This channel’s form is not defined (missing CHANNEL_FIELDS entry). Add it and try again.")}</p>
               ) : (
                 fields.map((d) => (
                   <ConfigField
@@ -485,23 +482,22 @@ export default function NotifyPage() {
               )}
 
               <div className="grid gap-2">
-                <Label>Delivery timing</Label>
+                <Label>{tt("Delivery timing")}</Label>
                 <Select value={form.mode} onValueChange={(v) => setF({ mode: v as "realtime" | "digest" })}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="realtime">Real time · Send each finding separately</SelectItem>
-                    <SelectItem value="digest">Digest · Combine findings by interval</SelectItem>
+                    <SelectItem value="realtime">{tt("Real time · Send each finding separately")}</SelectItem>
+                    <SelectItem value="digest">{tt("Digest · Combine findings by interval")}</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-muted-foreground text-xs">
-                  To send high-severity findings in real time and digest the rest, create two channels: one real-time channel with a high minimum severity, and one digest channel with no severity limit.
-                </p>
+                  {tt("To send high-severity findings in real time and digest the rest, create two channels: one real-time channel with a high minimum severity, and one digest channel with no severity limit.")}</p>
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="n-rate">Rate limit (items/minute)</Label>
+                <Label htmlFor="n-rate">{tt("Rate limit (items/minute)")}</Label>
                 <Input
                   id="n-rate"
                   type="number"
@@ -511,15 +507,14 @@ export default function NotifyPage() {
                   onChange={(e) => setF({ ratePerMin: e.target.value })}
                 />
                 <p className="text-muted-foreground text-xs">
-                  Leave blank to use the channel default; 0 means unlimited. Messages over the limit are delayed, not dropped.
-                </p>
+                  {tt("Leave blank to use the channel default; 0 means unlimited. Messages over the limit are delayed, not dropped.")}</p>
               </div>
 
               <div className="border-t pt-4">
-                <p className="mb-3 text-sm font-medium">Filters (leave blank for no filter)</p>
+                <p className="mb-3 text-sm font-medium">{tt("Filters (leave blank for no filter)")}</p>
                 <div className="grid gap-4">
                   <div className="grid gap-2">
-                    <Label>Minimum severity</Label>
+                    <Label>{tt("Minimum severity")}</Label>
                     <Select
                       value={form.minSeverity || "all"}
                       onValueChange={(v) => setF({ minSeverity: v === "all" ? "" : v })}
@@ -537,7 +532,7 @@ export default function NotifyPage() {
                     </Select>
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="n-inc">Include only these finding types</Label>
+                    <Label htmlFor="n-inc">{tt("Include only these finding types")}</Label>
                     <Textarea
                       id="n-inc"
                       placeholder={"SQL injection\nCommand execution"}
@@ -545,21 +540,20 @@ export default function NotifyPage() {
                       onChange={(e) => setF({ includeText: e.target.value })}
                     />
                     <p className="text-muted-foreground text-xs">
-                      One keyword per line; case-insensitive substring matching. Leave blank for all finding types.
-                    </p>
+                      {tt("One keyword per line; case-insensitive substring matching. Leave blank for all finding types.")}</p>
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="n-exc">Exclude these finding types</Label>
+                    <Label htmlFor="n-exc">{tt("Exclude these finding types")}</Label>
                     <Textarea
                       id="n-exc"
                       placeholder={"Information disclosure"}
                       value={form.excludeText}
                       onChange={(e) => setF({ excludeText: e.target.value })}
                     />
-                    <p className="text-muted-foreground text-xs">Exclusions take precedence over inclusions when both match.</p>
+                    <p className="text-muted-foreground text-xs">{tt("Exclusions take precedence over inclusions when both match.")}</p>
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="n-tasks">Task IDs</Label>
+                    <Label htmlFor="n-tasks">{tt("Task IDs")}</Label>
                     <Input
                       id="n-tasks"
                       placeholder="1, 2, 3"
@@ -568,30 +562,28 @@ export default function NotifyPage() {
                     />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="n-assets">Asset IDs</Label>
+                    <Label htmlFor="n-assets">{tt("Asset IDs")}</Label>
                     <Input
                       id="n-assets"
                       placeholder="10, 11"
                       value={form.assetIDsText}
                       onChange={(e) => setF({ assetIDsText: e.target.value })}
                     />
-                    <p className="text-muted-foreground text-xs">Leave task/asset IDs blank for any. When set, a finding must overlap with the selected IDs.</p>
+                    <p className="text-muted-foreground text-xs">{tt("Leave task/asset IDs blank for any. When set, a finding must overlap with the selected IDs.")}</p>
                   </div>
                   <div className="flex items-center gap-2 text-sm">
                     <Switch
                       checked={form.onStatusChange}
                       onCheckedChange={(v) => setF({ onStatusChange: v })}
-                      aria-label="Receive status changes"
+                      aria-label={tt("Receive status changes")}
                     />
-                    Also send notifications when a finding’s status changes (real-time mode only)
-                  </div>
+                    {tt("Also send notifications when a finding’s status changes (real-time mode only)")}</div>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 text-sm">
-                <Switch checked={form.enabled} onCheckedChange={(v) => setF({ enabled: v })} aria-label="Enable" />
-                Enable this channel
-              </div>
+                <Switch checked={form.enabled} onCheckedChange={(v) => setF({ enabled: v })} aria-label={tt("Enable")} />
+                {tt("Enable this channel")}</div>
             </div>
 
             <div className="flex gap-2 pt-2 pb-6">
@@ -600,8 +592,7 @@ export default function NotifyPage() {
               </Button>
               {editing && (
                 <Button variant="outline" onClick={testChannel} disabled={testing}>
-                  <SendIcon /> Send test message
-                </Button>
+                  <SendIcon /> {tt("Send test message")}</Button>
               )}
             </div>
           </div>

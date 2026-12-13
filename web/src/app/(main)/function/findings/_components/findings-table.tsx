@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import Link from "next/link";
@@ -155,13 +156,13 @@ export function FindingsTable({
             />
           </TableHead>
           <TableHead className="w-8" />
-          <TableHead className="w-20">Severity</TableHead>
-          <TableHead>Finding</TableHead>
-          <TableHead className="w-44">Asset</TableHead>
-          <TableHead className="w-28">Status</TableHead>
-          <TableHead className="w-32">Task</TableHead>
-          <TableHead className="w-24">Time</TableHead>
-          <TableHead className="w-48">Actions</TableHead>
+          <TableHead className="w-20">{tt("Severity")}</TableHead>
+          <TableHead>{tt("Finding")}</TableHead>
+          <TableHead className="w-44">{tt("Asset")}</TableHead>
+          <TableHead className="w-28">{tt("Status")}</TableHead>
+          <TableHead className="w-32">{tt("Task")}</TableHead>
+          <TableHead className="w-24">{tt("Time")}</TableHead>
+          <TableHead className="w-48">{tt("Actions")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -188,7 +189,7 @@ export function FindingsTable({
                     <Checkbox
                       checked={selectedIds.has(f.finding_id)}
                       onCheckedChange={(c) => onToggleSelected(f.finding_id as string, c === true)}
-                      aria-label="Select this finding"
+                      aria-label={tt("Select this finding")}
                     />
                   )}
                 </TableCell>
@@ -207,7 +208,7 @@ export function FindingsTable({
                         href={`/function/findings/detail?id=${f.finding_id}`}
                         onClick={(e) => e.stopPropagation()}
                         className="truncate font-medium hover:text-primary hover:underline"
-                        title="View finding details"
+                        title={tt("View finding details")}
                       >
                         {f.name || f.vulnclass || "Uncategorized"}
                       </Link>
@@ -215,7 +216,7 @@ export function FindingsTable({
                       <span className="truncate font-medium">{f.name || f.vulnclass || "Uncategorized"}</span>
                     )}
                     <span className="truncate text-xs text-muted-foreground">{f.summary}</span>
-                    <Badge variant="outline">{f.traffic_count ?? 0} traffic evidence items</Badge>
+                    <Badge variant="outline">{f.traffic_count ?? 0} {tt("traffic evidence items")}</Badge>
                   </div>
                 </TableCell>
                 <TableCell>
@@ -276,23 +277,20 @@ export function FindingsTable({
                   <div className="flex items-center gap-1">
                     {retest ? (
                       <Button asChild size="sm" variant="ghost">
-                        <Link href={`/chat?c=${retest.conversation_id}`} title="View ongoing retest conversation">
+                        <Link href={`/chat?c=${retest.conversation_id}`} title={tt("View ongoing retest conversation")}>
                           <Spinner data-icon="inline-start" />
-                          Retesting
-                        </Link>
+                          {tt("Retesting")}</Link>
                       </Button>
                     ) : null}
                     {!retest && f.finding_id && !f.inherited ? (
-                      <Button size="sm" variant="ghost" onClick={() => onRetest(f)} title="Retest this finding in a separate conversation">
+                      <Button size="sm" variant="ghost" onClick={() => onRetest(f)} title={tt("Retest this finding in a separate conversation")}>
                         <RotateCcwIcon data-icon="inline-start" />
-                        Retest
-                      </Button>
+                        {tt("Retest")}</Button>
                     ) : null}
                     {f.finding_id && f.task_id && (
                       <Button size="sm" variant="ghost" onClick={() => onDeepen(f)}>
                         <FlaskConicalIcon data-icon="inline-start" />
-                        Investigate
-                      </Button>
+                        {tt("Investigate")}</Button>
                     )}
                     {f.finding_id && (
                       <AlertDialog>
@@ -301,14 +299,14 @@ export function FindingsTable({
                             size="icon"
                             variant="ghost"
                             className="size-7 text-muted-foreground hover:text-destructive"
-                            aria-label="Delete finding"
+                            aria-label={tt("Delete finding")}
                           >
                             <Trash2Icon className="size-4" />
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                           <AlertDialogHeader>
-                            <AlertDialogTitle>Delete this finding?</AlertDialogTitle>
+                            <AlertDialogTitle>{tt("Delete this finding?")}</AlertDialogTitle>
                             <AlertDialogDescription className="break-words">
                               "
                               <span className="break-all">
@@ -318,8 +316,8 @@ export function FindingsTable({
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => onDelete(f)}>Delete</AlertDialogAction>
+                            <AlertDialogCancel>{tt("Cancel")}</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => onDelete(f)}>{tt("Delete")}</AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
@@ -337,23 +335,23 @@ export function FindingsTable({
                       {f.finding_id && edit && (
                         <div className="flex flex-wrap items-end gap-3 rounded-md border bg-background px-3 py-2.5">
                           <div className="flex min-w-[12rem] flex-1 flex-col gap-1">
-                            <Label className="text-xs text-muted-foreground">Finding name</Label>
+                            <Label className="text-xs text-muted-foreground">{tt("Finding name")}</Label>
                             <Input
                               value={edit.name}
                               onChange={(e) => onEditChange((s) => (s ? { ...s, name: e.target.value } : s))}
-                              placeholder="Readable title; defaults to category if blank"
+                              placeholder={tt("Readable title; defaults to category if blank")}
                             />
                           </div>
                           <div className="flex min-w-[10rem] flex-col gap-1">
-                            <Label className="text-xs text-muted-foreground">Category</Label>
+                            <Label className="text-xs text-muted-foreground">{tt("Category")}</Label>
                             <Input
                               value={edit.vulnclass}
                               onChange={(e) => onEditChange((s) => (s ? { ...s, vulnclass: e.target.value } : s))}
-                              placeholder="e.g. SQL Injection"
+                              placeholder={tt("e.g. SQL Injection")}
                             />
                           </div>
                           <div className="flex flex-col gap-1">
-                            <Label className="text-xs text-muted-foreground">Severity</Label>
+                            <Label className="text-xs text-muted-foreground">{tt("Severity")}</Label>
                             <Select
                               value={edit.severity}
                               onValueChange={(v) => onEditChange((s) => (s ? { ...s, severity: v as Severity } : s))}
@@ -377,18 +375,15 @@ export function FindingsTable({
                       )}
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <ShieldAlertIcon className="size-3.5" />
-                        Evidence
-                        {f.vulnclass && (
+                        {tt("Evidence")}{f.vulnclass && (
                           <span>
-                            · Type:
-                            <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{f.vulnclass}</code>
+                            {tt("· Type:")}<code className="rounded bg-muted px-1.5 py-0.5 font-mono">{f.vulnclass}</code>
                           </span>
                         )}
                         {f.param_id && <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{f.param_id}</code>}
                         {f.assets && f.assets.length > 0 && (
                           <span className="flex flex-wrap items-center gap-1">
-                            · Asset:
-                            {f.assets.map((a) => (
+                            {tt("· Asset:")}{f.assets.map((a) => (
                               <code key={a.id} className="rounded bg-muted px-1.5 py-0.5 font-mono" title={a.type}>
                                 {a.label}
                               </code>
@@ -407,8 +402,7 @@ export function FindingsTable({
                           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                             <span className="flex items-center gap-2">
                               <FileTextIcon className="size-3.5" />
-                              Detailed report
-                            </span>
+                              {tt("Detailed report")}</span>
                             {reports[rowKey]?.status === "done" && reports[rowKey]?.text.trim() && (
                               <CopyButton
                                 text={reports[rowKey]?.text}
@@ -421,11 +415,11 @@ export function FindingsTable({
                           {(() => {
                             const rep = reports[rowKey];
                             if (!rep || rep.status === "loading")
-                              return <p className="text-xs text-muted-foreground">Loading…</p>;
+                              return <p className="text-xs text-muted-foreground">{tt("Loading…")}</p>;
                             if (rep.status === "error")
-                              return <p className="text-xs text-muted-foreground">Unable to load report.</p>;
+                              return <p className="text-xs text-muted-foreground">{tt("Unable to load report.")}</p>;
                             if (!rep.text.trim())
-                              return <p className="text-xs text-muted-foreground">No detailed report.</p>;
+                              return <p className="text-xs text-muted-foreground">{tt("No detailed report.")}</p>;
                             return (
                               // break-words applies to paragraphs and lists. Also use
                               // whitespace-pre-wrap for code blocks, or long lines and
@@ -447,8 +441,7 @@ export function FindingsTable({
         {items.length === 0 && (
           <TableRow>
             <TableCell colSpan={COLUMN_COUNT} className="py-12 text-center text-sm text-muted-foreground">
-              No matching findings.
-            </TableCell>
+              {tt("No matching findings.")}</TableCell>
           </TableRow>
         )}
       </TableBody>

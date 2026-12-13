@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import { CheckIcon } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -122,8 +123,7 @@ export function ConfigField({
   const hint = masked ? (
     <p className="text-muted-foreground flex items-center gap-1 text-xs">
       <CheckIcon className="size-3" />
-      Saved{maskedTail ? ` (ending in ${maskedTail})` : ""} · Enter a new value to replace it, or clear the field to remove it.
-    </p>
+      {tt("Saved")}{maskedTail ? ` (ending in ${maskedTail})` : ""} {tt("· Enter a new value to replace it, or clear the field to remove it.")}</p>
   ) : (
     def.help && <p className="text-muted-foreground text-xs">{def.help}</p>
   );
@@ -149,7 +149,7 @@ export function FilterSummary({ filter }: { filter: NotificationFilter }) {
   if (filter.asset_ids?.length) parts.push(`${filter.asset_ids.length} assets`);
   if (filter.on_status_change) parts.push("Status changes included");
   if (parts.length === 0) {
-    return <p className="text-muted-foreground text-sm">All findings</p>;
+    return <p className="text-muted-foreground text-sm">{tt("All findings")}</p>;
   }
   return <p className="text-muted-foreground text-sm">{parts.join(" · ")}</p>;
 }

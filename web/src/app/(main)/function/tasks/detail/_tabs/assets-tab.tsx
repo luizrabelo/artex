@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import {
@@ -146,7 +147,7 @@ function SourceCell({ asset }: { asset: Asset }) {
           <span className="font-medium">{taskAssetSourceLabel(source)}</span>
           <span className="[overflow-wrap:anywhere]">{summary}</span>
           {asset.task_source_node_id ? (
-            <span className="font-mono opacity-80">Source node #{asset.task_source_node_id}</span>
+            <span className="font-mono opacity-80">{tt("Source node #")}{asset.task_source_node_id}</span>
           ) : null}
         </div>
       </TooltipContent>
@@ -192,8 +193,7 @@ function AssetCard({
     tableRows = (
       <TableRow>
         <TableCell colSpan={cols.length} className="py-10 text-center text-muted-foreground text-sm">
-          No test assets in this category
-        </TableCell>
+          {tt("No test assets in this category")}</TableCell>
       </TableRow>
     );
   }
@@ -227,8 +227,7 @@ function AssetCard({
               <SelectGroup>
                 {PAGE_SIZES.map((value) => (
                   <SelectItem key={value} value={String(value)}>
-                    {value} / page
-                  </SelectItem>
+                    {value} {tt("/ page")}</SelectItem>
                 ))}
               </SelectGroup>
             </SelectContent>
@@ -243,7 +242,7 @@ function AssetCard({
                 size="icon-sm"
                 disabled={page <= 0}
                 onClick={() => onPage(Math.max(0, page - 1))}
-                aria-label="Previous page"
+                aria-label={tt("Previous page")}
               >
                 <ChevronLeftIcon />
               </Button>
@@ -255,7 +254,7 @@ function AssetCard({
                 size="icon-sm"
                 disabled={page + 1 >= pageCount}
                 onClick={() => onPage(Math.min(pageCount - 1, page + 1))}
-                aria-label="Next page"
+                aria-label={tt("Next page")}
               >
                 <ChevronRightIcon />
               </Button>
@@ -307,10 +306,9 @@ function AddTaskAssetsSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full sm:max-w-xl">
         <SheetHeader>
-          <SheetTitle>Add test assets</SheetTitle>
+          <SheetTitle>{tt("Add test assets")}</SheetTitle>
           <SheetDescription>
-            Enter the test scope directly. Domains and IPs create or reuse global assets; CIDRs, ICP filings, and keywords are provided to agents as scope context.
-          </SheetDescription>
+            {tt("Enter the test scope directly. Domains and IPs create or reuse global assets; CIDRs, ICP filings, and keywords are provided to agents as scope context.")}</SheetDescription>
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4">
           <ScopeTextEditor
@@ -318,21 +316,19 @@ function AddTaskAssetsSheet({
             value={scopeText}
             onValueChange={setScopeText}
             parsed={parsedScope}
-            label="Test assets and scope"
+            label={tt("Test assets and scope")}
             description="One entry per line. Domains, IPs, CIDRs, ICP filings, and keywords are detected automatically."
           />
         </div>
         <SheetFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-            Cancel
-          </Button>
+            {tt("Cancel")}</Button>
           <Button
             onClick={() => void attach()}
             disabled={saving || parsedScope.rules.length === 0 || parsedScope.errors.length > 0}
           >
             {saving ? <Spinner data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
-            Register {parsedScope.rules.length > 0 ? parsedScope.rules.length : ""} entries
-          </Button>
+            {tt("Register")}{parsedScope.rules.length > 0 ? parsedScope.rules.length : ""} {tt("entries")}</Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>
@@ -454,7 +450,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
       size="icon-sm"
       onClick={() => setRemoveTarget(asset)}
       aria-label={`Remove asset ${assetLabel(asset)} from task`}
-      title="Remove from task"
+      title={tt("Remove from task")}
     >
       <Trash2Icon />
     </Button>
@@ -477,13 +473,12 @@ export function AssetsTab({ taskId }: { taskId: string }) {
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-medium text-sm">Test assets</h2>
-          <p className="text-muted-foreground text-xs">{totalAll} assets linked to this task</p>
+          <h2 className="font-medium text-sm">{tt("Test assets")}</h2>
+          <p className="text-muted-foreground text-xs">{totalAll} {tt("assets linked to this task")}</p>
         </div>
         <Button size="sm" onClick={() => setAddOpen(true)}>
           <PlusIcon data-icon="inline-start" />
-          Add test assets
-        </Button>
+          {tt("Add test assets")}</Button>
       </div>
 
       <Tabs
@@ -680,14 +675,13 @@ export function AssetsTab({ taskId }: { taskId: string }) {
       <AlertDialog open={Boolean(removeTarget)} onOpenChange={(open) => !open && !removing && setRemoveTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove from current task?</AlertDialogTitle>
+            <AlertDialogTitle>{tt("Remove from current task?")}</AlertDialogTitle>
             <AlertDialogDescription className="[overflow-wrap:anywhere]">
               {removeTarget ? `Remove “${assetLabel(removeTarget)}” from this task’s test assets.` : ""}
-              The global asset, linked traffic, and historical blackboard anchors will be preserved.
-            </AlertDialogDescription>
+              {tt("The global asset, linked traffic, and historical blackboard anchors will be preserved.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={removing}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={removing}>{tt("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={removing}

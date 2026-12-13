@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import {
@@ -316,20 +317,18 @@ export default function AssetsPage() {
     <div className="flex h-[calc(100vh-6rem)] min-h-0 flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Assets</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{tt("Assets")}</h1>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm text-muted-foreground">
-            <span className="tabular-nums">{totalAssets}</span> assets
-          </span>
+            <span className="tabular-nums">{totalAssets}</span> {tt("assets")}</span>
           {selected.size > 0 && (
             <Button variant="destructive" size="sm" onClick={() => openDelete(Array.from(selected) as number[])}>
-              <Trash2Icon className="size-3.5" /> Delete selected ({selected.size})
+              <Trash2Icon className="size-3.5" /> {tt("Delete selected (")}{selected.size})
             </Button>
           )}
           <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
-            <RefreshCwIcon className={cn("size-4", loading && "animate-spin")} /> Refresh
-          </Button>
+            <RefreshCwIcon className={cn("size-4", loading && "animate-spin")} /> {tt("Refresh")}</Button>
           <CompanyDialog onSaved={refresh} />
         </div>
       </div>
@@ -354,10 +353,10 @@ export default function AssetsPage() {
               <Table>
                 <TableHeader className="sticky top-0 z-10 bg-card">
                   <TableRow>
-                    <TableHead>Company</TableHead>
-                    <TableHead className="w-24 text-right">Assets</TableHead>
-                    <TableHead>Asset scope</TableHead>
-                    <TableHead className="w-36 text-right">Actions</TableHead>
+                    <TableHead>{tt("Company")}</TableHead>
+                    <TableHead className="w-24 text-right">{tt("Assets")}</TableHead>
+                    <TableHead>{tt("Asset scope")}</TableHead>
+                    <TableHead className="w-36 text-right">{tt("Actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -380,7 +379,7 @@ export default function AssetsPage() {
                             ))}
                           </div>
                         ) : (
-                          <span className="text-xs text-muted-foreground">No scope configured</span>
+                          <span className="text-xs text-muted-foreground">{tt("No scope configured")}</span>
                         )}
                       </TableCell>
                       <TableCell className="text-right">
@@ -406,8 +405,7 @@ export default function AssetsPage() {
                   {companies.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={4} className="py-10 text-center text-sm text-muted-foreground">
-                        No companies yet. Click “Add company” in the upper-right and enter an asset scope. Matching assets will be claimed automatically.
-                      </TableCell>
+                        {tt("No companies yet. Click “Add company” in the upper-right and enter an asset scope. Matching assets will be claimed automatically.")}</TableCell>
                     </TableRow>
                   )}
                 </TableBody>
@@ -439,7 +437,7 @@ export default function AssetsPage() {
                 <TableCell className="font-mono text-xs font-medium">{a.domain}</TableCell>
                 <TableCell className="text-xs">{a.icp || "—"}</TableCell>
                 <TableCell className="text-xs">
-                  {companyName(a.company_id) || <span className="text-muted-foreground">Unassigned</span>}
+                  {companyName(a.company_id) || <span className="text-muted-foreground">{tt("Unassigned")}</span>}
                 </TableCell>
                 <TableCell className="w-8 pl-0">
                   <Button
@@ -737,14 +735,13 @@ export default function AssetsPage() {
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Confirm deletion</AlertDialogTitle>
+            <AlertDialogTitle>{tt("Confirm deletion")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Permanently delete <span className="font-semibold tabular-nums">{deleteIds.length}</span>{" "}
-              asset records? This cannot be undone.
-            </AlertDialogDescription>
+              {tt("Permanently delete")}<span className="font-semibold tabular-nums">{deleteIds.length}</span>{" "}
+              {tt("asset records? This cannot be undone.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{tt("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault();
@@ -770,10 +767,10 @@ export default function AssetsPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete company · {companyDeleteTarget?.name}</AlertDialogTitle>
+            <AlertDialogTitle>{tt("Delete company ·")}{companyDeleteTarget?.name}</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-3">
-                <p>This permanently deletes the company and its asset scope configuration. This cannot be undone.</p>
+                <p>{tt("This permanently deletes the company and its asset scope configuration. This cannot be undone.")}</p>
                 <label
                   htmlFor="delete-assets-opt"
                   className="flex cursor-pointer items-center gap-2.5 rounded-md border p-3 hover:bg-muted/50"
@@ -784,15 +781,14 @@ export default function AssetsPage() {
                     onCheckedChange={(v) => setCompanyDeleteAssets(!!v)}
                   />
                   <span className="text-sm leading-snug">
-                    Also delete all assets associated with this company
-                    <span className="block text-xs text-muted-foreground">If unchecked, assets will be kept and only their company assignment will be removed</span>
+                    {tt("Also delete all assets associated with this company")}<span className="block text-xs text-muted-foreground">{tt("If unchecked, assets will be kept and only their company assignment will be removed")}</span>
                   </span>
                 </label>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={companyDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={companyDeleting}>{tt("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault();
@@ -887,8 +883,7 @@ function AssetCard({
               <SelectGroup>
                 {PAGE_SIZES.map((n) => (
                   <SelectItem key={n} value={String(n)}>
-                    {n} / page
-                  </SelectItem>
+                    {n} {tt("/ page")}</SelectItem>
                 ))}
               </SelectGroup>
             </SelectContent>
@@ -1017,21 +1012,20 @@ function CompanyDialog({ onSaved }: { onSaved: () => void }) {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button size="sm">
-          <BuildingIcon data-icon="inline-start" /> Add company
-        </Button>
+          <BuildingIcon data-icon="inline-start" /> {tt("Add company")}</Button>
       </SheetTrigger>
       <SheetContent className="w-full! max-w-none! gap-0 p-0 sm:w-[520px]! sm:max-w-[520px]!">
         <SheetHeader className="border-b p-6">
-          <SheetTitle>Add company</SheetTitle>
-          <SheetDescription>Configure the company and its asset scope. Keywords are only provided as agent guidance and do not automatically assign assets.</SheetDescription>
+          <SheetTitle>{tt("Add company")}</SheetTitle>
+          <SheetDescription>{tt("Configure the company and its asset scope. Keywords are only provided as agent guidance and do not automatically assign assets.")}</SheetDescription>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto p-6">
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="cn-name">Company name</FieldLabel>
+              <FieldLabel htmlFor="cn-name">{tt("Company name")}</FieldLabel>
               <Input
                 id="cn-name"
-                placeholder="e.g. Acme Corp (must be unique)"
+                placeholder={tt("e.g. Acme Corp (must be unique)")}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
@@ -1041,8 +1035,7 @@ function CompanyDialog({ onSaved }: { onSaved: () => void }) {
         </div>
         <SheetFooter className="flex-row justify-end gap-2 border-t p-4">
           <Button variant="outline" onClick={() => setOpen(false)} disabled={busy}>
-            Cancel
-          </Button>
+            {tt("Cancel")}</Button>
           <Button onClick={submit} disabled={busy || !name.trim() || parsedScope.errors.length > 0}>
             {busy ? "Saving…" : "Save"}
           </Button>
@@ -1095,15 +1088,13 @@ function EditScopeDialog({ company, onSaved }: { company: Company; onSaved: () =
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="h-7">
-          Edit
-        </Button>
+          {tt("Edit")}</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit asset scope · {company.name}</DialogTitle>
+          <DialogTitle>{tt("Edit asset scope ·")}{company.name}</DialogTitle>
           <DialogDescription>
-            Saving will replace all existing scope entries. ICP matches assets exactly; company keywords are only provided as agent guidance.
-          </DialogDescription>
+            {tt("Saving will replace all existing scope entries. ICP matches assets exactly; company keywords are only provided as agent guidance.")}</DialogDescription>
         </DialogHeader>
         <FieldGroup className="py-2">
           <ScopeTextEditor
@@ -1113,10 +1104,10 @@ function EditScopeDialog({ company, onSaved }: { company: Company; onSaved: () =
             parsed={parsedScope}
           />
           <Field>
-            <FieldLabel htmlFor="es-reason">Assignment rationale (optional)</FieldLabel>
+            <FieldLabel htmlFor="es-reason">{tt("Assignment rationale (optional)")}</FieldLabel>
             <Input
               id="es-reason"
-              placeholder="e.g. certificate / WHOIS / ASN evidence"
+              placeholder={tt("e.g. certificate / WHOIS / ASN evidence")}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
@@ -1124,8 +1115,7 @@ function EditScopeDialog({ company, onSaved }: { company: Company; onSaved: () =
         </FieldGroup>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)} disabled={busy}>
-            Cancel
-          </Button>
+            {tt("Cancel")}</Button>
           <Button onClick={submit} disabled={busy || parsedScope.errors.length > 0}>
             {busy ? "Saving…" : "Save and replace"}
           </Button>
@@ -1178,13 +1168,12 @@ function AppendScopeDialog({ company, onSaved }: { company: Company; onSaved: ()
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="h-7">
-          Add
-        </Button>
+          {tt("Add")}</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add asset scope · {company.name}</DialogTitle>
-          <DialogDescription>New entries will be added to the existing scope. ICP matches assets exactly; company keywords are only provided as agent guidance.</DialogDescription>
+          <DialogTitle>{tt("Add asset scope ·")}{company.name}</DialogTitle>
+          <DialogDescription>{tt("New entries will be added to the existing scope. ICP matches assets exactly; company keywords are only provided as agent guidance.")}</DialogDescription>
         </DialogHeader>
         <FieldGroup className="py-2">
           <ScopeTextEditor
@@ -1194,10 +1183,10 @@ function AppendScopeDialog({ company, onSaved }: { company: Company; onSaved: ()
             parsed={parsedScope}
           />
           <Field>
-            <FieldLabel htmlFor="as-reason">Assignment rationale (optional)</FieldLabel>
+            <FieldLabel htmlFor="as-reason">{tt("Assignment rationale (optional)")}</FieldLabel>
             <Input
               id="as-reason"
-              placeholder="e.g. certificate / WHOIS / ASN evidence"
+              placeholder={tt("e.g. certificate / WHOIS / ASN evidence")}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
@@ -1205,8 +1194,7 @@ function AppendScopeDialog({ company, onSaved }: { company: Company; onSaved: ()
         </FieldGroup>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)} disabled={busy}>
-            Cancel
-          </Button>
+            {tt("Cancel")}</Button>
           <Button onClick={submit} disabled={busy || parsedScope.rules.length === 0 || parsedScope.errors.length > 0}>
             {busy ? "Saving…" : "Add"}
           </Button>

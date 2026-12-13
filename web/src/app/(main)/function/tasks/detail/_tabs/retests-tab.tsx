@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import Link from "next/link";
@@ -73,18 +74,17 @@ export function RetestsTab({ taskId }: { taskId: string }) {
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>
-            Unable to load task findings: {error}
+            {tt("Unable to load task findings:")}{error}
             <Button variant="outline" size="sm" onClick={refresh}>
-              Try again
-            </Button>
+              {tt("Try again")}</Button>
           </AlertDescription>
         </Alert>
       ) : null}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>Select a finding{data ? ` · ${data.total}` : ""}</CardTitle>
-            <CardDescription>View this task’s retest history or start a new retest.</CardDescription>
+            <CardTitle>{tt("Select a finding")}{data ? ` · ${data.total}` : ""}</CardTitle>
+            <CardDescription>{tt("View this task’s retest history or start a new retest.")}</CardDescription>
           </CardHeader>
           <CardContent className="flex max-h-[32rem] flex-col overflow-y-auto">
             {!loaded && !error ? <Skeleton className="h-24 w-full" /> : null}
@@ -109,8 +109,8 @@ export function RetestsTab({ taskId }: { taskId: string }) {
             {loaded && findings.length === 0 ? (
               <Empty>
                 <EmptyHeader>
-                  <EmptyTitle>No findings to retest</EmptyTitle>
-                  <EmptyDescription>Once this task has findings, you can start a retest here.</EmptyDescription>
+                  <EmptyTitle>{tt("No findings to retest")}</EmptyTitle>
+                  <EmptyDescription>{tt("Once this task has findings, you can start a retest here.")}</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : null}
@@ -120,19 +120,19 @@ export function RetestsTab({ taskId }: { taskId: string }) {
               <Button
                 variant="outline"
                 size="icon-sm"
-                aria-label="Previous findings page"
+                aria-label={tt("Previous findings page")}
                 disabled={page === 1}
                 onClick={() => setPage(page - 1)}
               >
                 <ChevronLeftIcon />
               </Button>
               <span className="text-muted-foreground text-xs">
-                Page {page} of {Math.ceil(data.total / PAGE_SIZE)}
+                {tt("Page")}{page} {tt("of")}{Math.ceil(data.total / PAGE_SIZE)}
               </span>
               <Button
                 variant="outline"
                 size="icon-sm"
-                aria-label="Next findings page"
+                aria-label={tt("Next findings page")}
                 disabled={page * PAGE_SIZE >= data.total}
                 onClick={() => setPage(page + 1)}
               >
@@ -148,7 +148,7 @@ export function RetestsTab({ taskId }: { taskId: string }) {
                 <h2 className="min-w-0 flex-1 break-words font-medium">{findingLabel(selected)}</h2>
                 <Button asChild variant="ghost" size="sm">
                   <Link href={`/function/findings/detail?id=${selected.finding_id || selected.id}`}>
-                    Finding details <ArrowUpRightIcon data-icon="inline-end" />
+                    {tt("Finding details")}<ArrowUpRightIcon data-icon="inline-end" />
                   </Link>
                 </Button>
               </div>

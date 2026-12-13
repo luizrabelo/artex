@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from "lucide-react";
@@ -99,17 +100,16 @@ export function FindingTrafficPanel({
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle>Linked traffic {data ? `(${data.bindings.length})` : ""}</CardTitle>
+            <CardTitle>{tt("Linked traffic")}{data ? `(${data.bindings.length})` : ""}</CardTitle>
             {!readOnly ? (
               <Button variant="outline" size="sm" disabled={!data || busy} onClick={() => setAdding(true)}>
                 <PlusIcon data-icon="inline-start" />
-                Link traffic
-              </Button>
+                {tt("Link traffic")}</Button>
             ) : (
-              <Badge variant="outline">Inherited evidence · Read-only</Badge>
+              <Badge variant="outline">{tt("Inherited evidence · Read-only")}</Badge>
             )}
           </div>
-          <CardDescription>Requests and responses are ordered by reproduction sequence. Linked evidence is retained even after raw traffic is cleared.</CardDescription>
+          <CardDescription>{tt("Requests and responses are ordered by reproduction sequence. Linked evidence is retained even after raw traffic is cleared.")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {error ? (
@@ -117,8 +117,7 @@ export function FindingTrafficPanel({
               <AlertDescription>
                 {error}
                 <Button variant="link" onClick={() => setReload((n) => n + 1)}>
-                  Retry
-                </Button>
+                  {tt("Retry")}</Button>
               </AlertDescription>
             </Alert>
           ) : null}
@@ -127,8 +126,8 @@ export function FindingTrafficPanel({
           ) : data.bindings.length === 0 ? (
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>No linked traffic</EmptyTitle>
-                <EmptyDescription>Link baseline, proof, and verification requests.</EmptyDescription>
+                <EmptyTitle>{tt("No linked traffic")}</EmptyTitle>
+                <EmptyDescription>{tt("Link baseline, proof, and verification requests.")}</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
@@ -141,7 +140,7 @@ export function FindingTrafficPanel({
                   <Badge variant="secondary">
                     {b.snapshot.method} · {b.snapshot.status}
                   </Badge>
-                  <span className="text-xs text-muted-foreground">Evidence #{b.id}</span>
+                  <span className="text-xs text-muted-foreground">{tt("Evidence #")}{b.id}</span>
                 </div>
                 <Button
                   variant="link"
@@ -157,8 +156,7 @@ export function FindingTrafficPanel({
                   </span>
                   <div className="flex flex-wrap gap-1">
                     <Button variant="outline" size="sm" onClick={() => setPreview(b.id)}>
-                      View request
-                    </Button>
+                      {tt("View request")}</Button>
                     {!readOnly ? (
                       <>
                         <Button
@@ -171,8 +169,7 @@ export function FindingTrafficPanel({
                             setNote(b.note);
                           }}
                         >
-                          Edit note
-                        </Button>
+                          {tt("Edit note")}</Button>
                         <Button
                           variant="ghost"
                           size="icon-sm"
@@ -199,8 +196,7 @@ export function FindingTrafficPanel({
                             void mutate(() => api.removeFindingTraffic(findingId, b.id, data.version, contextTask))
                           }
                         >
-                          Unlink
-                        </Button>
+                          {tt("Unlink")}</Button>
                       </>
                     ) : null}
                   </div>
@@ -236,12 +232,12 @@ export function FindingTrafficPanel({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit traffic evidence</DialogTitle>
-            <DialogDescription>Describe how these requests and responses support the finding.</DialogDescription>
+            <DialogTitle>{tt("Edit traffic evidence")}</DialogTitle>
+            <DialogDescription>{tt("Describe how these requests and responses support the finding.")}</DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="evidence-role">Role</FieldLabel>
+              <FieldLabel htmlFor="evidence-role">{tt("Role")}</FieldLabel>
               <Select value={role} onValueChange={(v) => setRole(v as TrafficEvidenceRole)}>
                 <SelectTrigger id="evidence-role">
                   <SelectValue />
@@ -258,14 +254,13 @@ export function FindingTrafficPanel({
               </Select>
             </Field>
             <Field>
-              <FieldLabel htmlFor="evidence-note">Evidence note</FieldLabel>
+              <FieldLabel htmlFor="evidence-note">{tt("Evidence note")}</FieldLabel>
               <Textarea id="evidence-note" value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
           </FieldGroup>
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => setEditing(null)}>
-              Cancel
-            </Button>
+              {tt("Cancel")}</Button>
             <Button
               disabled={busy || !editing || !data}
               onClick={() => {
@@ -275,8 +270,7 @@ export function FindingTrafficPanel({
                   );
               }}
             >
-              Save note
-            </Button>
+              {tt("Save note")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

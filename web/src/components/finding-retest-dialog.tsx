@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { RotateCcwIcon } from "lucide-react";
@@ -56,15 +57,14 @@ export function FindingRetestDialog({ findingId, findingName, onClose, onStarted
     <Dialog open onOpenChange={(open) => !open && !submitLock.current && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Retest finding #{findingId}</DialogTitle>
+          <DialogTitle>{tt("Retest finding #")}{findingId}</DialogTitle>
           <DialogDescription className="break-words">
             {findingName ? <span className="mb-2 block">{findingName}</span> : null}
-            The retest agent will review the original evidence and test constraints, then run a targeted verification in a separate session. If the retest completes successfully and confirms the issue is fixed, its status will automatically change to “Fixed”; other outcomes leave the status unchanged.
-          </DialogDescription>
+            {tt("The retest agent will review the original evidence and test constraints, then run a targeted verification in a separate session. If the retest completes successfully and confirms the issue is fixed, its status will automatically change to “Fixed”; other outcomes leave the status unchanged.")}</DialogDescription>
         </DialogHeader>
         <FieldGroup>
           <Field data-disabled={submitting}>
-            <FieldLabel htmlFor={notesId}>Additional notes (optional)</FieldLabel>
+            <FieldLabel htmlFor={notesId}>{tt("Additional notes (optional)")}</FieldLabel>
             <Textarea
               id={notesId}
               value={notes}
@@ -72,15 +72,14 @@ export function FindingRetestDialog({ findingId, findingName, onClose, onStarted
               rows={4}
               disabled={submitting}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="For example: Verify the original endpoint with the original test account; the fix is in v2."
+              placeholder={tt("For example: Verify the original endpoint with the original test account; the fix is in v2.")}
             />
-            <FieldDescription>Add the fixed version, test conditions, or any limitations for this retest.</FieldDescription>
+            <FieldDescription>{tt("Add the fixed version, test conditions, or any limitations for this retest.")}</FieldDescription>
           </Field>
         </FieldGroup>
         <DialogFooter>
           <Button variant="outline" disabled={submitting} onClick={onClose}>
-            Cancel
-          </Button>
+            {tt("Cancel")}</Button>
           <Button disabled={submitting} onClick={() => void start()}>
             {submitting ? <Spinner data-icon="inline-start" /> : <RotateCcwIcon data-icon="inline-start" />}
             {submitting ? "Starting…" : "Start retest"}
