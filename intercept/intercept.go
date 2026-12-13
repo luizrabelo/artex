@@ -79,7 +79,8 @@ func taskEmitFromCtx(ctx context.Context) func(db.Activity) {
 // compiledRule is an InterceptRule with the regex pre-compiled (nil for string rules).
 type compiledRule struct {
 	db.InterceptRule
-	re *regexp.Regexp
+	re         *regexp.Regexp
+	argvTokens []string // compiled argv pattern (match_type="argv")
 }
 
 // pendingManager tracks in-flight "ask" requests via per-request channels.
@@ -252,12 +253,19 @@ func (i *Interceptor) loadLocked() error {
 			continue
 		}
 		cr := compiledRule{InterceptRule: r}
-		if r.MatchType == "regex" {
+		switch r.MatchType {
+		case "regex":
 			re, err := regexp.Compile(r.Pattern)
 			if err != nil {
 				continue // skip rules with bad regex rather than crashing
 			}
 			cr.re = re
+		case "argv":
+			toks := CompileArgvPattern(r.Pattern)
+			if toks == nil {
+				continue // skip rules with a malformed argv pattern
+			}
+			cr.argvTokens = toks
 		}
 		out = append(out, cr)
 	}
@@ -617,22 +625,59 @@ func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
 	if err != nil || len(rules) == 0 {
 		return Decision{}, false
 	}
+	return matchRules(rules, toolName, input)
+}
+
+func decisionFor(r compiledRule) Decision {
+	msg := r.Message
+	if msg == "" {
+		msg = defaultMessage(r.Action, r.Name)
+	}
+	configJSON, _ := json.Marshal(r.InterceptRule)
+	return Decision{
+		RuleName: r.Name, ConfigDigest: digestInput(configJSON),
+		Action:         r.Action,
+		Message:        msg,
+		RuleID:         r.ID,
+		TimeoutEnabled: r.TimeoutEnabled,
+		TimeoutSeconds: r.TimeoutSeconds,
+		TimeoutAction:  r.TimeoutAction,
+	}
+}
+
+// matchRules is Match's pure core (unit-testable without a database).
+// argv rules are evaluated against the parsed shell invocations; when the
+// command contains statically-undecidable constructs (Possible) and no
+// concrete argv match was found, the FIRST argv rule in priority order
+// escalates the call to approval ("ask") — ambiguity never slips past an
+// argv policy silently.
+func matchRules(rules []compiledRule, toolName string, input []byte) (Decision, bool) {
+	var invs []Invocation
+	var possible, analyzed bool
+	analyze := func() {
+		analyzed = true
+		if cmd, ok := commandFromInput(toolName, input); ok {
+			invs, possible = AnalyzeCommand(cmd)
+		}
+	}
 	for _, r := range rules {
-		if ruleMatches(r, toolName, input) {
-			msg := r.Message
-			if msg == "" {
-				msg = defaultMessage(r.Action, r.Name)
+		if r.MatchType == "argv" {
+			if !analyzed {
+				analyze()
 			}
-			configJSON, _ := json.Marshal(r.InterceptRule)
-			return Decision{
-				RuleName: r.Name, ConfigDigest: digestInput(configJSON),
-				Action:         r.Action,
-				Message:        msg,
-				RuleID:         r.ID,
-				TimeoutEnabled: r.TimeoutEnabled,
-				TimeoutSeconds: r.TimeoutSeconds,
-				TimeoutAction:  r.TimeoutAction,
-			}, true
+			if argvPatternMatches(r.argvTokens, invs) {
+				return decisionFor(r), true
+			}
+			if possible {
+				dec := decisionFor(r)
+				dec.Action = "ask"
+				dec.Message = "Intercept rule [" + r.Name + "] (argv): command uses constructs that cannot be fully analyzed (eval/source/trap/dynamic program) — approval required"
+				return dec, true
+			}
+			continue
+		}
+		if ruleMatches(r, toolName, input) {
+			return decisionFor(r), true
 		}
 	}
 	return Decision{}, false
