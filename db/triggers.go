@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -142,6 +143,52 @@ func (d *DB) SetSchedState(key, value string) error {
 	_, err := d.Exec(`INSERT INTO scheduler_state(key,value) VALUES ($1,$2)
 ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, key, value)
 	return err
+}
+
+// SetSchedStateIfAbsent inserts key only when it does not exist yet and reports
+// whether the row was created. It is the atomic claim primitive for scheduler
+// deliveries: a crash between claiming a delivery and advancing the watermark
+// replays through the same key, which this turns into a no-op (see server
+// fireDelivery) instead of a duplicate run.
+func (d *DB) SetSchedStateIfAbsent(key, value string) (bool, error) {
+	res, err := d.Exec(`INSERT INTO scheduler_state(key,value) VALUES ($1,$2)
+ON CONFLICT (key) DO NOTHING`, key, value)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return err == nil && n == 1, err
+}
+
+// ListSchedStateByPrefix returns every scheduler_state key carrying prefix
+// (used to reconcile and purge delivery claims).
+func (d *DB) ListSchedStateByPrefix(prefix string) (map[string]string, error) {
+	rows, err := d.Query(`SELECT key, value FROM scheduler_state WHERE key LIKE $1 ESCAPE '\'`, escapeLikePrefix(prefix)+"%")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		out[k] = v
+	}
+	return out, rows.Err()
+}
+
+// DeleteSchedState removes one scheduler_state key (claim purge/cleanup).
+func (d *DB) DeleteSchedState(key string) error {
+	_, err := d.Exec(`DELETE FROM scheduler_state WHERE key=$1`, key)
+	return err
+}
+
+// escapeLikePrefix escapes LIKE wildcards so prefix matches literally.
+func escapeLikePrefix(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return r.Replace(s)
 }
 
 // ---------- event queries (cross-exploration, for the scheduler) ----------

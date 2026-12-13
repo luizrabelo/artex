@@ -17,8 +17,10 @@ import (
 // Each fire enqueues a NEW conversation on the agent's per-agent trigger queue
 // (StartTriggeredRun): fires for the same agent run one at a time in FIFO order,
 // distinct agents still run concurrently. State is persisted (per-trigger last_fire
-// + finding watermark + fired-goal set) so a restart resumes without double-firing.
-// Triggers only attach to CUSTOM agents.
+// + finding watermark + fired-goal set) so a restart resumes without double-firing,
+// and every delivery additionally goes through a durable claim (see fireDelivery)
+// so a crash between the watermark write and the in-memory enqueue can neither
+// lose nor duplicate a fire. Triggers only attach to CUSTOM agents.
 type Scheduler struct {
 	s    *Server
 	pg   *db.DB
@@ -106,6 +108,9 @@ func (sc *Scheduler) init() {
 		}
 		_ = sc.pg.SetSchedState(schedKeyLastTaskCreate, strconv.FormatInt(maxID, 10))
 	}
+	// Settle delivery claims a previous process left pending (crash between
+	// claim and completion) before the first tick runs.
+	sc.reconcileClaims()
 }
 
 func (sc *Scheduler) step() {
@@ -124,6 +129,188 @@ func (sc *Scheduler) step() {
 	sc.fireTaskCreates(triggers)
 }
 
+// ---------- durable delivery claims (crash-safe watermark passes) ----------
+//
+// Advancing a watermark and delivering the fire are not one atomic operation:
+// the watermark is a DB write, the delivery is an in-memory queue plus a new
+// conversation. A crash between them either lost the fire (watermark moved,
+// queue gone) or duplicated it (run executed, watermark not yet moved). Every
+// fire therefore goes through a durable claim keyed by (kind, trigger, event):
+//
+//   - fireDelivery claims FIRST (INSERT-if-absent on scheduler_state claim.*),
+//     enqueues second; the watermark advance stays last (unchanged order). A
+//     replayed pass finds the claim: done/discarded → skip (no duplicate);
+//     pending → re-enqueue (the earlier pass died before completing).
+//   - runTriggeredRun marks the claim done (with the conversation id) as soon
+//     as the conversation exists, and discarded when the fire is dropped
+//     (agent deleted). Merged runs settle every folded claim.
+//   - reconcileClaims (startup, from init) re-enqueues pending claims left by
+//     a crashed process and purges terminal claims past the retention window.
+//
+// The claim payload carries the full run so reconciliation can re-deliver
+// without re-reading the event (which may no longer exist).
+const (
+	schedClaimPrefix    = "claim."
+	schedClaimPending   = "pending"
+	schedClaimDone      = "done"
+	schedClaimDiscarded = "discarded"
+	schedClaimRetention = 30 * 24 * time.Hour
+)
+
+type schedClaimPayload struct {
+	AgentKey  string `json:"agent_key"`
+	Title     string `json:"title"`
+	Message   string `json:"message"`
+	TaskID    int64  `json:"task_id"`
+	Mergeable bool   `json:"mergeable"`
+	TaskDesc  string `json:"task_desc"`
+	TaskGoal  string `json:"task_goal"`
+}
+
+type schedClaim struct {
+	Status    string            `json:"status"`
+	ConvID    int64             `json:"conv_id,omitempty"`
+	UpdatedAt string            `json:"updated_at"` // RFC3339Nano
+	Payload   schedClaimPayload `json:"payload"`
+}
+
+// schedClaimKey is the deterministic idempotency key of one (trigger, event)
+// delivery. Determinism is what makes a replayed pass converge on the same
+// claim instead of minting a second one.
+func schedClaimKey(kind string, triggerID, eventID int64) string {
+	return schedClaimPrefix + kind + "." + strconv.FormatInt(triggerID, 10) + "." + strconv.FormatInt(eventID, 10)
+}
+
+func marshalSchedClaim(c schedClaim) string {
+	b, err := json.Marshal(c)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+func parseSchedClaim(raw string) (schedClaim, bool) {
+	var c schedClaim
+	if raw == "" || json.Unmarshal([]byte(raw), &c) != nil {
+		return schedClaim{}, false
+	}
+	return c, true
+}
+
+// setSchedClaimStatus records a terminal state for a claim, preserving the
+// payload when readable. Best-effort by design: it runs on the delivery path
+// and must never fail a run. key=="" (unkeyed fires) is a no-op.
+func setSchedClaimStatus(pg *db.DB, key, status string, convID int64) {
+	if pg == nil || key == "" {
+		return
+	}
+	var c schedClaim
+	if raw, err := pg.GetSchedState(key); err == nil {
+		if existing, ok := parseSchedClaim(raw); ok {
+			c = existing
+		}
+	}
+	c.Status = status
+	if convID != 0 {
+		c.ConvID = convID
+	}
+	c.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
+	if raw := marshalSchedClaim(c); raw != "" {
+		if err := pg.SetSchedState(key, raw); err != nil {
+			log.Printf("[scheduler] mark claim %s as %s failed: %v", key, status, err)
+		}
+	}
+}
+
+// fireDelivery claims one (trigger, event) delivery durably and enqueues it.
+// pre (optional) runs after the claim is durable and before enqueue — interval
+// triggers use it to touch last_fire inside the claimed window (touching first
+// would lose the fire in the same crash window). A claim error fails OPEN
+// (deliver anyway, logged): losing the idempotency guard must not lose the
+// fire. The caller still advances the watermark afterwards, exactly as before.
+func (sc *Scheduler) fireDelivery(kind string, tr *db.AgentTrigger, eventID int64, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string, pre func()) {
+	if sc.s == nil || sc.pg == nil || tr == nil {
+		return
+	}
+	key := schedClaimKey(kind, tr.ID, eventID)
+	claim := schedClaim{
+		Status:    schedClaimPending,
+		UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		Payload: schedClaimPayload{
+			AgentKey: tr.AgentKey, Title: title, Message: message,
+			TaskID: taskID, Mergeable: mergeable, TaskDesc: taskDesc, TaskGoal: taskGoal,
+		},
+	}
+	created, err := sc.pg.SetSchedStateIfAbsent(key, marshalSchedClaim(claim))
+	switch {
+	case err != nil:
+		log.Printf("[scheduler] claim %s failed (%v); delivering without idempotency guard", key, err)
+	case !created:
+		if existing, ok := parseSchedClaim(sc.mustState(key)); ok &&
+			(existing.Status == schedClaimDone || existing.Status == schedClaimDiscarded) {
+			return // delivered by an earlier pass that crashed before the watermark moved
+		}
+		// Pending (or unreadable): a previous pass died after claiming but
+		// before completing. Re-deliver; completion is marked on the claim
+		// and the in-process inflight set dedupes, so this converges instead
+		// of duplicating.
+	}
+	if pre != nil {
+		pre()
+	}
+	sc.s.StartTriggeredRunKeyed(key, tr.AgentKey, title, message, taskID, mergeable, taskDesc, taskGoal)
+}
+
+// reconcileClaims settles durable delivery claims left by a previous process:
+// pending claims are re-enqueued (their watermark pass may already have moved
+// on — which is exactly how fires used to be lost), terminal claims older
+// than the retention window are purged. Runs once from init, before the
+// first tick, so a restart resumes delivery without waiting for new events.
+func (sc *Scheduler) reconcileClaims() {
+	if sc.s == nil || sc.pg == nil {
+		return
+	}
+	claims, err := sc.pg.ListSchedStateByPrefix(schedClaimPrefix)
+	if err != nil {
+		log.Printf("[scheduler] list delivery claims failed: %v", err)
+		return
+	}
+	cutoff := time.Now().Add(-schedClaimRetention)
+	var redelivered, discarded, purged, garbage int
+	for key, raw := range claims {
+		c, ok := parseSchedClaim(raw)
+		if !ok {
+			garbage++
+			_ = sc.pg.DeleteSchedState(key)
+			continue
+		}
+		updated, _ := time.Parse(time.RFC3339Nano, c.UpdatedAt)
+		if c.Status == schedClaimDone || c.Status == schedClaimDiscarded {
+			if !updated.IsZero() && updated.Before(cutoff) {
+				purged++
+				_ = sc.pg.DeleteSchedState(key)
+			}
+			continue
+		}
+		// Pending: deliver now, unless the agent is gone (same fail-closed
+		// rule as enqueue/execution). A trigger disabled or deleted since
+		// the claim does not cancel it: the fire was armed while the trigger
+		// was live, so it is delivered exactly once.
+		if !sc.s.triggerAgentExists(c.Payload.AgentKey) {
+			setSchedClaimStatus(sc.pg, key, schedClaimDiscarded, 0)
+			discarded++
+			continue
+		}
+		sc.s.StartTriggeredRunKeyed(key, c.Payload.AgentKey, c.Payload.Title, c.Payload.Message,
+			c.Payload.TaskID, c.Payload.Mergeable, c.Payload.TaskDesc, c.Payload.TaskGoal)
+		redelivered++
+	}
+	if redelivered > 0 || discarded > 0 || purged > 0 || garbage > 0 {
+		log.Printf("[scheduler] delivery claims reconciled: %d redelivered, %d discarded, %d purged, %d unreadable removed",
+			redelivered, discarded, purged, garbage)
+	}
+}
+
 // fireIntervals fires triggers whose interval has elapsed since last_fire.
 func (sc *Scheduler) fireIntervals(triggers []*db.AgentTrigger) {
 	now := time.Now()
@@ -135,9 +322,18 @@ func (sc *Scheduler) fireIntervals(triggers []*db.AgentTrigger) {
 		if !due {
 			continue
 		}
-		_ = sc.pg.TouchTriggerFire(tr.ID)
-		ctx := "\n\n[Scheduled trigger] " + now.Format(" 2006-01-02 15:04:05 MST")
-		sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Scheduled trigger · %s", now.Format("15:04")), tr.IntervalMessage+ctx, 0, false, "", "")
+		msgCtx := "\n\n[Scheduled trigger] " + now.Format(" 2006-01-02 15:04:05 MST")
+		var lastFireNano int64
+		if tr.LastFire != nil {
+			lastFireNano = tr.LastFire.UnixNano()
+		}
+		// The claim key derives from the previous last_fire, so a crash inside
+		// this window replays the SAME delivery window; pre touches last_fire
+		// only after the claim is durable.
+		sc.fireDelivery("interval", tr, lastFireNano,
+			fmt.Sprintf("Scheduled trigger · %s", now.Format("15:04")),
+			tr.IntervalMessage+msgCtx, 0, false, "", "",
+			func() { _ = sc.pg.TouchTriggerFire(tr.ID) })
 	}
 }
 
@@ -169,7 +365,7 @@ func (sc *Scheduler) fireFindings(triggers []*db.AgentTrigger) {
 		msgCtx := fmt.Sprintf("\n\n[Triggered by a task finding]\nFinding: [%s/%s] %s",
 			e.VulnClass, e.Severity, e.Summary)
 		for _, tr := range want {
-			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Finding trigger · task#%d", e.TaskID), tr.FindingMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.fireDelivery("finding", tr, e.NodeID, fmt.Sprintf("Finding trigger · task#%d", e.TaskID), tr.FindingMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal, nil)
 		}
 	}
 	_ = sc.pg.SetSchedState(schedKeyLastFinding, strconv.FormatInt(maxID, 10))
@@ -202,7 +398,7 @@ func (sc *Scheduler) fireGoals(triggers []*db.AgentTrigger) {
 		}
 		msgCtx := fmt.Sprintf("\n\n[Triggered by task goal completion]\nGoal achieved: %s", e.Summary)
 		for _, tr := range want {
-			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Goal trigger · task#%d", e.TaskID), tr.GoalMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.fireDelivery("goal", tr, e.NodeID, fmt.Sprintf("Goal trigger · task#%d", e.TaskID), tr.GoalMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal, nil)
 		}
 	}
 	if changed {
@@ -234,7 +430,7 @@ func (sc *Scheduler) fireTaskTimeouts(triggers []*db.AgentTrigger) {
 		}
 		msgCtx := "\n\n[Triggered by task timeout]"
 		for _, tr := range want {
-			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Timeout trigger · task#%d", e.TaskID), tr.TaskTimeoutMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.fireDelivery("timeout", tr, e.TaskID, fmt.Sprintf("Timeout trigger · task#%d", e.TaskID), tr.TaskTimeoutMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal, nil)
 		}
 	}
 	next := timeoutCursorAfter(events, cursor)
@@ -343,7 +539,7 @@ func (sc *Scheduler) fireTaskCreates(triggers []*db.AgentTrigger) {
 		}
 		msgCtx := "\n\n[Triggered by task creation]"
 		for _, tr := range want {
-			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Task creation trigger · task#%d", e.TaskID), tr.TaskCreateMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.fireDelivery("taskcreate", tr, e.NodeID, fmt.Sprintf("Task creation trigger · task#%d", e.TaskID), tr.TaskCreateMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal, nil)
 		}
 	}
 	_ = sc.pg.SetSchedState(schedKeyLastTaskCreate, strconv.FormatInt(maxID, 10))
@@ -388,7 +584,7 @@ func (sc *Scheduler) fireToolCalls(triggers []*db.AgentTrigger) {
 			if !containsFold(tr.ToolNames, e.Tool) {
 				continue
 			}
-			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Tool trigger · %s · task#%d", e.Tool, e.TaskID), tr.ToolCallMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.fireDelivery("toolcall", tr, e.NodeID, fmt.Sprintf("Tool trigger · %s · task#%d", e.Tool, e.TaskID), tr.ToolCallMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal, nil)
 		}
 	}
 	_ = sc.pg.SetSchedState(schedKeyLastToolCall, strconv.FormatInt(maxID, 10))
