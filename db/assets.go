@@ -219,7 +219,11 @@ func marshalStringArray(items []string) string {
 	}
 	escaped := make([]string, len(items))
 	for i, s := range items {
-		escaped[i] = `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
+		// PostgreSQL array literal: escape backslashes first, then quotes,
+		// otherwise a backslash before a quote corrupts the element boundary.
+		e := strings.ReplaceAll(s, `\`, `\\`)
+		e = strings.ReplaceAll(e, `"`, `\"`)
+		escaped[i] = `"` + e + `"`
 	}
 	return "{" + strings.Join(escaped, ",") + "}"
 }
