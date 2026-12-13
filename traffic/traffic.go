@@ -164,7 +164,10 @@ type Traffic struct {
 	// pass is the set of hosts whose MITM interception failed for a proxy/protocol
 	// reason; connections to them are tunneled transparently (fail-open) so the
 	// request still reaches the target — unrecorded — instead of being killed.
-	pass sync.Map // hostname(string) -> struct{}
+	// Entries are TEMPORARY (passthroughTTL): a target can otherwise induce
+	// the mark with a single refused handshake and stay permanently invisible
+	// to recording. Expiry re-tests MITM automatically.
+	pass sync.Map // hostname(string) -> expiry time.Time
 	// upstream is the global egress proxy every captured request is forwarded
 	// through (nil = dial targets directly). Both the intercepted and the
 	// transparent-passthrough paths honor it (go-mitmproxy's getUpstreamConn),
@@ -248,8 +251,7 @@ func Open(dir, addr string) (*Traffic, error) {
 	// can't intercept without breaking (see maybePassthrough). Those are tunneled
 	// transparently so the request still reaches the target instead of being killed.
 	p.SetShouldInterceptRule(func(req *http.Request) bool {
-		_, tunnel := t.pass.Load(hostOnly(req.Host))
-		return !tunnel
+		return !t.passthroughActive(hostOnly(req.Host), time.Now())
 	})
 	p.AddAddon(&sink{t: t})
 	t.proxy = p
@@ -427,6 +429,50 @@ func (s *sink) Response(f *mproxy.Flow) {
 // transparent passthrough so future requests to it succeed instead of dying.
 func (s *sink) RequestError(f *mproxy.Flow, err error) { s.t.maybePassthrough(f, err) }
 
+// passthroughTTL bounds how long a host stays in transparent passthrough
+// after a proxy-caused MITM failure. The mark is learnable from a single
+// target-induced error, so permanence would let any target choose to be
+// unrecorded forever; expiry re-tests interception automatically (a truly
+// broken host simply re-earns the mark on its next failure).
+const passthroughTTL = 5 * time.Minute
+
+// markPassthrough records host as passthrough until now+passthroughTTL and
+// reports whether this is a fresh mark (for the transition log).
+func (t *Traffic) markPassthrough(host string, now time.Time) bool {
+	expiry := now.Add(passthroughTTL)
+	for {
+		cur, loaded := t.pass.Load(host)
+		if !loaded {
+			if _, stored := t.pass.LoadOrStore(host, expiry); !stored {
+				return true
+			}
+			continue // lost a race; re-read and decide below
+		}
+		if exp, ok := cur.(time.Time); ok && now.Before(exp) {
+			return false // already passthrough; keep the original expiry
+		}
+		if t.pass.CompareAndSwap(host, cur, expiry) {
+			return true // renewing an expired mark counts as fresh
+		}
+	}
+}
+
+// passthroughActive reports whether host is currently passthrough. An
+// expired entry is dropped (and logged) so the next connection re-tests MITM.
+func (t *Traffic) passthroughActive(host string, now time.Time) bool {
+	cur, ok := t.pass.Load(host)
+	if !ok {
+		return false
+	}
+	exp, isTime := cur.(time.Time)
+	if !isTime || !now.Before(exp) {
+		t.pass.Delete(host)
+		log.Printf("[traffic] passthrough for %s expired; re-testing MITM interception (recording resumes if it succeeds)", host)
+		return false
+	}
+	return true
+}
+
 // maybePassthrough marks a host to be tunneled transparently on the next
 // connection, but only for errors the proxy itself caused — a target that is
 // simply down/filtered would fail without us too, and must stay MITM'd+recorded.
@@ -438,8 +484,8 @@ func (t *Traffic) maybePassthrough(f *mproxy.Flow, err error) {
 	if host == "" {
 		return
 	}
-	if _, loaded := t.pass.LoadOrStore(host, struct{}{}); !loaded {
-		log.Printf("[traffic] MITM failed for %s; switching to passthrough (subsequent connections to this host go directly to the target and are not recorded, but requests continue normally): %v", host, err)
+	if t.markPassthrough(host, time.Now()) {
+		log.Printf("[traffic] MITM failed for %s; passthrough for %s (traffic NOT recorded until %s, then MITM is re-tested): %v", host, passthroughTTL, time.Now().Add(passthroughTTL).Format(time.RFC3339), err)
 	}
 }
 

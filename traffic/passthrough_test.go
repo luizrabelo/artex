@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/url"
 	"testing"
+	"time"
 
 	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
 )
@@ -47,22 +48,54 @@ func TestProxyCausedErr(t *testing.T) {
 func TestMaybePassthroughFlagsHostOnce(t *testing.T) {
 	tr := &Traffic{}
 	f := &mproxy.Flow{Request: &mproxy.Request{URL: &url.URL{Host: "target.test:443"}}}
+	now := time.Now()
 
 	// Target-caused error → do NOT flag (keep MITM + recording).
 	tr.maybePassthrough(f, errors.New("connection refused"))
-	if _, ok := tr.pass.Load("target.test"); ok {
+	if tr.passthroughActive("target.test", now) {
 		t.Fatal("target-caused error must not flag passthrough")
 	}
 
 	// Proxy-caused error → flag the host for transparent passthrough.
 	tr.maybePassthrough(f, errors.New("protocol error: received DATA on a HEAD request"))
-	if _, ok := tr.pass.Load("target.test"); !ok {
+	if !tr.passthroughActive("target.test", now) {
 		t.Fatal("proxy-caused error must flag passthrough")
 	}
 
 	// The shouldIntercept rule uses hostOnly(req.Host); the CONNECT host carries a
 	// port, so it must resolve to the same flagged key → intercept=false (tunnel).
-	if _, tunnel := tr.pass.Load(hostOnly("target.test:443")); !tunnel {
+	if !tr.passthroughActive(hostOnly("target.test:443"), now) {
 		t.Fatal("flagged host must be recognized for the CONNECT form with port")
+	}
+}
+
+// Regression: the passthrough mark must EXPIRE — a target that induces one
+// failure must not become permanently unrecorded. After the TTL the host
+// returns to MITM (re-test), and a fresh failure re-marks it.
+func TestPassthroughExpiresAndRetests(t *testing.T) {
+	tr := &Traffic{}
+	now := time.Now()
+
+	if !tr.markPassthrough("target.test", now) {
+		t.Fatal("first mark must be fresh")
+	}
+	if tr.markPassthrough("target.test", now.Add(time.Minute)) {
+		t.Fatal("re-mark while active must not extend or re-log")
+	}
+	if !tr.passthroughActive("target.test", now.Add(passthroughTTL-time.Second)) {
+		t.Fatal("host must still be passthrough just before expiry")
+	}
+	if tr.passthroughActive("target.test", now.Add(passthroughTTL+time.Second)) {
+		t.Fatal("expired passthrough must re-test MITM")
+	}
+	if _, ok := tr.pass.Load("target.test"); ok {
+		t.Fatal("expired entry must be dropped")
+	}
+	// A new failure after expiry re-marks from scratch.
+	if !tr.markPassthrough("target.test", now.Add(passthroughTTL+time.Minute)) {
+		t.Fatal("post-expiry failure must re-mark")
+	}
+	if !tr.passthroughActive("target.test", now.Add(passthroughTTL+2*time.Minute)) {
+		t.Fatal("re-marked host must be passthrough again")
 	}
 }
