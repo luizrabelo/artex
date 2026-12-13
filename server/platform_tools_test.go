@@ -9,6 +9,31 @@ import (
 	"testing"
 )
 
+// Regression: create/update_custom_tool must not be Auto-default bindings —
+// they persist executable code, and Auto runs ModeBypass over
+// influenceable content. They stay available to the authenticated operator
+// (API/UI or an explicit binding), and existing DBs get the one-time unbind.
+func TestAutoDefaultBindingsExcludeCustomToolCreation(t *testing.T) {
+	for _, k := range autoUnbindCustomToolKeys {
+		for _, def := range platformToolKeys {
+			if def == k {
+				t.Errorf("%s must not be an Auto-default platform tool", k)
+			}
+		}
+	}
+	for _, want := range []string{"create_custom_tool", "update_custom_tool"} {
+		found := false
+		for _, k := range autoUnbindCustomToolKeys {
+			if k == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s missing from the one-time Auto unbind list", want)
+		}
+	}
+}
+
 // TestSkillTools functionally exercises create_skill + update_skill_file against a
 // temp skill dir (no DB needed — these tools only touch the filesystem).
 func TestSkillTools(t *testing.T) {
