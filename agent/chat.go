@@ -113,6 +113,10 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 	// Isolates file writes across conversations, mirroring how workers use i<intentID>/.
 	sessionWorkDir := filepath.Join(c.workDir, "sessions", sessionID)
 	_ = os.MkdirAll(sessionWorkDir, 0o755)
+	// Per-conversation temp dir (see taskenv.go). Standalone chats are not
+	// file-confined: the operator legitimately reads files outside the
+	// session dir, unlike task-bound agents.
+	tmpEnv := TmpEnvVars(EnsureTaskTmpDir(sessionWorkDir))
 	ctx = intercept.WithReviewWorkingDirectory(ctx, sessionWorkDir)
 
 	// Pure assistant: DefaultTools as the base; AugmentTools layers in the key's
@@ -145,7 +149,7 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 		DeepSeekSearchAPIKey:  ws.DeepSeekAPIKey,
 		DeepSeekSearchModel:   ws.DeepSeekModel,
 		WebSearchProxy:        ws.Proxy,
-		BashEnv:               proxyEnv(c.proxyAddr, c.proxyCACert), // Bash subprocesses use the proxy and trust its CA by default.
+		BashEnv:               append(proxyEnv(c.proxyAddr, c.proxyCACert), tmpEnv...), // Bash subprocesses use the proxy, trust its CA, and get the per-session temp dir.
 		WorkingDir:            sessionWorkDir,
 		MaxTurns:              maxTurns,
 		MaxDuration:           maxDuration,

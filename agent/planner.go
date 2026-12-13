@@ -391,6 +391,9 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	}
 	// Create this task's working directory at <workDir>/tasks/<taskID>.
 	taskDir := ensureRunDir(p.workDir, taskID, 0)
+	// Per-task temp dir + file-tool confinement to the task root (see taskenv.go).
+	tools = ConfineFileTools(tools, taskDir)
+	tmpEnv := TmpEnvVars(EnsureTaskTmpDir(taskDir))
 	ctx = intercept.WithReviewContext(ctx, taskDir, intercept.ReviewBackground{})
 	sysBody := plannerSystem(goal, p.workDir, taskDir)
 	if p.wantConstraints() {
@@ -426,8 +429,8 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		DeepSeekSearchAPIKey:  p.webSearch.DeepSeekAPIKey,
 		DeepSeekSearchModel:   p.webSearch.DeepSeekModel,
 		WebSearchProxy:        p.webSearch.Proxy,
-		BashEnv:               proxyEnv(p.proxyAddr, p.proxyCACert), // Bash subprocesses use the proxy and trust its CA by default.
-		WorkingDir:            taskDir,                              // Task working directory: <workDir>/tasks/<taskID>.
+		BashEnv:               append(proxyEnv(p.proxyAddr, p.proxyCACert), tmpEnv...), // Bash subprocesses use the proxy, trust its CA, and get the per-task temp dir.
+		WorkingDir:            taskDir,                                                 // Task working directory: <workDir>/tasks/<taskID>.
 		ToolOutputDir:         cmdOutDir(taskDir),
 		MaxTurns:              p.maxTurns, // 0 = unlimited (configurable in agent management)
 		MaxDuration:           maxDur,     // 0=unlimited; with a deadline, the time remaining.

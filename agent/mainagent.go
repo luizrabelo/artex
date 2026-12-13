@@ -127,6 +127,9 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 	defer cleanup()
 	// Create this task's working directory at <workDir>/tasks/<taskID>.
 	mainDir := ensureRunDir(m.workDir, taskID, 0)
+	// Per-task temp dir + file-tool confinement to the task root (see taskenv.go).
+	tools = ConfineFileTools(tools, mainDir)
+	tmpEnv := TmpEnvVars(EnsureTaskTmpDir(mainDir))
 	ctx = intercept.WithReviewWorkingDirectory(ctx, mainDir)
 	system, boundary := deferredSystem(mainAgentSystem(goal, m.workDir, mainDir), def)
 	opts := agentcore.Options{
@@ -150,8 +153,8 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 		DeepSeekSearchAPIKey:  m.webSearch.DeepSeekAPIKey,
 		DeepSeekSearchModel:   m.webSearch.DeepSeekModel,
 		WebSearchProxy:        m.webSearch.Proxy,
-		BashEnv:               proxyEnv(m.proxyAddr, m.proxyCACert), // Bash subprocesses use the proxy and trust its CA by default.
-		WorkingDir:            mainDir,                              // Task working directory: <workDir>/tasks/<taskID>.
+		BashEnv:               append(proxyEnv(m.proxyAddr, m.proxyCACert), tmpEnv...), // Bash subprocesses use the proxy, trust its CA, and get the per-task temp dir.
+		WorkingDir:            mainDir,                                                 // Task working directory: <workDir>/tasks/<taskID>.
 		ToolOutputDir:         cmdOutDir(mainDir),
 		MaxTurns:              m.maxTurns,                             // 0 = unlimited (configurable in agent management)
 		Compaction:            compactionConfig(m.compactionWindow()), // long chats stay within the window
