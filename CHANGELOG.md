@@ -4,6 +4,13 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-13
+
+### Schema versioning
+
+- **Versioned migrations replace the re-apply-every-boot schema**: startup now applies numbered migrations (`db/migrations/NNNN_slug.sql`) recorded in a new `schema_migrations` table (version, name, SHA-256 checksum, applied_at), each in its own transaction together with its record row, under the existing schema advisory lock with the deadlock-retry behavior preserved. Migration 1 is the frozen baseline — the current `schema.sql` snapshot — so **existing databases adopt it on first boot** (that SQL was always idempotent) and it never runs again afterwards. From now on `schema.sql` must not be edited; changes ship as appended migrations (rules in `db/migrations/README.md`).
+- **Fail-closed drift checks before anything is applied**: a version recorded in the database but missing from the binary, a renamed or checksum-changed applied migration, a malformed/duplicate migration file, or a pending version older than the newest applied one all abort startup with a precise error instead of silently diverging. `DB.AppliedMigrations()` exposes the recorded versions for support tooling.
+
 ## [0.4.5] - 2026-12-13
 
 ### Prompt-injection hardening
