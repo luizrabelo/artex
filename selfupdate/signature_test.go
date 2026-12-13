@@ -37,13 +37,16 @@ func TestCheckSumsSignature(t *testing.T) {
 	}
 }
 
-// During transition the pin is empty: no key, no error, caller warns.
-func TestPinnedReleaseKeyTransition(t *testing.T) {
+// The pinned maintainer key must decode to a well-formed Ed25519 public key.
+// (The transition phase this used to assert — empty pin, warn-and-proceed —
+// ended when the key was pinned; a malformed pin here would fail every
+// update closed, so the decode is pinned down by test instead.)
+func TestPinnedReleaseKey(t *testing.T) {
 	pub, err := pinnedReleaseKey()
 	if err != nil {
-		t.Fatalf("empty pin must not error: %v", err)
+		t.Fatalf("pinned key must decode: %v", err)
 	}
-	if pub != nil {
-		t.Fatalf("expected nil key during transition, got %x", pub)
+	if len(pub) != ed25519.PublicKeySize {
+		t.Fatalf("pinned key length = %d, want %d", len(pub), ed25519.PublicKeySize)
 	}
 }

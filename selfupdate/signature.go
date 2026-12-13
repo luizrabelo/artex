@@ -20,16 +20,14 @@ import (
 // integrity without authenticity (audit finding
 // h-update-unsigned-sha256sums-same-channel-release-compromise).
 //
-// Rollout (deliberate, two phases):
-//  1. Transition (current): releasePublicKeyHex is empty. Releases are not
-//     signed yet, so verification logs a loud warning and proceeds —
-//     existing behavior preserved. CI already contains the signing step
-//     (release.yml), active once the maintainer configures the key secret.
-//  2. Pinned: the maintainer generates an Ed25519 keypair (private key held
-//     ONLY as the CI secret ARTEX_RELEASE_ED25519_KEY, never committed),
-//     pins the public key hex below in a follow-up change, and every source
-//     release from then on ships SHA256SUMS.sig. From that moment the check
-//     fails closed: a missing or invalid signature refuses the update.
+// Rollout (deliberate, two phases — now complete):
+//  1. Transition: releasePublicKeyHex was empty; verification logged a loud
+//     warning and proceeded on channel trust while releases were unsigned.
+//  2. Pinned (current): the maintainer's Ed25519 keypair exists — the private
+//     key held ONLY as the CI secret ARTEX_RELEASE_ED25519_KEY (never
+//     committed) plus an offline vault copy — and its public key is pinned
+//     below. The release workflow signs SHA256SUMS with that key, and the
+//     check fails closed: a missing or invalid signature refuses the update.
 //
 // Key rotation: pin the NEW public key in a release signed by the CURRENT
 // key (one overlap release), then switch the CI secret to the new private
@@ -40,9 +38,8 @@ const (
 	sumsSigAsset = "SHA256SUMS.sig"
 
 	// releasePublicKeyHex is the pinned Ed25519 public key (32 bytes, hex)
-	// for release manifest signatures. EMPTY during the transition phase
-	// described above.
-	releasePublicKeyHex = ""
+	// for release manifest signatures.
+	releasePublicKeyHex = "f413e192d1de9d5b11cafcc4a6896cba83f9bb4a379b693e32402c8eac209df4"
 )
 
 // maxSigSize caps the downloaded detached signature (an Ed25519 signature is
