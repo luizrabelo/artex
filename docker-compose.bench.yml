@@ -22,6 +22,9 @@ services:
     # 8787 (UI/API), 8788 (proxy), and 5432 (internal PostgreSQL). Ensure all three are free
     # on the host (stop any services using them before local testing).
     network_mode: host
+    # Host networking shares the host stack: bind loopback explicitly so the
+    # API/proxy are not exposed on LAN interfaces (audit H5).
+    command: ["-addr", "127.0.0.1:8787", "-proxy", "127.0.0.1:8788"]
     restart: "no"
 
 volumes:

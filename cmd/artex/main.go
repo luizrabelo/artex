@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -126,6 +127,14 @@ func run() int {
 		Addr:              *addr,
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	// A wildcard listen address is sometimes required (e.g. Docker port
+	// publishing forwards to the container interface), so the default stays
+	// permissive — but warn proportionally: the API is protected by a
+	// single-operator JWT and must not be casually exposed on a LAN.
+	if host, _, err := net.SplitHostPort(*addr); err == nil && (host == "" || host == "0.0.0.0" || host == "::") {
+		log.Printf("[security] WARNING: ARTEX listens on %s (all interfaces). For single-host deployments bind loopback explicitly (-addr 127.0.0.1:8787), and for remote access front it with a TLS reverse proxy.", *addr)
 	}
 
 	go func() {
