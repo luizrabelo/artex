@@ -712,6 +712,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/auth/users", s.authListUsers)
 	mux.HandleFunc("POST /api/auth/users", s.authCreateUser)
 	mux.HandleFunc("POST /api/auth/users/{id}/enabled", s.authSetUserEnabled)
+	mux.HandleFunc("GET /api/backup", s.listBackups)
+	mux.HandleFunc("POST /api/backup", s.createBackup)
+	mux.HandleFunc("POST /api/backup/restore", s.stageRestore)
+	mux.HandleFunc("DELETE /api/backup/{name}", s.deleteBackup)
 
 	mux.HandleFunc("GET /api/health", s.health)
 	mux.HandleFunc("GET /api/stats", s.stats)
