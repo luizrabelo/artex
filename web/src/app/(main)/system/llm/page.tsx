@@ -324,6 +324,7 @@ function ProfileSheet({
   const [proxy, setProxy] = React.useState("");
   const [apiKey, setApiKey] = React.useState("");
   const [keyHint, setKeyHint] = React.useState("");
+  const [stepUpPassword, setStepUpPassword] = React.useState("");
   const [rps, setRps] = React.useState("0");
   const [rpm, setRpm] = React.useState("0");
   const [cw, setCw] = React.useState("0"); // Context window (K tokens); 0 = default 200K.
@@ -365,6 +366,7 @@ function ProfileSheet({
     setRetry(profile?.retry ?? ZERO_OVERRIDE);
     setApiKey("");
     setKeyHint(profile?.api_key_hint ?? "");
+    setStepUpPassword("");
     setModels([]);
     setModelsOpen(false);
   }, [open, profile]);
@@ -440,6 +442,7 @@ function ProfileSheet({
         base_url: baseUrl.trim(),
         proxy: proxy.trim(),
         api_key: apiKey,
+        password: stepUpPassword || undefined,
         rate_per_second: Number(rps) || 0,
         rate_per_minute: Number(rpm) || 0,
         context_window_k: Number(cw) || 0,
@@ -615,6 +618,23 @@ function ProfileSheet({
               onChange={(e) => setApiKey(e.target.value)}
             />
           </div>
+
+          {!isNew && keyHint && (
+            <div className="grid gap-2">
+              <Label htmlFor="p-stepup-password">Current password</Label>
+              <Input
+                id="p-stepup-password"
+                type="password"
+                placeholder="Required only when changing the Base URL while keeping the stored API key"
+                value={stepUpPassword}
+                onChange={(e) => setStepUpPassword(e.target.value)}
+              />
+              <p className="text-muted-foreground text-xs">
+                Changing the Base URL would send the stored API key to the new endpoint, so your current password is
+                required. Leave the API Key blank above and provide any new key to skip this step.
+              </p>
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="grid gap-2">
