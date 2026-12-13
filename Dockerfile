@@ -16,10 +16,16 @@ ARG TARGETARCH
 # Install Node 20.x from NodeSource: bookworm's apt nodejs is 18, while Playwright requires >=20.
 # The exact NodeSource package version is pinned below (audit K2) so image
 # rebuilds stay reproducible; bump it deliberately, not via @latest drift.
+# The setup script itself is downloaded to a file and verified against a
+# pinned SHA-256 before execution (never curl|bash): when NodeSource rotates
+# setup_20.x the build fails closed until the pin is reviewed and bumped.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates ripgrep curl wget vim git jq unzip \
       dnsutils iputils-ping netcat-openbsd inetutils-telnet whois nmap \
-    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && curl -fsSL https://deb.nodesource.com/setup_20.x -o /tmp/nodesource-setup.sh \
+    && echo "2C4C6683A17B6F4128898A7B521E3C8BB725A99FFAF1B5E32AC97C6FA7D381BE  /tmp/nodesource-setup.sh" | sha256sum -c - \
+    && bash /tmp/nodesource-setup.sh \
+    && rm -f /tmp/nodesource-setup.sh \
     && apt-get install -y --no-install-recommends nodejs=20.20.2-1nodesource1 \
     && rm -rf /var/lib/apt/lists/*
 # Install Playwright MCP and CLI globally so runtime does not download them through npx.
