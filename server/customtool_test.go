@@ -29,6 +29,22 @@ func TestRenderTemplateCommand(t *testing.T) {
 	}
 }
 
+// Regression: a param value containing another param's placeholder must
+// NOT be re-substituted (the old sequential ReplaceAll loop did, whenever
+// map order processed the carrier first — unbalancing shellQuote spans and
+// smuggling syntax out of its quoted argument).
+func TestRenderTemplateNoResubstitution(t *testing.T) {
+	bval := `x'; printf ARTEX_PROBE_ESCAPED; echo '`
+	params := map[string]any{"a": "{b}", "b": bval}
+	want := "printf '%s' " + shellQuote("{b}") + " " + shellQuote(bval)
+	for i := 0; i < 50; i++ { // map order must not matter
+		got := renderTemplate("printf '%s' {a} {b}", params, shellQuote)
+		if got != want {
+			t.Fatalf("render %d: got %q, want %q", i, got, want)
+		}
+	}
+}
+
 func TestRenderTemplateHTTP(t *testing.T) {
 	// http: identity (no shell quoting) — raw substitution into url/body.
 	got := renderTemplate("https://x/submit?flag={flag}", map[string]any{"flag": "CTF{abc}"}, identity)
