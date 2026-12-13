@@ -114,6 +114,16 @@ func (p *pendingManager) remove(id int64) {
 	p.mu.Unlock()
 }
 
+func (p *pendingManager) has(id int64) bool {
+	if p == nil {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	_, ok := p.ch[id]
+	return ok
+}
+
 // Reviewer runs the LLM fallback judge for one tool call and returns its verdict
 // as a Decision (Action ∈ allow|ask|deny; empty Action means the reply could not
 // be parsed). It is injected by the server layer so the intercept package stays
@@ -129,6 +139,9 @@ type Interceptor struct {
 	enabledTools map[string]bool // nil means not loaded yet
 	pending      *pendingManager
 	reviewer     Reviewer // nil = LLM fallback judge not wired
+	// startedAt is the startup reconciliation cutoff: pending rows created
+	// before it belong to a previous process and have no live waiter.
+	startedAt time.Time
 }
 
 // SetReviewer installs the LLM fallback judge callback. Passing nil disables it.
@@ -149,7 +162,7 @@ var defaultEnabledTools = []string{
 // New creates an Interceptor backed by d. The rule cache is lazy-loaded on
 // first use.
 func New(d *db.DB) *Interceptor {
-	return &Interceptor{db: d, pending: newPendingManager()}
+	return &Interceptor{db: d, pending: newPendingManager(), startedAt: time.Now()}
 }
 
 // Invalidate clears the in-memory rule cache and the enabled-tools cache.
@@ -667,6 +680,27 @@ func (i *Interceptor) HandleAsk(ctx context.Context, convID int64, dec Decision,
 
 var ErrAlreadyDecided = errors.New("Approval was already handled or does not exist; refresh the record")
 
+// ErrNoWaiter reports a pending row from a previous process: no goroutine in
+// this process is waiting on it, so a human decision now cannot resume the
+// original tool call. The row is settled as denied before this is returned.
+var ErrNoWaiter = errors.New("Approval request predates this process and is no longer waiting; it was marked denied and cannot be decided")
+
+// InterruptOrphanedPending is the startup sweep: every pending row created
+// before now belonged to a previous process whose waiter is gone. Settling
+// them denied (fail-closed) prevents a stale approvals page from resurrecting
+// executions nobody is waiting on. It must run before restored tasks or the
+// scheduler can create new pending rows.
+func (i *Interceptor) InterruptOrphanedPending() (int64, error) {
+	cutoff := time.Now()
+	i.mu.Lock()
+	i.startedAt = cutoff
+	i.mu.Unlock()
+	if i.db == nil {
+		return 0, nil
+	}
+	return i.db.InterruptPendingInterceptsBefore(cutoff)
+}
+
 // Decide resolves a pending request. Called by the HTTP decide endpoint.
 func (i *Interceptor) Decide(pendingID int64, allowed bool) error {
 	status := "denied"
@@ -677,6 +711,32 @@ func (i *Interceptor) Decide(pendingID int64, allowed bool) error {
 	if allowed {
 		action, reason = "allow", "Manually allowed"
 	}
+
+	if i.pending == nil || !i.pending.has(pendingID) {
+		// No live waiter in this process. A row created before startup is an
+		// orphan from a previous process: deny it and refuse the decision so
+		// history cannot be rewritten as if the call had waited here.
+		detail, err := i.db.GetInterceptDetail(pendingID)
+		if err != nil {
+			return err
+		}
+		if detail == nil || detail.Status != "pending" {
+			return ErrAlreadyDecided
+		}
+		i.mu.RLock()
+		startedAt := i.startedAt
+		i.mu.RUnlock()
+		if !startedAt.IsZero() && detail.CreatedAt.Before(startedAt) {
+			_, _ = i.db.ResolveIntercept(pendingID, "denied", "deny", "Service restarted while approval was waiting; the original tool call was not resumed")
+			return ErrNoWaiter
+		}
+		// Created during this process but the waiter has not registered yet:
+		// HandleAsk inserts the row and then registers its channel, re-reading
+		// the row afterwards, so resolving in the DB is observed correctly.
+		// (If no waiter ever registers, the decision has no execution to
+		// resume — it only settles the audit row.)
+	}
+
 	resolved, err := i.db.ResolveIntercept(pendingID, status, action, reason)
 	if err != nil {
 		return err
@@ -684,6 +744,8 @@ func (i *Interceptor) Decide(pendingID int64, allowed bool) error {
 	if !resolved {
 		return ErrAlreadyDecided
 	}
-	i.pending.resolve(pendingID, allowed)
+	if i.pending != nil {
+		i.pending.resolve(pendingID, allowed)
+	}
 	return nil
 }

@@ -368,7 +368,7 @@ func (s *Server) interceptDecide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.m.interceptor.Decide(id, req.Decision == "allowed"); err != nil {
-		if errors.Is(err, intercept.ErrAlreadyDecided) {
+		if errors.Is(err, intercept.ErrAlreadyDecided) || errors.Is(err, intercept.ErrNoWaiter) {
 			writeErr(w, 409, err.Error())
 			return
 		}
