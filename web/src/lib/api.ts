@@ -1316,6 +1316,11 @@ export const api = {
   // bypasses the cache for an explicit user-triggered check.
   checkUpdate: (force = false) => get<UpdateCheck>(`/update/check${force ? "?force=1" : ""}`),
   // Returns 202; the download runs in the background and progress streams via /api/update/stream.
-  applyUpdate: () => post<{ ok: boolean; target: string }>(`/update/apply`),
-  rollbackUpdate: () => post<{ ok: boolean }>(`/update/rollback`),
+  // Binary replacement/downgrade requires password step-up plus explicit
+  // target confirmation (server-side enforced); the session JWT alone is not
+  // enough for these POSTs anymore.
+  applyUpdate: (password: string, confirmVersion: string) =>
+    post<{ ok: boolean; target: string }>(`/update/apply`, { password, confirm_version: confirmVersion }),
+  rollbackUpdate: (password: string) =>
+    post<{ ok: boolean }>(`/update/rollback`, { password, confirm: "rollback" }),
 };

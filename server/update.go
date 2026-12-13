@@ -302,6 +302,26 @@ func (s *Server) updateCheck(w http.ResponseWriter, r *http.Request) {
 // a full release can take minutes and exceed proxy request timeouts. Progress is
 // available through /api/update/stream.
 func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
+	// Step-up: replacing the executable is irreversible, so the session JWT
+	// alone is not enough — the operator must re-prove the current password
+	// and confirm the exact target version the UI showed. Both are checked
+	// before any download starts; a leaked token without the password (the
+	// old bodyless POST) goes nowhere.
+	var req struct {
+		Password       string `json:"password"`
+		ConfirmVersion string `json:"confirm_version"`
+	}
+	if err := decode(r, &req); err != nil {
+		writeErr(w, 400, "Invalid request format")
+		return
+	}
+	if req.Password == "" {
+		writeErr(w, 400, "Current password is required")
+		return
+	}
+	if !s.requirePasswordStepUp(w, r, "update", req.Password) {
+		return
+	}
 	current := BuildVersion
 
 	// Use the cache so the installed version matches the one the user saw and confirmed.
@@ -318,6 +338,10 @@ func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
 	}
 	if cmp >= 0 {
 		writeErr(w, 400, fmt.Sprintf("Version %s is already up to date", current))
+		return
+	}
+	if req.ConfirmVersion != rel.TagName {
+		writeErr(w, 400, fmt.Sprintf("Confirm the target version %s to apply the update", rel.TagName))
 		return
 	}
 	if !updHub.begin(rel.TagName) {
@@ -347,6 +371,30 @@ func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
 
 // updateRollback restores the previous version (artex.old, backed up before installation).
 func (s *Server) updateRollback(w http.ResponseWriter, r *http.Request) {
+	// Step-up (see updateApply): downgrading the binary persists on disk
+	// across session revocation, so it demands the current password plus an
+	// explicit confirmation token — a bare authenticated POST no longer
+	// suffices. Checked before claiming the slot so a failed step-up never
+	// occupies it.
+	var req struct {
+		Password string `json:"password"`
+		Confirm  string `json:"confirm"`
+	}
+	if err := decode(r, &req); err != nil {
+		writeErr(w, 400, "Invalid request format")
+		return
+	}
+	if req.Password == "" {
+		writeErr(w, 400, "Current password is required")
+		return
+	}
+	if !s.requirePasswordStepUp(w, r, "update", req.Password) {
+		return
+	}
+	if req.Confirm != "rollback" {
+		writeErr(w, 400, "Confirm the rollback by sending confirm=rollback")
+		return
+	}
 	// Claim the slot atomically (the same slot apply uses) BEFORE touching any
 	// binary: observing snapshot() and then acting was check-then-act, so an
 	// apply starting in between could lose its staged binary to cleanStaged

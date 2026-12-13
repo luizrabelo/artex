@@ -673,8 +673,58 @@ func (t *loginThrottler) recordSuccessKeys(keys ...string) {
 // passwordConfirmationThrottleKey derives a stable, non-reversible bucket for a
 // verified bearer token without retaining the token itself as a map key.
 func passwordConfirmationThrottleKey(token string) string {
+	return stepUpThrottleKey("change-password", token)
+}
+
+// stepUpThrottleKey derives the per-operation token bucket for password step-up
+// checks. The scope namespaces buckets so failed update confirmations cannot
+// throttle change-password (and vice-versa); the token itself is never retained.
+func stepUpThrottleKey(scope, token string) string {
 	sum := sha256.Sum256([]byte(token))
-	return "change-password:" + hex.EncodeToString(sum[:])
+	return scope + ":" + hex.EncodeToString(sum[:])
+}
+
+// requirePasswordStepUp re-authenticates the caller by CURRENT password — the
+// step-up the single-operator session token cannot provide on its own. Every
+// valid session reaches these handlers; this makes the credential behind the
+// session prove itself again before an irreversible operation (binary
+// replacement/rollback today; stored-key base_url changes in a later fix).
+//
+// The check mirrors change-password: the shared login throttler with a source
+// IP bucket plus a per-operation token bucket, consulted BEFORE the stored
+// hash or bcrypt runs. A wrong password records failures on both buckets
+// (401); success clears them. Fail-closed: no initialized password → 403
+// (there is nothing to step up with); DB unavailable → 503. Returns true only
+// on a correct password; every failure path has already written the response.
+func (s *Server) requirePasswordStepUp(w http.ResponseWriter, r *http.Request, scope, password string) bool {
+	pg := s.pg(w)
+	if pg == nil {
+		return false
+	}
+	token := extractToken(r)
+	clientIP := loginClientIP(r)
+	throttleKeys := []string{clientIP, stepUpThrottleKey(scope, token)}
+	if wait := loginThrottle.retryAfterAny(throttleKeys...); wait > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+		writeErr(w, 429, "Too many failed password confirmation attempts; try again later")
+		return false
+	}
+	hash, ok, err := pg.GetSetting(authPassKey)
+	if err != nil {
+		writeErr(w, 503, errDataSourceUnavailable)
+		return false
+	}
+	if !ok || hash == "" {
+		writeErr(w, 403, "Password has not been initialized; set a password first")
+		return false
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
+		loginThrottle.recordFailureKeys(throttleKeys...)
+		writeErr(w, 401, "Current password is incorrect")
+		return false
+	}
+	loginThrottle.recordSuccessKeys(throttleKeys...)
+	return true
 }
 
 // loginClientIP extracts the source IP from RemoteAddr (never X-Forwarded-For).
