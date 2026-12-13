@@ -46,6 +46,12 @@ func (s *Server) wireInterceptReviewer() {
 		if !ok {
 			return intercept.Decision{ProfileID: profileID}, fmt.Errorf("review model profile %d is unavailable", profileID)
 		}
+		// The judge holds a bare (non-pool) provider: respect the shared
+		// breaker so a known-broken destination fails fast instead of being
+		// hammered by every unmatched tool call that reaches the judge.
+		if s.llmBreakerOpen(profileID) {
+			return intercept.Decision{ProfileID: profileID}, errLLMCircuitOpen
+		}
 		// Tag this call's usage as the "judge" lane so the config page can report
 		// how much the fallback approval has spent, separate from model profiles.
 		ctx = llmrec.WithWorker(ctx, judgeWorkerLane)

@@ -204,6 +204,17 @@ func (s *Server) sideProvider(model sidequestion.Model) (llm.Provider, error) {
 	if !ok || p == nil || sideModel(cfg, model.ProfileID, model.Name).Identity != model.Identity {
 		return nil, errors.New("LLM profile was deleted or changed; run the main agent first to refresh the context")
 	}
+	// Side questions also hold a bare provider: gate on the shared breaker
+	// (by the model's profile, or by the active profile when the direct
+	// fallback config is exactly that profile's) so a cooling-off
+	// destination fails fast instead of absorbing side-question spend.
+	breakerID := model.ProfileID
+	if breakerID == 0 {
+		breakerID = s.activeProfileIDForConfig(cfg)
+	}
+	if s.llmBreakerOpen(breakerID) {
+		return nil, errLLMCircuitOpen
+	}
 	return p, nil
 }
 
