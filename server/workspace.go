@@ -24,8 +24,9 @@ const (
 )
 
 // wsResolve maps a user-supplied relative path to an absolute path INSIDE the work
-// dir. It returns ok=false if the path would escape the root. filepath.Clean on a
-// rooted copy collapses any ".." so nothing can climb above the root.
+// dir. It returns ok=false if the path would escape the root. A relative path
+// that climbs above the root ("..", "../...", "a/../../...") is rejected
+// outright rather than clamped into the root.
 //
 // Lexical confinement alone is insufficient: the filesystem resolves symlinks
 // after this check, so a symlink inside the work dir (agent tooling can create
@@ -39,7 +40,17 @@ const (
 // use remains a residual TOCTOU window, reduced but not eliminated here.
 func (s *Server) wsResolve(rel string) (string, bool) {
 	base := filepath.Clean(s.m.dir)
-	rel = strings.TrimPrefix(strings.TrimSpace(rel), "/")
+	rel = strings.TrimSpace(rel)
+	// Reject (do not clamp) any path that climbs above the workspace root:
+	// collapsing ".." at "/" would silently rewrite "../outside/secret.txt"
+	// into "<base>/outside/secret.txt" and accept a traversal attempt.
+	for strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, "\\") {
+		rel = rel[1:]
+	}
+	if rel == ".." || strings.HasPrefix(rel, "../") || strings.HasPrefix(rel, "..\\") ||
+		strings.HasPrefix(filepath.Clean(rel), ".."+string(os.PathSeparator)) {
+		return "", false
+	}
 	clean := filepath.Clean("/" + rel) // e.g. "/a/../../etc" → "/etc" (still rooted at "/")
 	abs := filepath.Clean(filepath.Join(base, clean))
 	if abs != base && !strings.HasPrefix(abs, base+string(os.PathSeparator)) {
