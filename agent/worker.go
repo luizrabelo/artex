@@ -398,6 +398,10 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// The engine creates this intent's dedicated directory at
 	// <workDir>/tasks/<taskID>/i<intentID>.
 	runDir := ensureRunDir(w.workDir, taskID, intent.ID)
+	// Per-task temp dir + file-tool confinement to the task root (see taskenv.go).
+	taskRoot := filepath.Dir(runDir)
+	tools = ConfineFileTools(tools, taskRoot)
+	tmpEnv := TmpEnvVars(EnsureTaskTmpDir(taskRoot))
 	// The run-wide intent is not the current tool action. Do not forward it or
 	// inherit a parent run's background into the action reviewer.
 	ctx = intercept.WithReviewContext(ctx, runDir, intercept.ReviewBackground{})
@@ -463,7 +467,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		DeepSeekSearchModel:   w.webSearch.DeepSeekModel,
 		WebSearchProxy:        w.webSearch.Proxy,
 		// HTTP requests from Bash commands use the recording proxy and trust its CA by default (no -x/-k needed).
-		BashEnv:    proxyEnv(w.proxyAddr, w.proxyCACert),
+		BashEnv:    append(proxyEnv(w.proxyAddr, w.proxyCACert), tmpEnv...),
 		WorkingDir: runDir,
 		MaxTurns:   w.maxTurns, // 0 = unlimited (configurable in agent management)
 		// Enforce the wall-clock budget at turn boundaries without interrupting a turn;

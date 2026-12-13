@@ -4,6 +4,13 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-13
+
+### Isolation
+
+- **Per-task (and per-conversation) temp directories**: every agent session now runs its subprocesses with `TMPDIR`/`TEMP`/`TMP` (plus `ARTEX_TMPDIR`) pointing at a dedicated `.tmp` directory (mode 0700) — under the task root for worker/planner/main-agent sessions, under the session directory for standalone chats. Concurrent tasks no longer share the server's global temp namespace, so predictable-name temp files from one task cannot collide with — or be read by — another. Custom script tools inherit the same variables through the session environment. (Shared stdio MCP servers are server-level infrastructure with operator-configured environments and are unchanged.)
+- **Built-in file tools are confined to the task root in task-bound sessions**: `Read`/`Write`/`Edit`/`Glob`/`Grep`/`LS` now reject path arguments that resolve outside the task directory — lexically (`../` escapes, absolute paths elsewhere) or through a symlink — instead of following them silently. Paths inside the task (including a worker's sibling run directories) keep working. Standalone chats are not confined (the operator legitimately reads files outside the session dir), and `Bash` is unaffected by this guard — shell-level confinement is a separate layer.
+
 ## [0.4.3] - 2026-12-13
 
 ### Security hardening
