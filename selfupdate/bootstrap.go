@@ -77,6 +77,14 @@ func Bootstrap() (Action, State) {
 
 	m, ok := readMarker(p.Marker)
 	if !ok {
+		// A marker that exists but does not parse (corrupt/truncated write)
+		// is indistinguishable from "no pending update" on the read path.
+		// Surface it instead of silently losing automatic-rollback
+		// protection; there is no readable counter to increment, so the
+		// startup proceeds uncounted (noted in the PR as accepted residue).
+		if _, err := os.Stat(p.Marker); err == nil {
+			log.Printf("[update] update marker %s exists but is unreadable; automatic rollback protection is unavailable until the next successful update", p.Marker)
+		}
 		return Continue, State{}
 	}
 	return confirmOrRollback(p, m)
@@ -130,10 +138,12 @@ func applyStaged(p Paths) (Action, State) {
 // confirmOrRollback handles startup after replacement: count attempts and roll back
 // to the old version when the limit is exceeded.
 //
-// Attempts are counted only after Go code starts, covering failures where the binary
-// executes but crashes during initialization (incompatible config, occupied port, DB
-// migration failure). The pre-replacement smoke test catches binaries that cannot
-// execute at all; together these provide full coverage.
+// The count is incremented and persisted here, inside Bootstrap — and main now
+// calls Bootstrap as the first step of run(), BEFORE flag.Parse. So a new build
+// that passes the -h smoke test but dies on startup (supervisor flag removed,
+// incompatible config, occupied port, DB migration failure) still counts every
+// boot and rolls back once the limit is exceeded, instead of crash-looping
+// uncounted. The smoke test covers the loader/init path to flag parsing.
 func confirmOrRollback(p Paths, m marker) (Action, State) {
 	m.Attempts++
 	if m.Attempts > maxAttempts {

@@ -53,6 +53,27 @@ func main() {
 }
 
 func run() int {
+	// Capture backend logs into the in-memory sink (still to stderr) so the /logs
+	// page can show a live log stream. Do this first, to catch startup logs too.
+	server.StartLogCapture()
+
+	// Self-update bootstrap FIRST — before flag parsing: it swaps in a staged
+	// binary, or counts this startup toward the post-update attempt limit and
+	// persists the count before any new-version code can fail. An unknown flag
+	// makes flag.Parse exit below; counted only afterwards, a bad-flag
+	// crash-loop would never reach the limit and the automatic rollback would
+	// never fire. Help invocations (-h/--help, including the update smoke
+	// test's) are not startups and must not consume attempts. Must also run
+	// before opening stores or binding a port: it may end with "exit and let
+	// the start script relaunch me".
+	if !wantsHelp(os.Args[1:]) {
+		action, upState := selfupdate.Bootstrap()
+		server.SetBootUpdateState(upState)
+		if action == selfupdate.Restart {
+			return selfupdate.ExitRestart
+		}
+	}
+
 	var (
 		addr    = flag.String("addr", ":8787", "HTTP listen address")
 		dataDir = flag.String("data", filepath.Join(config.BaseDir(), "data"), "data directory for SQLite stores (default: data/ next to the executable)")
@@ -74,20 +95,6 @@ func run() int {
 	server.BuildVersion = version
 
 	printBanner(*addr)
-
-	// capture backend logs into the in-memory sink (still to stderr) so the /logs
-	// page can show a live log stream. Do this first, to catch startup logs too.
-	server.StartLogCapture()
-
-	// Self-update bootstrap: swap in a staged binary, or count a post-swap boot
-	// attempt and roll back if the new build keeps dying. Must run before we open
-	// the stores or bind a port — this may end with "exit and let the start script
-	// relaunch me", and there is no point paying for either first.
-	action, upState := selfupdate.Bootstrap()
-	server.SetBootUpdateState(upState)
-	if action == selfupdate.Restart {
-		return selfupdate.ExitRestart
-	}
 
 	// surface which config file the binary reads (absolute, so `go run`'s relative
 	// "config.json" — resolved against the CWD — is unambiguous).
@@ -165,6 +172,24 @@ func run() int {
 	defer cancel()
 	_ = httpSrv.Shutdown(shutdownCtx)
 	return code
+}
+
+// wantsHelp reports whether the invocation asks for usage (-h/-help/--help in
+// any flag position, mirroring what the flag package treats as help). Help
+// runs exit from flag parsing without starting the service — including the
+// self-update smoke test, which invokes the binary with -h — so they must
+// not count as post-update startup attempts.
+func wantsHelp(args []string) bool {
+	for _, a := range args {
+		if !strings.HasPrefix(a, "-") {
+			continue
+		}
+		name, _, _ := strings.Cut(strings.TrimLeft(a, "-"), "=")
+		if name == "h" || name == "help" {
+			return true
+		}
+	}
+	return false
 }
 
 // shutdownContext deliberately does not derive from signalCtx. If it did, the
