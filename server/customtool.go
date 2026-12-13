@@ -402,8 +402,8 @@ func execPython(ctx context.Context, interp, key, code string, params map[string
 	defer cancel()
 	c := exec.CommandContext(runCtx, interp, tmp)
 	c.Dir = workDir
-	c.Env = append(os.Environ(), sessionEnv...) // Session proxy environment.
-	for k, v := range params {                  // Mirror scalar parameters as TOOL_<NAME>.
+	c.Env = scriptToolEnv(sessionEnv) // allowlist + explicit session env (never the server's full env)
+	for k, v := range params {        // Mirror scalar parameters as TOOL_<NAME>.
 		if sv, ok := scalarStr(v); ok {
 			c.Env = append(c.Env, "TOOL_"+strings.ToUpper(k)+"="+sv)
 		}
@@ -418,6 +418,32 @@ func execPython(ctx context.Context, interp, key, code string, params map[string
 		body += "\n[exit: " + err.Error() + "]"
 	}
 	return body, nil
+}
+
+// scriptToolEnv builds the environment for a script-tool child process: an
+// allowlist of operational variables needed by the interpreter (same pattern
+// as selfupdate's smokeTestEnv) plus the session env explicitly configured
+// for the tool. The server process environment as a whole is NEVER
+// inherited — it may hold ARTEX_PG_DSN and other operator secrets, which a
+// script (or its stdout, returned to the agent) must not see. TOOL_*
+// parameter mirrors are appended by the caller.
+func scriptToolEnv(sessionEnv []string) []string {
+	keep := []string{
+		"PATH", "HOME", "USERPROFILE", "SystemRoot", "WINDIR",
+		"TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TZ",
+		"COMSPEC", "PATHEXT",
+	}
+	env := []string{}
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		for _, name := range keep {
+			if strings.EqualFold(k, name) {
+				env = append(env, kv)
+				break
+			}
+		}
+	}
+	return append(env, sessionEnv...)
 }
 
 // ---------- http: native request + proxy ----------
