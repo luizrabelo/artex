@@ -4,6 +4,14 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.13] - 2026-12-13
+
+### Server-side pagination for the remaining unbounded lists
+
+- **Shared opt-in pagination convention** (`server/pagination.go`): when a list endpoint receives `page` and/or `size` query parameters, it returns one page (page 1-based; size default 50, clamped to 200) plus envelope metadata — `total`, `page`, `size`, `total_pages`, `has_next`, `has_prev` — alongside the endpoint's usual payload key. Without those parameters every endpoint keeps its legacy full-list response exactly, so existing clients are unaffected.
+- **Newly paginated**: `GET /api/tasks` (DTOs are now built only for the requested page of the pinned-first ordering), `GET /api/conversations` (new store query `ListConversationsPage` with total count, same pinned/updated ordering), `GET /api/audit` entries (per-task guard audit sliced server-side), and `GET /api/egress/approvals` (new `ListEgressApprovalsPage` with a real total — the unpaginated form keeps its historical 200-row cap, the paginated form never silently truncates).
+- Lists that were already server-paginated are unchanged: findings (page/groups), assets (limit/offset), traffic exchanges, exploration nodes, logs history (cursor), task archives, commands, LLM records, intercept approvals, and notification deliveries.
+
 ## [0.4.12] - 2026-12-13
 
 ### One-click backup and transactional restore

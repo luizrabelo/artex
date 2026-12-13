@@ -239,15 +239,27 @@ func (s *Server) deleteEgressScope(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) listEgressApprovals(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.m.pg.ListEgressApprovals(r.URL.Query().Get("status"))
+	page, size, paginated := parsePageParams(r.URL.Query())
+	if !paginated {
+		rows, err := s.m.pg.ListEgressApprovals(r.URL.Query().Get("status"))
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		if rows == nil {
+			rows = []pgdb.EgressApproval{}
+		}
+		writeJSON(w, 200, rows)
+		return
+	}
+	rows, total, err := s.m.pg.ListEgressApprovalsPage(r.URL.Query().Get("status"), page, size)
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	if rows == nil {
-		rows = []pgdb.EgressApproval{}
-	}
-	writeJSON(w, 200, rows)
+	resp := map[string]any{"approvals": rows}
+	addPageMeta(resp, total, page, size)
+	writeJSON(w, 200, resp)
 }
 
 func (s *Server) decideEgressApproval(w http.ResponseWriter, r *http.Request) {
