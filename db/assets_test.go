@@ -877,6 +877,11 @@ func TestMarshalStringArray(t *testing.T) {
 	if got2 != "{}" {
 		t.Errorf("empty: %q", got2)
 	}
+	got3 := marshalStringArray([]string{`a\b`, `say "hi"`, "with space", `\`})
+	want3 := `{"a\\b","say \"hi\"","with space","\\"}`
+	if got3 != want3 {
+		t.Errorf("backslash/quote escape: want %q, got %q", want3, got3)
+	}
 }
 
 // =====================================================================
