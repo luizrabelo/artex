@@ -157,7 +157,7 @@ func validateHTTPURL(raw string) error {
 		return errors.New("hostname is required")
 	}
 	if ip := net.ParseIP(u.Hostname()); ip != nil && isBlockedDialIP(ip) && !allowLocalTargets() {
-		return fmt.Errorf("delivery to loopback/link-local address %s is blocked (to deliver to a local service, set %s=1)", ip, AllowLocalTargetsEnv)
+		return fmt.Errorf("delivery to internal address %s (loopback/link-local/private network) is blocked; for an operator-trusted internal service, set %s=1", ip, AllowLocalTargetsEnv)
 	}
 	return nil
 }
