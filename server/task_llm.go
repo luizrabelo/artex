@@ -14,6 +14,7 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/llmpool"
 	"github.com/Autumn-27/artex/llmrec"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
@@ -238,6 +239,10 @@ func (r *taskLLMRuntime) Complete(ctx context.Context, req llm.CompletionRequest
 }
 
 func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest, hooks taskLLMStreamHooks) (llm.Message, string, llm.Usage, error) {
+	// Shared attempt budget for this logical request (kept if an ancestor —
+	// the engine intent scope — already installed one). Each safe-window
+	// replay below and each pool failover inside the provider draws from it.
+	ctx = llmpool.WithAttemptBudget(ctx, llmpool.DefaultAttemptBudget)
 	for {
 		selection, err := hooks.current()
 		if err != nil {
@@ -256,7 +261,7 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 		for attempt := 0; ; attempt++ {
 			msg, sr, usage, callErr = selection.provider.Complete(ctx, req)
 			if callErr != nil && ctx.Err() == nil &&
-				attempt < retries && isRetryableStreamError(callErr) {
+				attempt < retries && isRetryableStreamError(callErr) && llmpool.ConsumeAttempt(ctx) {
 				backoff := backoffOf(attempt)
 				log.Printf("[task-llm] non-streaming call for task %s failed; retrying with the same provider after %v (%d/%d): %v",
 					taskID, backoff, attempt+1, retries, callErr)
@@ -291,6 +296,7 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 }
 
 func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest, hooks taskLLMStreamHooks) iter.Seq2[llm.StreamEvent, error] {
+	ctx = llmpool.WithAttemptBudget(ctx, llmpool.DefaultAttemptBudget)
 	return func(yield func(llm.StreamEvent, error) bool) {
 		for {
 			selection, err := hooks.current()
@@ -334,7 +340,7 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 					}
 				}
 				if streamErr != nil && !committed && ctx.Err() == nil &&
-					attempt < retries && isRetryableStreamError(streamErr) {
+					attempt < retries && isRetryableStreamError(streamErr) && llmpool.ConsumeAttempt(ctx) {
 					backoff := backoffOf(attempt)
 					log.Printf("[task-llm] pre-commit stream for task %s failed; retrying with the same provider after %v (%d/%d): %v",
 						taskID, backoff, attempt+1, retries, streamErr)
