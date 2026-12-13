@@ -140,8 +140,11 @@ func verifyJWT(tokenStr string, key []byte) bool {
 	return err == nil && t.Valid
 }
 
-// extractToken reads the JWT from Authorization: Bearer header,
-// artex_token cookie, or ?token= query param (for SSE connections).
+// extractToken reads the JWT from the Authorization: Bearer header or the
+// artex_token cookie. The ?token= query fallback exists only because native
+// EventSource cannot set headers (and cannot send cookies cross-origin in
+// dev), so it is accepted solely on the explicit GET SSE routes below — never
+// as a general-purpose credential transport in URLs for the rest of the API.
 func extractToken(r *http.Request) string {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimPrefix(h, "Bearer ")
@@ -149,7 +152,26 @@ func extractToken(r *http.Request) string {
 	if c, err := r.Cookie("artex_token"); err == nil && c.Value != "" {
 		return c.Value
 	}
-	return r.URL.Query().Get("token")
+	if r.Method == http.MethodGet && isSSETokenPath(r.URL.Path) {
+		return r.URL.Query().Get("token")
+	}
+	return ""
+}
+
+// isSSETokenPath is the allowlist of GET Server-Sent Events routes that may
+// receive the JWT as ?token=. Keep it in sync with the /stream and /events
+// handlers registered in server.go and side_questions.go.
+func isSSETokenPath(p string) bool {
+	switch p {
+	case "/api/logs/stream", "/api/update/stream", "/api/exploration/activity/stream":
+		return true
+	}
+	const prefix, suffix = "/api/side-questions/", "/events"
+	if strings.HasPrefix(p, prefix) && strings.HasSuffix(p, suffix) {
+		id := strings.TrimSuffix(strings.TrimPrefix(p, prefix), suffix)
+		return id != "" && !strings.Contains(id, "/")
+	}
+	return false
 }
 
 // requireAuth wraps h with JWT validation.
