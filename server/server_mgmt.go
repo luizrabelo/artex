@@ -326,6 +326,9 @@ func (s *Server) pgDeleteAgent(w http.ResponseWriter, r *http.Request) {
 	if err := pg.DeleteTriggersForAgent(a.Key); err != nil {
 		log.Printf("[agents] failed to remove triggers for %s: %v", a.Key, err)
 	}
+	// No queued fire for a deleted agent may start afterwards. (Runs already
+	// in flight started before the deletion and are not interrupted.)
+	s.purgeQueuedTriggersForAgent(a.Key)
 	writeJSON(w, 200, map[string]any{"deleted": a.Key})
 }
 
