@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
-import { auth } from "@/lib/auth";
 
 export default function SetupPage() {
   const router = useRouter();
@@ -25,8 +24,9 @@ export default function SetupPage() {
   useEffect(() => {
     api
       .authStatus()
-      .then(({ initialized }) => {
-        if (initialized) router.replace("/login");
+      .then(({ initialized, authenticated }) => {
+        if (authenticated) router.replace("/function/tasks");
+        else if (initialized) router.replace("/login");
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : "Could not connect to the backend");
@@ -48,8 +48,7 @@ export default function SetupPage() {
     setLoading(true);
     setError("");
     try {
-      const { token } = await api.initPassword(password);
-      auth.setToken(token);
+      await api.initPassword(password);
       router.replace("/function/tasks");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Initialization failed");

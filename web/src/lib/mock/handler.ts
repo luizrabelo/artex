@@ -1064,7 +1064,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   }
 
   // ── Auth: open the main app directly in the demo ──
-  if (path === "/auth/status") return { initialized: true };
+  if (path === "/auth/status") return { initialized: true, authenticated: true };
   if (path === "/auth/login" || path === "/auth/init") return { token: "mock-demo" };
   if (path === "/auth/change-password") return { ok: true };
 

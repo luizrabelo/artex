@@ -105,7 +105,7 @@ export function UpdateCard() {
   // responses and prevents events from streaming.
   const openStream = React.useCallback(
     (fromVersion: string) => {
-      const es = new EventSource(sseUrl("/api/update/stream"));
+      const es = new EventSource(sseUrl("/api/update/stream"), { withCredentials: true });
       es.onmessage = (ev) => {
         let p: UpdateProgress;
         try {

@@ -24,7 +24,7 @@ import (
 const (
 	jwtKeyFilename = "jwt.key"
 	authPassKey    = "auth.password_hash"
-	jwtTTL         = 7 * 24 * time.Hour
+	jwtTTL         = 24 * time.Hour
 	keyChars       = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 	// Match the setup page's minimum-length validation; frontend-only checks can be
@@ -122,7 +122,7 @@ func (s *Server) rotateJWTKey() error {
 
 const revokedTokenSettingPrefix = "auth.revoked_tokens."
 
-// signJWT issues a 7-day HS256 token for user ARTEX. Each token carries a
+// signJWT issues a 24-hour HS256 token for user ARTEX. Each token carries a
 // random jti so logout can revoke that one session server-side without
 // disturbing the operator's other sessions.
 func signJWT(key []byte) (string, error) {
@@ -262,13 +262,38 @@ func (s *Server) revokeToken(token string, claims *jwt.RegisteredClaims) error {
 	return nil
 }
 
+// requestIsSecure reports whether the browser-facing hop is HTTPS, either
+// directly or via the reverse-proxy protocol headers used in the documented
+// HTTPS-only deployment. It only controls the cookie Secure attribute.
+func requestIsSecure(r *http.Request) bool {
+	if r.TLS != nil {
+		return true
+	}
+	if proto := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0]); strings.EqualFold(proto, "https") {
+		return true
+	}
+	return strings.Contains(strings.ToLower(r.Header.Get("Forwarded")), "proto=https")
+}
+
+func setAuthCookie(w http.ResponseWriter, r *http.Request, token string) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "artex_token",
+		Value:    token,
+		Path:     "/",
+		MaxAge:   int(jwtTTL.Seconds()),
+		HttpOnly: true,
+		Secure:   requestIsSecure(r),
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
 func clearAuthCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     "artex_token",
 		Path:     "/",
 		MaxAge:   -1,
 		HttpOnly: true,
-		Secure:   r.TLS != nil,
+		Secure:   requestIsSecure(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
@@ -323,6 +348,10 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 		}
 		claims, err := parseJWT(tok, s.jwtKey)
 		if err != nil {
+			// Clear a stale HttpOnly cookie here: JavaScript cannot delete it,
+			// and leaving it behind makes the Next proxy bounce /login back to
+			// the app forever.
+			clearAuthCookie(w, r)
 			writeErr(w, 401, "Token is invalid or expired")
 			return
 		}
@@ -332,6 +361,7 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 			return
 		}
 		if revoked {
+			clearAuthCookie(w, r)
 			writeErr(w, 401, "Token is invalid or expired")
 			return
 		}
@@ -339,7 +369,10 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 	})
 }
 
-// GET /api/auth/status — reports whether the admin password has been initialised.
+// GET /api/auth/status — reports whether the admin password has been
+// initialised and whether the caller already holds a valid (non-revoked)
+// session. The authenticated flag lets the browser guard the app without
+// reading the HttpOnly session cookie from JavaScript.
 // A read failure must return 503, not initialized:false: the frontend sends users
 // to /setup when initialized is false (login/page.tsx), and disguising a database
 // failure as HTTP 200 would encourage overwriting an existing password.
@@ -353,7 +386,18 @@ func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, errDataSourceUnavailable)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"initialized": hash != ""})
+	authenticated := false
+	if tok := extractToken(r); tok != "" {
+		if claims, err := parseJWT(tok, s.jwtKey); err == nil {
+			revoked, err := s.isRevokedToken(tok, claims)
+			if err != nil {
+				writeErr(w, 503, errDataSourceUnavailable)
+				return
+			}
+			authenticated = !revoked
+		}
+	}
+	writeJSON(w, 200, map[string]any{"initialized": hash != "", "authenticated": authenticated})
 }
 
 // POST /api/auth/init — sets the password for the first time; rejected if already set.
@@ -405,6 +449,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "Failed to generate token")
 		return
 	}
+	setAuthCookie(w, r, tok)
 	writeJSON(w, 200, map[string]any{"token": tok})
 }
 
@@ -420,6 +465,7 @@ func (s *Server) authLogout(w http.ResponseWriter, r *http.Request) {
 	token := extractToken(r)
 	claims, err := parseJWT(token, s.jwtKey)
 	if err != nil {
+		clearAuthCookie(w, r)
 		writeErr(w, 401, "Unauthorized")
 		return
 	}
@@ -526,6 +572,7 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "Failed to generate token")
 		return
 	}
+	setAuthCookie(w, r, tok)
 	writeJSON(w, 200, map[string]any{"ok": true, "token": tok})
 }
 
@@ -683,5 +730,6 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "Failed to generate token")
 		return
 	}
+	setAuthCookie(w, r, tok)
 	writeJSON(w, 200, map[string]any{"token": tok})
 }

@@ -1,5 +1,7 @@
+// Legacy storage key from the pre-HttpOnly session design. New sessions live
+// only in the server-set HttpOnly cookie; this key is referenced solely to
+// clean up localStorage entries left behind by older builds.
 const TOKEN_KEY = "artex_token";
-const COOKIE_MAX_AGE = 7 * 24 * 60 * 60; // 7 days (seconds).
 
 export interface CurrentUser {
   id: string;
@@ -11,22 +13,25 @@ export interface CurrentUser {
 }
 
 export const auth = {
+  // The real session token is HttpOnly and intentionally unreadable from
+  // JavaScript. The only "token" exposed here is the mock demo sentinel.
   getToken(): string | null {
     if (typeof window === "undefined") return null;
-    // Mock demo: return a fake token to pass the route guard and open the main app.
-    return localStorage.getItem(TOKEN_KEY) ?? (process.env.NEXT_PUBLIC_MOCK === "1" ? "mock-demo" : null);
+    return process.env.NEXT_PUBLIC_MOCK === "1" ? "mock-demo" : null;
   },
 
-  setToken(token: string): void {
-    localStorage.setItem(TOKEN_KEY, token);
-    // Write the cookie too so Next.js middleware can read it on the server.
-    // Secure on HTTPS deployments so the token cookie is never sent over plaintext (audit A3).
-    const secure = window.location.protocol === "https:" ? "; Secure" : "";
-    document.cookie = `${TOKEN_KEY}=${encodeURIComponent(token)}; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
+  // Deprecated: sessions are established by the server's HttpOnly cookie on
+  // login/init/change-password. Kept as a legacy-cleanup no-op so older
+  // callers cannot accidentally persist a bearer token in web storage again.
+  setToken(_token: string): void {
+    if (typeof window !== "undefined") this.clearToken();
   },
 
   clearToken(): void {
+    if (typeof window === "undefined") return;
     localStorage.removeItem(TOKEN_KEY);
+    // Deletes only a legacy JS-readable cookie; the HttpOnly session cookie is
+    // cleared by the server (logout / 401 responses).
     const secure = window.location.protocol === "https:" ? "; Secure" : "";
     document.cookie = `${TOKEN_KEY}=; path=/; max-age=0${secure}`;
   },
@@ -35,14 +40,11 @@ export const auth = {
   // remained valid after client-only logout), then always clear the
   // local credential so a network failure cannot trap the operator in the app.
   async logout(): Promise<void> {
-    const token = this.getToken();
     try {
-      if (token && token !== "mock-demo") {
-        await fetch("/api/auth/logout", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-          credentials: "same-origin",
-        });
+      if (process.env.NEXT_PUBLIC_MOCK !== "1") {
+        // The HttpOnly cookie rides along same-origin and is revoked and
+        // cleared by the server.
+        await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
       }
     } catch {
       // Best effort only: local cleanup below is unconditional.
@@ -51,20 +53,10 @@ export const auth = {
     }
   },
 
-  // Read the current user from the JWT payload's sub field for display only; do not
-  // verify the signature.
+  // The deployment has a single fixed operator (ARTEX); with the session token
+  // HttpOnly there is no safe client-side payload to read a name from.
   getCurrentUser(): CurrentUser | null {
-    const token = this.getToken();
-    if (!token) return null;
-    try {
-      const parts = token.split(".");
-      if (parts.length !== 3) return null;
-      // base64url → base64
-      const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
-      const username: string = payload.sub ?? "ARTEX";
-      return { id: "1", name: username, username, email: "", avatar: "", role: "operator" };
-    } catch {
-      return null;
-    }
+    if (typeof window === "undefined") return null;
+    return { id: "1", name: "ARTEX", username: "ARTEX", email: "", avatar: "", role: "operator" };
   },
 };

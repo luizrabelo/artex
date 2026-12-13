@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Autumn-27/artex/db"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -276,6 +278,81 @@ func TestAuthLogoutRevokesTokenServerSide(t *testing.T) {
 	})).ServeHTTP(recorder, r)
 	if recorder.Code != http.StatusUnauthorized {
 		t.Fatalf("revoked token after logout status=%d, want 401; body=%s", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestSetAuthCookieAttributesAndTTL(t *testing.T) {
+	key := []byte(strings.Repeat("k", 32))
+	token, err := signJWT(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, err := parseJWT(token, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ttl := claims.ExpiresAt.Time.Sub(claims.IssuedAt.Time)
+	if ttl < 23*time.Hour || ttl > 24*time.Hour {
+		t.Fatalf("session TTL=%v, want ~24h", ttl)
+	}
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPost, "/api/auth/login", nil)
+	setAuthCookie(w, r, token)
+	cookie := w.Header().Get("Set-Cookie")
+	for _, want := range []string{"artex_token=" + token, "Path=/", "Max-Age=86400", "HttpOnly", "SameSite=Lax"} {
+		if !strings.Contains(cookie, want) {
+			t.Fatalf("cookie missing %q: %q", want, cookie)
+		}
+	}
+	if strings.Contains(cookie, " Secure") {
+		t.Fatalf("plain HTTP request must not require Secure cookie: %q", cookie)
+	}
+
+	// HTTPS directly or via reverse-proxy protocol header marks it Secure.
+	for name, mutate := range map[string]func(*http.Request){
+		"tls":              func(r *http.Request) { r.TLS = &tls.ConnectionState{} },
+		"forwarded-proto":  func(r *http.Request) { r.Header.Set("X-Forwarded-Proto", "https") },
+		"forwarded-header": func(r *http.Request) { r.Header.Set("Forwarded", "for=203.0.113.1;proto=https") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			r := httptest.NewRequest(http.MethodPost, "/api/auth/login", nil)
+			mutate(r)
+			setAuthCookie(w, r, token)
+			if cookie := w.Header().Get("Set-Cookie"); !strings.Contains(cookie, " Secure") {
+				t.Fatalf("expected Secure cookie, got %q", cookie)
+			}
+		})
+	}
+}
+
+func TestRequireAuthClearsStaleCookieOnInvalidToken(t *testing.T) {
+	s := &Server{m: &Manager{}, jwtKey: []byte(strings.Repeat("k", 32))}
+	handler := s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
+	r.Header.Set("Authorization", "Bearer not-a-real-token")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, r)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("status=%d, want 401", w.Code)
+	}
+	if cookie := w.Header().Get("Set-Cookie"); !strings.Contains(cookie, "artex_token=") || !strings.Contains(cookie, "Max-Age=0") {
+		t.Fatalf("401 must clear the stale HttpOnly cookie, Set-Cookie=%q", cookie)
+	}
+}
+
+func TestAuthLogoutInvalidTokenClearsCookie(t *testing.T) {
+	s := &Server{m: &Manager{pg: &db.DB{}}, jwtKey: []byte(strings.Repeat("k", 32))}
+	w := httptest.NewRecorder()
+	s.authLogout(w, httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil))
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("status=%d, want 401; body=%s", w.Code, w.Body.String())
+	}
+	if cookie := w.Header().Get("Set-Cookie"); !strings.Contains(cookie, "artex_token=") || !strings.Contains(cookie, "Max-Age=0") {
+		t.Fatalf("invalid logout must clear the cookie, Set-Cookie=%q", cookie)
 	}
 }
 
