@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -19,6 +20,7 @@ import (
 	"github.com/Autumn-27/artex/enrich"
 	"github.com/Autumn-27/artex/guard"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/sandbox"
 	"github.com/Autumn-27/artex/traffic"
 	actool "github.com/Autumn-27/norma/tool"
 )
@@ -251,6 +253,9 @@ type Manager struct {
 	// consulted by the recording proxy on every connection; mutations via
 	// the API invalidate it (see egress.go).
 	egressGate *gateCache
+	// sandboxBackend is non-nil in docker/required sandbox modes (see
+	// sandbox.go); nil means host execution (local mode).
+	sandboxBackend *sandbox.Backend
 }
 
 // Settings keys the UI toggles at runtime.
@@ -421,6 +426,44 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 				}
 			}()
 		}
+	}
+	// Sandbox execution mode (ARTEX_SANDBOX; default required). Local mode
+	// keeps host Bash with a loud warning; docker/required probe the daemon
+	// and FAIL STARTUP when it is unreachable (fail-closed — commands must
+	// never silently fall back to host execution). Image prebuild runs in
+	// the background; EnsureContainer also ensures it lazily.
+	sandboxMode, err := sandbox.ModeFromEnv()
+	if err != nil {
+		_ = pg.Close()
+		return nil, err
+	}
+	if sandboxMode == sandbox.ModeLocal {
+		log.Printf("[sandbox] WARNING: ARTEX_SANDBOX=local — agent commands execute on the HOST without container isolation")
+	} else {
+		caDir := ""
+		if m.traffic != nil {
+			caDir = filepath.Dir(m.traffic.CACertPath())
+		}
+		be := sandbox.NewBackend(dir, caDir)
+		probeCtx, cancel := sandbox.ProbeContext(context.Background())
+		available := be.Available(probeCtx)
+		cancel()
+		if !available {
+			_ = pg.Close()
+			return nil, fmt.Errorf("sandbox mode %q requires a reachable Docker daemon (docker version failed); start Docker or set ARTEX_SANDBOX=local to execute commands on the host", sandboxMode)
+		}
+		activeSandbox = be
+		m.sandboxBackend = be
+		log.Printf("[sandbox] mode=%s image=%s (per-task containers, host exec disabled)", sandboxMode, be.Image)
+		go func() {
+			bctx, bcancel := context.WithTimeout(context.Background(), 10*time.Minute)
+			defer bcancel()
+			if err := be.EnsureImage(bctx); err != nil {
+				log.Printf("[sandbox] image prebuild failed (retried on first use): %v", err)
+			} else {
+				log.Printf("[sandbox] toolbox image %s ready", be.Image)
+			}
+		}()
 	}
 	// Asset auto-completion engine (§5): HTTP probes routed through the recording
 	// proxy (via m.ProxyAddr, which honors the traffic-capture toggle).
@@ -1461,6 +1504,17 @@ func (m *Manager) DeleteTask(id string, opts DeleteTaskOptions) (DeleteTaskResul
 	if err != nil {
 		return result, err
 	}
+	defer func() {
+		// Success-path cleanup of the per-task sandbox container (best
+		// effort; the container is label-tagged for operator pruning).
+		if err == nil && m.sandboxBackend != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if rerr := m.sandboxBackend.RemoveContainer(ctx, "task-"+id); rerr != nil {
+				log.Printf("[sandbox] remove container for deleted task %s: %v", id, rerr)
+			}
+		}
+	}()
 	registered, err := m.pg.GetTask(n)
 	if err != nil {
 		return result, err

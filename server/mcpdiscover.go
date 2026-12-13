@@ -24,6 +24,12 @@ type mcpClient interface {
 func connectMCP(ctx context.Context, m *db.MCPServer) (mcpClient, error) {
 	switch m.Transport {
 	case "stdio":
+		if sandboxActive() {
+			// Stdio MCP servers are host processes — spawning them would
+			// execute code outside the sandbox. Refused while sandbox
+			// execution is active; HTTP/SSE transports remain available.
+			return nil, fmt.Errorf("stdio transport disabled while sandbox execution is active")
+		}
 		if m.Command == "" {
 			return nil, fmt.Errorf("stdio transport is missing a command")
 		}
