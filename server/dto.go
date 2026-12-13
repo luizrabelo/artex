@@ -3,7 +3,9 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Autumn-27/artex/db"
@@ -586,19 +588,22 @@ func agentDTOs(in []*db.Agent) []AgentDTO {
 // ---- LLMProfile (frontend "LLMProfile") — string id ----
 
 type LLMProfileDTO struct {
-	ID              string  `json:"id"`
-	Name            string  `json:"name"`
-	Format          string  `json:"format"`
-	BaseURL         string  `json:"base_url,omitempty"`
-	Proxy           string  `json:"proxy,omitempty"`
-	Model           string  `json:"model"`
-	APIKeyHint      string  `json:"api_key_hint,omitempty"`
-	RatePerSecond   float64 `json:"rate_per_second"`
-	RatePerMinute   float64 `json:"rate_per_minute"`
-	ContextWindowK  int     `json:"context_window_k"`
-	ThinkingType    string  `json:"thinking_type"`
-	ReasoningEffort string  `json:"reasoning_effort"`
-	IsDefault       bool    `json:"is_default"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Format  string `json:"format"`
+	BaseURL string `json:"base_url,omitempty"`
+	Proxy   string `json:"proxy,omitempty"`
+	// ProxyPasswordSet reports whether a proxy password is configured. The
+	// password itself is never exposed by read DTOs (accepted only on write).
+	ProxyPasswordSet bool    `json:"proxy_password_set"`
+	Model            string  `json:"model"`
+	APIKeyHint       string  `json:"api_key_hint,omitempty"`
+	RatePerSecond    float64 `json:"rate_per_second"`
+	RatePerMinute    float64 `json:"rate_per_minute"`
+	ContextWindowK   int     `json:"context_window_k"`
+	ThinkingType     string  `json:"thinking_type"`
+	ReasoningEffort  string  `json:"reasoning_effort"`
+	IsDefault        bool    `json:"is_default"`
 	// Pool failover settings: higher priority is selected first (the active profile
 	// is always first). pool_exclude=true excludes a profile from failover targets,
 	// but it can still be explicitly bound to an agent/task.
@@ -623,12 +628,14 @@ type LLMProfileDTO struct {
 }
 
 func llmProfileDTO(p *db.LLMProfile) LLMProfileDTO {
+	proxy, proxyPasswordSet := proxyForDTO(p.Proxy)
 	return LLMProfileDTO{
 		ID:               i64s(p.ID),
 		Name:             p.Name,
 		Format:           p.Format,
 		BaseURL:          p.BaseURL,
-		Proxy:            p.Proxy,
+		Proxy:            proxy,
+		ProxyPasswordSet: proxyPasswordSet,
 		Model:            p.Model,
 		APIKeyHint:       p.APIKeyHint,
 		RatePerSecond:    p.RatePerSecond,
@@ -653,6 +660,71 @@ func llmProfileDTOs(in []*db.LLMProfile) []LLMProfileDTO {
 		out = append(out, llmProfileDTO(p))
 	}
 	return out
+}
+
+// proxyForDTO renders a stored proxy URL for read DTOs: credentials are never
+// exposed (only the username, which is not a secret), and proxyPasswordSet
+// reports whether a password is configured. Unparseable or host-less values
+// render as empty rather than leaking raw text.
+func proxyForDTO(raw string) (string, bool) {
+	if strings.TrimSpace(raw) == "" {
+		return "", false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return "", false
+	}
+	passwordSet := false
+	if u.User != nil {
+		if _, has := u.User.Password(); has {
+			passwordSet = true
+		}
+		u.User = url.User(u.User.Username())
+	}
+	return u.String(), passwordSet
+}
+
+// withStoredProxyPassword transplants the stored proxy password into an
+// incoming password-less proxy URL when both refer to the same endpoint
+// (scheme, host and username). Read DTOs never expose the password, so an
+// edit form round-tripping the DTO proxy value would otherwise silently
+// strip proxy auth on every unrelated profile save. An incoming URL that
+// already carries a password, targets a different endpoint, or is empty
+// (clear proxy) is returned unchanged.
+func withStoredProxyPassword(incoming, stored string) string {
+	if strings.TrimSpace(incoming) == "" || strings.TrimSpace(stored) == "" {
+		return incoming
+	}
+	inURL, err1 := url.Parse(incoming)
+	storedURL, err2 := url.Parse(stored)
+	if err1 != nil || err2 != nil || inURL.Host == "" || storedURL.Host == "" {
+		return incoming
+	}
+	if inURL.Scheme != storedURL.Scheme || inURL.Host != storedURL.Host {
+		return incoming
+	}
+	inUser, storedUser := "", ""
+	if inURL.User != nil {
+		inUser = inURL.User.Username()
+	}
+	if storedURL.User != nil {
+		storedUser = storedURL.User.Username()
+	}
+	if inUser != storedUser {
+		return incoming
+	}
+	if _, has := inURL.User.Password(); has {
+		return incoming
+	}
+	storedPw, has := "", false
+	if storedURL.User != nil {
+		storedPw, has = storedURL.User.Password()
+	}
+	if !has || storedPw == "" {
+		return incoming
+	}
+	inURL.User = url.UserPassword(inUser, storedPw)
+	return inURL.String()
 }
 
 // idStrings formats a slice of int64 ids as strings (for visibility agent ids).
