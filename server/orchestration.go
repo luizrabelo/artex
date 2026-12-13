@@ -490,10 +490,18 @@ func (s *Server) seedOrchestrationTools() {
 	}
 	for _, t := range s.platformTools() {
 		schema, _ := json.Marshal(t.InputSchema())
-		_ = s.m.PG().SeedTool(t.Name(), t.Description(), schema, autoAgents)
+		// Custom-tool creation persists executable code: seed it bound to
+		// NOBODY (opt-in by the authenticated operator), never to Auto by
+		// default. See platformToolKeys.
+		bindings := autoAgents
+		if t.Name() == "create_custom_tool" || t.Name() == "update_custom_tool" {
+			bindings = json.RawMessage(`[]`)
+		}
+		_ = s.m.PG().SeedTool(t.Name(), t.Description(), schema, bindings)
 	}
 	s.refreshBuiltinToolSchemas()
 	s.seedAutoDefaultBindings()
+	s.unbindAutoCustomToolCreation() // One-time: strip create/update_custom_tool from Auto defaults (audit).
 	s.seedPlannerDefaultBindings()
 	s.seedPlannerListAssetsBinding()
 	s.seedCompanyScopeRebind()
@@ -927,6 +935,33 @@ func (s *Server) seedWorkerReadbackRebind() {
 // ONCE (guarded by a settings flag), so existing DBs whose tool rows were seeded
 // before Auto existed still give Auto its default toolset — without re-adding it
 // after a user deliberately unbinds.
+// autoUnbindCustomToolKeys are the platform tools that persist executable
+// code and must not be bound to Auto by default (see platformToolKeys).
+var autoUnbindCustomToolKeys = []string{"create_custom_tool", "update_custom_tool"}
+
+// unbindAutoCustomToolCreation removes create/update_custom_tool from the
+// Auto agent's bindings ONCE (settings-flag guarded, same pattern as
+// seedWorkerReadToolsUnbind): older databases seeded them as Auto defaults,
+// letting a ModeBypass agent persist arbitrary command/script code that the
+// server later executes. Seeding no longer binds them (fresh DBs are born
+// clean) and platformToolKeys no longer re-adds them, so this only repairs
+// existing rows. One-shot by design: an operator who deliberately rebinds
+// them afterwards is not overridden on later startups.
+func (s *Server) unbindAutoCustomToolCreation() {
+	const flag = "auto_customtool_create_unbind_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	for _, k := range autoUnbindCustomToolKeys {
+		if err := s.m.pg.RemoveAgentFromTool("auto", k); err != nil {
+			log.Printf("[auto] failed to unbind %s from auto: %v", k, err)
+			return // Leave the flag unset on error so the next startup retries.
+		}
+	}
+	log.Printf("[auto] removed default Auto bindings for %v (persisting executable custom tools is an authenticated-operator action now)", autoUnbindCustomToolKeys)
+	_ = s.m.pg.SetSetting(flag, "true")
+}
+
 func (s *Server) seedAutoDefaultBindings() {
 	const flag = "auto_default_bindings_v3" // v3: replace old asset tool names and add insert_assets/add_company_scope.
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {

@@ -29,9 +29,17 @@ func (s *Server) platformTools() []actool.CoreTool {
 }
 
 // platformToolKeys are the tool keys the Auto agent gets bound by default.
+//
+// create_custom_tool/update_custom_tool are deliberately ABSENT: they persist
+// executable code (command/script) that later runs as a child of the server
+// process. The Auto agent runs ModeBypass over content that may be
+// attacker-influenced, so letting it mint persistent execution capability by
+// default turns prompt influence into host code execution. Custom-tool
+// creation stays an authenticated-operator action (API/UI, or an explicit
+// binding the operator adds here in the tools table). See
+// unbindAutoCustomToolCreation for existing databases.
 var platformToolKeys = []string{
 	"create_skill", "update_skill_file",
-	"create_custom_tool", "update_custom_tool",
 	"create_mcp", "update_mcp",
 	"delete_assets_by_host",
 }
