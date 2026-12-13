@@ -660,7 +660,7 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		t.addFinding(), t.recordFact(),
 		// asset management (handlers guard nil store internally).
 		// Do not give add_company_scope to workers: defining company scope belongs to planning/mainagent/Auto; workers only execute exploration.
-		t.insertAssets(), t.listAssets(),
+		t.insertAssets(), t.listAssets(), t.ingestScanOutput(),
 		// Cross-work review lets workers reuse other observations and avoid duplicated effort.
 		// search_all_worker_traces finds matching steps by keyword without requiring an intent_id;
 		// get_worker_trace lists/searches steps for a selected work or retrieves full content.
@@ -686,7 +686,7 @@ func (t *ToolSet) MainAgentTools() []actool.CoreTool {
 		// set_constraints lets a human add/edit allow/deny operational constraints at runtime to bound planner/worker exploration.
 		t.setConstraints(),
 		// asset management (handlers guard nil store internally)
-		t.insertAssets(), t.addCompanyScope(), t.listAssets(),
+		t.insertAssets(), t.addCompanyScope(), t.listAssets(), t.ingestScanOutput(),
 		t.addFinding(), t.recordFact(),
 		t.addTaskScope(),
 		// list_untested_assets queries untested assets in this task's scope by type/page as needed.
