@@ -96,6 +96,30 @@ func (d *DB) ResolveIntercept(id int64, status, action, reason string) (bool, er
 	return n == 1, err
 }
 
+// InterruptPendingInterceptsBefore settles every still-pending approval created
+// before cutoff as denied. It is the startup sweep for rows whose waiter died
+// with the previous process: no live goroutine can consume a later human
+// decision, so the original tool call must never resume from a stale record.
+// Rows created after cutoff (a new process already serving) are untouched.
+// The audit patch mirrors ResolveIntercept's deny outcome.
+func (d *DB) InterruptPendingInterceptsBefore(cutoff time.Time) (int64, error) {
+	patch, err := json.Marshal(map[string]any{
+		"effective_action": "deny",
+		"decision_reason":  "Service restarted while approval was waiting; the original tool call was not resumed",
+		"execution_status": "not_executed",
+	})
+	if err != nil {
+		return 0, err
+	}
+	r, err := d.Exec(`UPDATE intercept_pending SET status='denied', decided_at=NOW(),
+		audit=CASE WHEN audit IS NULL THEN NULL ELSE audit || $1::jsonb END
+		WHERE status='pending' AND created_at < $2`, patch, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return r.RowsAffected()
+}
+
 // CompleteIntercept only updates the exact recorded call after it was allowed.
 // A blocked tool_result must never be presented as a failed execution.
 func (d *DB) CompleteIntercept(id int64, runID, toolUseID, status, output string, truncated bool) error {

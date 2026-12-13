@@ -159,6 +159,17 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		provByProfile:  map[int64]*provEntry{}, llmHealth: newLLMHealthRegistry(m.pg),
 		taskAgents: map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1)}
 	s.initSideQuestions()
+	// Startup reconciliation: pending intercept approvals from a previous
+	// process have no waiter anymore. Deny them before the scheduler starts
+	// and before restored tasks run, so a stale approvals page cannot resume
+	// executions nobody is waiting on.
+	if m.interceptor != nil {
+		if n, err := m.interceptor.InterruptOrphanedPending(); err != nil {
+			log.Printf("[intercept] startup sweep: %v", err)
+		} else if n > 0 {
+			log.Printf("[intercept] startup sweep denied %d orphaned pending approvals from before restart", n)
+		}
+	}
 	// Circuit-breaker thresholds/cooldowns are hot parameters on failure paths.
 	// Apply the global retry policy to the Registry at startup and after each save
 	// (saveLLMRetryPolicy).

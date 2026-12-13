@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestInterceptDetails(t *testing.T) {
@@ -164,4 +165,41 @@ func TestInterceptDetails(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestInterruptPendingInterceptsBeforeHonorsCutoff(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+
+	id, err := d.CreateInterceptPending(0, 0, "approval-sweep-test", "test", "Write", []byte(`{"path":"report.md"}`), "review", &InterceptAudit{InitialAction: "ask", ExecutionStatus: "not_started"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM intercept_pending WHERE id=$1`, id) })
+
+	// A cutoff in the past leaves the fresh row pending.
+	if n, err := d.InterruptPendingInterceptsBefore(time.Now().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	} else if got, _ := d.GetInterceptDetail(id); got == nil || got.Status != "pending" {
+		t.Fatalf("past cutoff swept %d rows / status=%v, want untouched pending", n, got)
+	}
+
+	// A cutoff after creation (the startup-sweep case) denies it fail-closed
+	// and stamps the audit outcome, without touching its initial snapshot.
+	if _, err := d.InterruptPendingInterceptsBefore(time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := d.GetInterceptDetail(id)
+	if err != nil || got == nil {
+		t.Fatalf("detail: %+v %v", got, err)
+	}
+	if got.Status != "denied" || got.DecidedAt == nil {
+		t.Fatalf("swept row status=%q decided=%v, want denied with timestamp", got.Status, got.DecidedAt)
+	}
+	if got.Audit == nil || got.Audit.EffectiveAction != "deny" || got.Audit.ExecutionStatus != "not_executed" || !strings.Contains(got.Audit.DecisionReason, "restarted") {
+		t.Fatalf("swept audit=%+v, want deny/not_executed restart reason", got.Audit)
+	}
 }
