@@ -488,8 +488,10 @@ CREATE TABLE IF NOT EXISTS llm_profile_health (
     trips       INTEGER NOT NULL DEFAULT 0,  -- Total breaker trips, used for exponential cooldown backoff
     open_until  TIMESTAMPTZ,                 -- Cooldown end; NULL/expired = circuit closed
     last_error  TEXT NOT NULL DEFAULT '',
-    last_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    last_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    dest_hash   TEXT NOT NULL DEFAULT ''     -- fingerprint of the profile destination this state was learned against
 );
+ALTER TABLE llm_profile_health ADD COLUMN IF NOT EXISTS dest_hash TEXT NOT NULL DEFAULT '';
 
 -- =====================================================================
 -- D. Task layer
