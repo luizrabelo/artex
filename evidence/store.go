@@ -70,10 +70,20 @@ func (s *Store) writeBody(r io.Reader, expectedLength int64, expectedHash string
 		return "", err
 	}
 	defer func() { f.Close(); os.Remove(f.Name()) }()
+	if expectedLength < 0 {
+		return "", fmt.Errorf("evidence body has unknown expected length (%d); refusing unbounded read", expectedLength)
+	}
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(f, h), r)
+	// Bound the read at expectedLength+1: a body larger than declared aborts
+	// after at most one byte past the limit instead of materializing an
+	// arbitrarily large payload on disk before validation. The staging file
+	// is removed by the defer above on every failure path.
+	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(r, expectedLength+1))
 	if err != nil {
 		return "", err
+	}
+	if n > expectedLength {
+		return "", fmt.Errorf("body exceeds expected length: expected %d bytes, read more than %d", expectedLength, n)
 	}
 	hash = hex.EncodeToString(h.Sum(nil))
 	if n != expectedLength {
@@ -106,6 +116,14 @@ func (s *Store) writeBody(r io.Reader, expectedLength int64, expectedHash string
 		return "", err
 	}
 	if err = os.Rename(f.Name(), path); err != nil {
+		// A concurrent writer may have installed the identical blob first
+		// (content-addressed). On Windows, rename over an existing file
+		// fails, so accept the winner when it verifies.
+		if _, statErr := os.Stat(path); statErr == nil {
+			if verifyErr := verifyFile(path, hash, n); verifyErr == nil {
+				return hash, nil
+			}
+		}
 		return "", err
 	}
 	d, err := os.Open(filepath.Dir(path))
@@ -186,27 +204,35 @@ func (s *Store) prepare(ctx context.Context, refs []db.TrafficRef) ([]db.Prepare
 }
 
 func (s *Store) Record(ctx context.Context, in db.RecordFindingInput, refs []db.TrafficRef) (out *db.RecordedFinding, err error) {
+	// Prepare bodies (traffic reads + content-addressed blob writes) BEFORE
+	// taking the evidence transaction/locks: the copies are idempotent and
+	// blobs become visible only after a durable write, so holding the task
+	// lock during potentially large body copies would only serialize
+	// unrelated evidence work. Failed commits leave unreferenced blobs for GC.
+	prepared, err := s.prepare(ctx, refs)
+	if err != nil {
+		return nil, err
+	}
 	err = s.DB.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
 		if err := db.LockTaskEvidenceTx(tx, in.TaskID); err != nil {
-			return err
-		}
-		prepared, err := s.prepare(ctx, refs)
-		if err != nil {
 			return err
 		}
 		out, err = db.RecordFindingTx(ctx, tx, in, prepared)
 		return err
 	})
-	return
+	return out, err
 }
 
 func (s *Store) Bind(ctx context.Context, findingID int64, refs []db.TrafficRef) (out *db.FindingTraffic, err error) {
+	// Prepare bodies before the finding lock (see Record): blob writes are
+	// content-addressed and idempotent; the lock still serializes the
+	// version/binding update inside the transaction.
+	prepared, err := s.prepare(ctx, refs)
+	if err != nil {
+		return nil, err
+	}
 	err = s.DB.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
 		if err := db.LockFindingEvidenceTx(tx, findingID, nil); err != nil {
-			return err
-		}
-		prepared, err := s.prepare(ctx, refs)
-		if err != nil {
 			return err
 		}
 		if err = db.AddFindingTrafficTx(tx, findingID, prepared); err != nil {
@@ -215,7 +241,7 @@ func (s *Store) Bind(ctx context.Context, findingID int64, refs []db.TrafficRef)
 		out, err = db.FindingTrafficTx(tx, findingID)
 		return err
 	})
-	return
+	return out, err
 }
 
 func (s *Store) WithBinding(ctx context.Context, findingID, bindingID int64, fn func(db.FindingTrafficBinding) error) error {
