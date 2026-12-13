@@ -1809,6 +1809,34 @@ func (s *Server) pgListProfiles(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"profiles": llmProfileDTOs(ps)})
 }
 
+// llmProfileNeedsBaseURLStepUp reports whether saving next would send the
+// STORED api_key to a NEW endpoint: the profile already has a credential, the
+// edit changes base_url, and the payload carries no replacement key (an
+// empty api_key on update keeps the stored one — see db.SaveProfile). That
+// combination hands the real provider credential to whatever the new
+// base_url points at, so it requires the operator's current password
+// (audit finding llm-stored-key-arbitrary-base-url). Supplying a NEW api_key
+// in the same edit is a re-registration — the old credential is never sent
+// anywhere — and needs no step-up.
+func llmProfileNeedsBaseURLStepUp(stored, next *db.LLMProfile, nextAPIKey string) bool {
+	if stored == nil || next == nil {
+		return false
+	}
+	if stored.APIKey == "" || nextAPIKey != "" {
+		return false
+	}
+	return !sameBaseURL(stored.BaseURL, next.BaseURL)
+}
+
+// sameBaseURL compares endpoints forgiving cosmetic differences only:
+// surrounding whitespace, case, and trailing slashes.
+func sameBaseURL(a, b string) bool {
+	norm := func(s string) string {
+		return strings.TrimRight(strings.ToLower(strings.TrimSpace(s)), "/")
+	}
+	return norm(a) == norm(b)
+}
+
 // llmProfileMaterialChange reports whether an edit changed where requests
 // actually go: provider format, endpoint, credential, model, or egress
 // proxy. Cosmetic/ordering edits (name, priority, rate limits, pool_exclude)
@@ -1840,6 +1868,10 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 		db.LLMProfile
 		APIKey    string `json:"api_key"`
 		Streaming *bool  `json:"streaming"`
+		// Password is the step-up current password, required only when the
+		// edit retargets base_url while keeping the stored api_key (see
+		// llmProfileNeedsBaseURLStepUp).
+		Password string `json:"password"`
 	}
 	if err := decode(r, &body); err != nil {
 		writeErr(w, 400, err.Error())
@@ -1873,6 +1905,22 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	if p.Format != "openai" || p.MaxTokensField != llm.MaxTokensFieldCompletion {
 		p.MaxTokensField = ""
+	}
+	// Step-up (audit finding llm-stored-key-arbitrary-base-url): pointing the
+	// stored credential at a new endpoint proves knowledge of the operator
+	// password first — the same re-authentication as self-update
+	// (requirePasswordStepUp in auth.go). Without it, anyone holding a
+	// session token (or able to induce the Auto agent into editing a
+	// profile) could redirect the real provider key to an attacker endpoint
+	// with a single save.
+	if llmProfileNeedsBaseURLStepUp(stored, &p, body.APIKey) {
+		if body.Password == "" {
+			writeErr(w, 400, "Current password is required to point this profile's stored API key at a new endpoint")
+			return
+		}
+		if !s.requirePasswordStepUp(w, r, "llm-profile-baseurl", body.Password) {
+			return
+		}
 	}
 	id, err := pg.SaveProfile(&p)
 	if err != nil {
