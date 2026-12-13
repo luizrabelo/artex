@@ -40,8 +40,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Autumn-27/norma/llm"
-	actool "github.com/Autumn-27/norma/tool"
+	"github.com/luizrabelo/norma/llm"
+	actool "github.com/luizrabelo/norma/tool"
 )
 
 // untrustedBoundaryEnabled reports whether tool-result framing is on.

@@ -3,7 +3,7 @@ package agent
 import (
 	"strings"
 
-	"github.com/Autumn-27/norma/harness"
+	"github.com/luizrabelo/norma/harness"
 )
 
 // Wrap-up (settlement) prompts are injected during the SDK settlement phase when an

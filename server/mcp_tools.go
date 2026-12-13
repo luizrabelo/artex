@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/db"
-	actool "github.com/Autumn-27/norma/tool"
+	actool "github.com/luizrabelo/norma/tool"
 )
 
 // This file is the /mcp tool whitelist: only the tools listed here can be

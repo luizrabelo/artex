@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Autumn-27/norma/llm"
+	"github.com/luizrabelo/norma/llm"
 )
 
 func TestAttemptBudgetConsume(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/norma/llm"
+	"github.com/luizrabelo/norma/llm"
 )
 
 func TestNormalizeGeminiBaseURL(t *testing.T) {

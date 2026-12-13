@@ -3,12 +3,12 @@ module github.com/Autumn-27/artex
 go 1.26.12
 
 require (
-	github.com/Autumn-27/norma v0.4.4
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/klauspost/compress v1.20.2
 	github.com/lqqyt2423/go-mitmproxy v1.9.2
+	github.com/luizrabelo/norma v0.4.5
 	github.com/miekg/dns v1.1.72
 	github.com/projectdiscovery/dnsx v1.2.3
 	golang.org/x/crypto v0.60.0

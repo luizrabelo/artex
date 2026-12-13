@@ -19,8 +19,8 @@ import (
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/llmrec"
 	"github.com/Autumn-27/artex/sidequestion"
-	"github.com/Autumn-27/norma/llm"
-	"github.com/Autumn-27/norma/transcript"
+	"github.com/luizrabelo/norma/llm"
+	"github.com/luizrabelo/norma/transcript"
 )
 
 type sideRun struct {
