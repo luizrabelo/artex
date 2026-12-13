@@ -2,6 +2,7 @@ package server
 
 import (
 	"testing"
+	"time"
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
@@ -93,5 +94,99 @@ func TestSaveLLMConfigResetsBreakerOnMaterialChange(t *testing.T) {
 	}
 	if st := s.llmHealth.Get(id); st.Trips != 0 || st.Fails != 0 || st.LastError != "" {
 		t.Fatalf("breaker state must be fully cleared after material edit, got %+v", st)
+	}
+}
+
+// The destination fingerprint must be stable for an unchanged destination
+// and change with every material field (same set as TestLLMProfileMaterialChange).
+func TestLLMProfileDestHash(t *testing.T) {
+	base := &db.LLMProfile{
+		ID: 7, Name: "p", Format: "openai", BaseURL: "https://api.example.com",
+		APIKey: "k1", Model: "m1", Proxy: "http://proxy:8080", Priority: 3,
+	}
+	h0 := llmProfileDestHash(base)
+	if h0 == "" || h0 != llmProfileDestHash(base) {
+		t.Fatal("hash must be non-empty and deterministic")
+	}
+	mustChange := []struct {
+		name   string
+		mutate func(*db.LLMProfile)
+	}{
+		{"format", func(p *db.LLMProfile) { p.Format = "anthropic" }},
+		{"base_url", func(p *db.LLMProfile) { p.BaseURL = "https://other.example.com" }},
+		{"api_key", func(p *db.LLMProfile) { p.APIKey = "k2" }},
+		{"model", func(p *db.LLMProfile) { p.Model = "m2" }},
+		{"proxy", func(p *db.LLMProfile) { p.Proxy = "" }},
+	}
+	for _, tc := range mustChange {
+		next := *base
+		tc.mutate(&next)
+		if got := llmProfileDestHash(&next); got == h0 {
+			t.Errorf("%s: hash must change when a material field changes", tc.name)
+		}
+	}
+	// Non-material fields must not churn the fingerprint (a priority reorder
+	// must not invalidate learned breaker state at the next boot).
+	for name, mutate := range map[string]func(*db.LLMProfile){
+		"name":     func(p *db.LLMProfile) { p.Name = "renamed" },
+		"priority": func(p *db.LLMProfile) { p.Priority = 99 },
+	} {
+		next := *base
+		mutate(&next)
+		if got := llmProfileDestHash(&next); got != h0 {
+			t.Errorf("%s: hash must be stable across non-material edits", name)
+		}
+	}
+}
+
+// Boot restore must not resurrect breaker state learned against a previous
+// destination of the same profile (edited while the process was down).
+func TestBootRestoreDiscardsStateAfterDestinationChange(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) — skipping", err)
+	}
+	defer m.Close()
+
+	prof := &db.LLMProfile{
+		Name: "restore-fixture", Format: "openai", BaseURL: "https://old.example.com",
+		APIKey: "k1", Model: "m1",
+	}
+	id, err := m.pg.SaveProfile(prof)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prof.ID = id
+	t.Cleanup(func() { _, _ = m.pg.Exec(`DELETE FROM llm_profiles WHERE id=$1`, id) })
+
+	openUntil := time.Now().Add(time.Hour)
+	if err := m.pg.SaveLLMHealth(db.LLMHealth{
+		ProfileID: id, Trips: 1, OpenUntil: &openUntil, LastError: "connection refused",
+		DestHash: llmProfileDestHash(prof),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Unchanged destination: the window IS restored.
+	if reg := newLLMHealthRegistry(m.pg); !reg.IsOpen(id) {
+		t.Fatal("unchanged destination must restore the cooling-off window")
+	}
+	// Repoint the profile while "down", then boot again: the old destination's
+	// punishment must not carry over.
+	prof.BaseURL = "https://new.example.com"
+	if _, err := m.pg.SaveProfile(prof); err != nil {
+		t.Fatal(err)
+	}
+	if reg := newLLMHealthRegistry(m.pg); reg.IsOpen(id) {
+		t.Fatal("restore must discard state recorded against the previous destination")
+	}
+	// And the discarded row does not linger to be reconsidered next boot.
+	rows, err := m.pg.LoadLLMHealth()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range rows {
+		if h.ProfileID == id {
+			t.Fatal("discarded restore row must be deleted")
+		}
 	}
 }

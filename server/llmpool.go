@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"log"
 	"time"
 
@@ -17,9 +19,40 @@ import (
 //   - Chain order = active profile, then remaining profiles by priority DESC, excluding pool_exclude.
 //   - Circuit-breaker state is shared process-wide (s.llmHealth) and survives pool rebuilds.
 
+// llmProfileDestHash fingerprints the destination-relevant configuration of
+// a profile — the same field set llmProfileMaterialChange watches (provider
+// format, endpoint, credential, model, egress proxy). Persisted breaker
+// state is trusted at boot only when the fingerprint still matches the
+// profile's current destination.
+func llmProfileDestHash(p *db.LLMProfile) string {
+	h := sha256.New()
+	for _, f := range []string{p.Format, p.BaseURL, p.APIKey, p.Model, p.Proxy} {
+		h.Write([]byte(f))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// llmProfileDestHashForID fingerprints a profile's current destination by id
+// ("" when the profile cannot be read — state stamped with "" never matches
+// at restore, which is the safe outcome for a deleted profile).
+func llmProfileDestHashForID(pg *db.DB, id int64) string {
+	if pg == nil {
+		return ""
+	}
+	p, err := pg.ProfileByID(id)
+	if err != nil || p == nil {
+		return ""
+	}
+	return llmProfileDestHash(p)
+}
+
 // newLLMHealthRegistry builds the process-wide circuit-breaker registry, mirroring
 // state into PG so a cooling-off window survives a restart. Writes are async and
-// best-effort — the in-memory copy is authoritative.
+// best-effort — the in-memory copy is authoritative. Each persisted row is
+// stamped with the destination fingerprint it was learned against; the boot
+// restore discards rows whose fingerprint no longer matches (the profile was
+// repointed while down, or the row predates fingerprinting).
 func newLLMHealthRegistry(pg *db.DB) *llmpool.Registry {
 	if pg == nil {
 		return llmpool.NewRegistry(nil, nil)
@@ -31,6 +64,7 @@ func newLLMHealthRegistry(pg *db.DB) *llmpool.Registry {
 			h.OpenUntil = &t
 		}
 		go func() {
+			h.DestHash = llmProfileDestHashForID(pg, id)
 			if err := pg.SaveLLMHealth(h); err != nil {
 				log.Printf("[llmpool] failed to persist circuit-breaker state: %v", err)
 			}
@@ -44,6 +78,16 @@ func newLLMHealthRegistry(pg *db.DB) *llmpool.Registry {
 	// profile that finished cooling while we were down comes back healthy.
 	if rows, err := pg.LoadLLMHealth(); err == nil {
 		for _, h := range rows {
+			// Trust the row only for the destination it was recorded
+			// against: a material edit made while the process was down
+			// must not resurrect the old destination's punishment (or
+			// trust) for the new one. Discarded rows are deleted so the
+			// decision is made once, not on every boot.
+			if h.DestHash == "" || h.DestHash != llmProfileDestHashForID(pg, h.ProfileID) {
+				log.Printf("[llmpool] discarding persisted circuit-breaker state for profile #%d (destination changed or unverifiable since it was recorded)", h.ProfileID)
+				go func(id int64) { _ = pg.ClearLLMHealth(id) }(h.ProfileID)
+				continue
+			}
 			st := llmpool.State{Fails: h.Fails, Trips: h.Trips, LastError: h.LastError, LastAt: h.LastAt}
 			if h.OpenUntil != nil {
 				st.OpenUntil = *h.OpenUntil
