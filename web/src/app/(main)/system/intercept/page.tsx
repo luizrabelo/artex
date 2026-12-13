@@ -201,7 +201,9 @@ const defaultJudge = (): JudgeConfig => ({
   profile_id: 0,
   prompt: "",
   timeout_seconds: 15,
-  fail_action: "allow",
+  // Fail-closed default (matches the server): a judge failure denies; the
+  // operator must explicitly pick "allow" to fail open.
+  fail_action: "deny",
   ask_timeout_seconds: 300,
   ask_timeout_action: "deny",
 });
