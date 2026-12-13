@@ -178,15 +178,46 @@ func (d Database) buildDSN() string {
 }
 
 // String is a redacted view of the resolved DSN (password masked) for logging.
+// It never returns the raw DSN: on parse error a conservative textual mask is
+// applied instead, so a malformed DSN cannot leak its secret via logs/errors.
 func Redact(dsn string) string {
 	u, err := url.Parse(dsn)
 	if err != nil {
-		return dsn
+		return redactDSNTextual(dsn)
 	}
 	if u.User != nil {
 		if _, hasPw := u.User.Password(); hasPw {
 			u.User = url.UserPassword(u.User.Username(), "****")
 		}
 	}
-	return fmt.Sprintf("%s", u.String())
+	return redactDSNTextual(u.String())
+}
+
+// redactDSNTextual masks credentials without parsing the DSN: it removes the
+// password from a scheme://user:pass@host authority and from any
+// password=<value> parameter, independent of whether the DSN is well-formed.
+func redactDSNTextual(dsn string) string {
+	out := dsn
+	lower := strings.ToLower(out)
+	if i := strings.Index(lower, "password="); i >= 0 {
+		start := i + len("password=")
+		end := start
+		for end < len(out) && out[end] != ' ' && out[end] != '&' && out[end] != ';' && out[end] != '\'' {
+			end++
+		}
+		out = out[:start] + "****" + out[end:]
+	}
+	if i := strings.Index(out, "://"); i >= 0 {
+		rest := out[i+3:]
+		authority := rest
+		if end := strings.IndexAny(rest, "/?#"); end >= 0 {
+			authority = rest[:end]
+		}
+		if at := strings.Index(authority, "@"); at >= 0 {
+			if colon := strings.Index(authority[:at], ":"); colon >= 0 {
+				out = out[:i+3] + authority[:colon+1] + "****" + authority[at:] + rest[len(authority):]
+			}
+		}
+	}
+	return out
 }
