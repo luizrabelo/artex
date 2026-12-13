@@ -1164,7 +1164,7 @@ func (t *ToolSet) listGoals() actool.CoreTool {
 }
 
 func (t *ToolSet) proveGoal() actool.CoreTool {
-	return t.writeExpTool("prove_goal", "Call when a finding/fact proves that a goal has been achieved: link the evidence node to the goal node and mark the goal met.",
+	return t.writeExpTool("prove_goal", "Call when a finding/fact proves that a goal has been achieved: link the evidence node to the goal node and mark the goal met. A fact counts as proof only when its provenance is verified — its evidence quotes verbatim lines from an actual tool output in this task (not lines the agent itself wrote into a tool input); unverified facts are refused.",
 		obj(map[string]any{
 			"goal_id":     idp("Goal node ID"),
 			"evidence_id": idp("Finding/fact node ID that proves it"),
@@ -1188,6 +1188,23 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 			evidenceNode, err := t.ts.GetNodeWithSources(ev)
 			if err != nil || evidenceNode == nil || (evidenceNode.Kind != db.KindFact && evidenceNode.Kind != db.KindFinding) {
 				return actool.Errorf("evidence_id must refer to a fact/finding node in this task or a directly related task"), nil
+			}
+			// A fact can prove a goal only with verified provenance: its
+			// evidence lines must still be present in the tied tool output.
+			// Re-checking here (not just trusting the stamp) also refuses
+			// facts recorded before provenance existed.
+			if evidenceNode.Kind == db.KindFact {
+				var p map[string]any
+				_ = json.Unmarshal(evidenceNode.Payload, &p)
+				if p["provenance"] != "verified" {
+					return actool.Errorf(fmt.Sprintf("fact %d has no verified provenance, so it cannot prove a goal (its evidence does not quote lines from an actual tool output in this task, or the lines were self-authored); record a new fact quoting the tool output lines verbatim, or use a finding as evidence", ev)), nil
+				}
+				evText, _ := p["evidence"].(string)
+				obsIDFloat, _ := p["provenance_obs"].(float64)
+				obs, oerr := t.ts.GetToolObservation(int64(obsIDFloat))
+				if oerr != nil || obs == nil || !outputContainsLines(obs.OutputText, evidenceLines(evText)) {
+					return actool.Errorf(fmt.Sprintf("fact %d provenance no longer verifies against its tied tool output, so it cannot prove a goal; re-observe and record the evidence again", ev)), nil
+				}
 			}
 			_ = t.ts.Link(ev, db.RelProves, goal)
 			_ = t.ts.SetNodeState(goal, "met")
@@ -1217,6 +1234,21 @@ func (t *ToolSet) goalMet() actool.CoreTool {
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct{ Reason string }
 			_ = json.Unmarshal(in, &a)
+			// goal_met ends the whole task, so it may not bypass per-goal
+			// proof: refuse while any goal in this task is still unmet.
+			if t.ts != nil {
+				if goals, err := t.ts.ListByKind(db.KindGoal, 1000); err == nil && len(goals) > 0 {
+					unmet := 0
+					for _, g := range goals {
+						if g.State != "met" {
+							unmet++
+						}
+					}
+					if unmet > 0 {
+						return actool.Errorf(fmt.Sprintf("cannot end the task: %d of %d goals are not yet met; prove each goal individually with prove_goal (backed by a verified fact or a finding) first", unmet, len(goals))), nil
+					}
+				}
+			}
 			t.GoalMet = true
 			t.Reason = a.Reason
 			return actool.Text("Acknowledged: goal marked met"), nil
@@ -1334,6 +1366,23 @@ func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error)
 	if e := strings.TrimSpace(it.Evidence); e != "" {
 		payload["evidence"] = e
 	}
+	// Fact provenance: tie the quoted evidence lines to an actual tool
+	// output in this task (and rule out self-authored output). The stamp
+	// decides whether this fact may later prove a goal.
+	if t.ts != nil {
+		status, obsID, obsTool, note := "unverified", int64(0), "", "tool observations unavailable in this context"
+		if obs, err := t.ts.ListToolObservations(200); err == nil {
+			status, obsID, obsTool, note = evaluateFactProvenance(obs, it.Evidence)
+		}
+		payload["provenance"] = status
+		if obsID > 0 {
+			payload["provenance_obs"] = obsID
+			payload["provenance_tool"] = obsTool
+		}
+		if note != "" {
+			payload["provenance_note"] = note
+		}
+	}
 	if c := strings.TrimSpace(it.Confidence); c != "" {
 		payload["confidence"] = c
 	}
@@ -1364,7 +1413,7 @@ func (t *ToolSet) recordFact() actool.CoreTool {
 		"⚠️Combine multiple observations from one exploration into **one fact** instead of splitting them into separate facts whenever possible: summary=one sentence summarizing the conclusion; detail=relevant details (may include multiple specific items). Example: one fact for a fingerprinting intent: {summary:'Identified the technology stack and response characteristics of site X', detail:'nginx 1.25 / Vue3 / 200 / title=.. / body_len=..'}, rather than separate facts for status code, fingerprint, and title. An intent typically produces one fact; excessive splitting causes unbounded graph growth.\n"+
 		"★Use the facts array to record multiple **distinct** conclusions in one call (intent_id may be omitted per item; the top-level intent_id is used by default). The returned ids array matches facts in length and order.\n"+
 		"⚠️Record only conclusions you **actually observed** in tool output; do not speculate. evidence and confidence help prevent inaccurate conclusions from polluting the graph:\n"+
-		"  · evidence=[one line] of key evidence supporting the conclusion (command + the one or two most probative output lines). **Keep it concise**—details belong in detail; do not paste lengthy output here.\n"+
+		"  · evidence=[the verbatim output line(s)] the tools actually produced that support the conclusion (quote the output lines themselves; **keep the command in detail, not in evidence** — only facts whose evidence quotes real tool output lines can prove goals later, and lines the agent merely typed into a command input first are detected and do not count). **Keep it concise**—details belong in detail; do not paste lengthy output here.\n"+
 		"  · confidence=observed (directly visible in output) | inferred (inferred from evidence).\n"+
 		"  · For **negative conclusions** (not injectable/port closed/no entry point found, etc.), record only the \"observation + tentative interpretation\": state what you actually observed; the planner decides whether to abandon the direction based on the full context. Always include evidence. Mark inferred if testing was incomplete or evidence is weak (including a single probe or an appearance); use observed only when testing was exhaustive and the result was directly observed.",
 		obj(map[string]any{
@@ -1372,7 +1421,7 @@ func (t *ToolSet) recordFact() actool.CoreTool {
 			"summary":    str("One-sentence summary of the exploration conclusion (an overview of detail)"),
 			"intent_id":  idp("ID of the intent that produced this fact (the intent assigned to you; used as the default for batch items)"),
 			"detail":     str("Relevant details for this fact; include the observations from this exploration"),
-			"evidence":   str("[One line] Key evidence: command + the one or two most probative output lines. Keep it concise; put details in detail."),
+			"evidence":   str("Verbatim tool-output line(s) supporting the conclusion — quote the output itself (the command belongs in detail). Only verified quoted output can later prove a goal."),
 			"confidence": str("observed (directly visible in output) | inferred (inferred from evidence). Label negative conclusions accurately."),
 			"asset_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Optional related asset IDs (zero, one, or more): assets involved in this fact"},
 		}),

@@ -954,6 +954,20 @@ CREATE TABLE IF NOT EXISTS tool_usage (
 CREATE INDEX IF NOT EXISTS idx_tool_usage_tool ON tool_usage(tool_key, ts DESC);
 CREATE INDEX IF NOT EXISTS idx_tool_usage_task ON tool_usage(task_id);
 
+-- Tool observations: capped input/output text per catalog tool invocation
+-- inside a task exploration, recorded so fact write-backs can be tied to the
+-- tool output they quote (fact provenance). Best-effort bookkeeping only:
+-- writers must never fail the tool call they observe.
+CREATE TABLE IF NOT EXISTS tool_observations (
+    id             BIGSERIAL PRIMARY KEY,
+    ts             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    exploration_id BIGINT NOT NULL,
+    tool_key       TEXT NOT NULL,
+    input_text     TEXT NOT NULL DEFAULT '',
+    output_text    TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_tool_observations_exp ON tool_observations(exploration_id, id);
+
 -- =====================================================================
 -- H. Built-in tool catalog
 -- =====================================================================

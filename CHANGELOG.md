@@ -4,6 +4,14 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-13
+
+### Agent integrity
+
+- **Fact provenance: a fact can prove a goal only with evidence actually observed in tool output.** Catalog tool invocations inside a task now record a capped observation (tool key, input, result text) in the new `tool_observations` table. When `record_fact` stores a fact, its evidence lines are tied to the newest recorded tool output that contains all of them, and stamped `provenance: verified` (with the observation/tool that produced them) or `unverified` with a reason. Two failure modes are rejected as unverifiable: evidence no tool output contains, and evidence whose lines the agent had already written into an earlier tool input (self-authored output — e.g. echoing a claim into a file and quoting it back). Quoted lines are capped at 20, and short lines must match a whole output line. The `record_fact` guidance now asks for verbatim output lines as evidence, with the command kept in `detail`.
+- **`prove_goal` re-verifies fact evidence before marking a goal met**: a fact whose provenance is missing, unverified, or no longer matches its tied tool output is refused (facts recorded before this release have no provenance stamp and are refused the same way). Findings remain acceptable evidence unchanged.
+- **`goal_met` no longer bypasses per-goal proof**: it refuses to end the task while any goal in the task is still unmet, directing the agent to prove each goal individually with `prove_goal`.
+
 ### Fixed
 
 - **Release workflow no longer fails at the Docker publish job when the Docker Hub secrets are not configured**: the login/build/push steps are now skipped (job env test, same pattern as the optional release-signing step) instead of failing the whole release after the GitHub release assets were already published. Configuring `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` re-enables image publishing with no workflow change. The workflow also gained a manual `workflow_dispatch` re-run (`tag` input) so an existing version tag can be rebuilt and its release assets republished after a workflow fix.
