@@ -129,60 +129,67 @@ FROM exchange_bodies WHERE id=?`, item.ID).Scan(&item.ReqHead, &item.ReqBody, &r
 
 // ImportArchive imports only missing exchange IDs. Current hot rows always win,
 // and repeated restore attempts are safe after a partial external failure.
-func (t *Traffic) ImportArchive(dir string) (int64, error) {
+//
+// It returns the IDs this call actually inserted (committed). Callers that
+// must roll the external state back when a later step fails (task restore)
+// remove exactly those IDs via RemoveExchanges; on any error nothing was
+// committed and the returned slice is nil. (Blobs written before the index
+// transaction are content-addressed and unreachable without their rows, so
+// a failed import leaves nothing resolvable behind.)
+func (t *Traffic) ImportArchive(dir string) ([]string, error) {
 	if t == nil {
-		return 0, nil
+		return nil, nil
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, "traffic.json"))
 	if os.IsNotExist(err) {
-		return 0, nil
+		return nil, nil
 	}
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	var snapshot ArchiveSnapshot
 	if err := json.Unmarshal(raw, &snapshot); err != nil {
-		return 0, err
+		return nil, err
 	}
 	if snapshot.Version != 1 {
-		return 0, fmt.Errorf("unsupported traffic archive version %d", snapshot.Version)
+		return nil, fmt.Errorf("unsupported traffic archive version %d", snapshot.Version)
 	}
 	t.wmu.Lock()
 	defer t.wmu.Unlock()
 	for _, hash := range snapshot.Blobs {
 		if !blobHashRe.MatchString(hash) {
-			return 0, fmt.Errorf("invalid archived traffic blob %q", hash)
+			return nil, fmt.Errorf("invalid archived traffic blob %q", hash)
 		}
 		data, err := os.ReadFile(filepath.Join(dir, "blobs", hash+".bin"))
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
 		sum := sha256.Sum256(data)
 		if hex.EncodeToString(sum[:]) != hash {
-			return 0, fmt.Errorf("traffic blob checksum mismatch: %s", hash)
+			return nil, fmt.Errorf("traffic blob checksum mismatch: %s", hash)
 		}
 		destination := filepath.Join(t.dir, "_blobs", "sha256", hash[:2], hash+".bin")
 		if _, err := os.Stat(destination); os.IsNotExist(err) {
 			if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
-				return 0, err
+				return nil, err
 			}
 			if err := os.WriteFile(destination, data, 0o644); err != nil {
-				return 0, err
+				return nil, err
 			}
 		}
 	}
 	tx, err := t.db.Begin()
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	defer tx.Rollback() //nolint:errcheck
-	var imported int64
+	var inserted []string
 	for _, item := range snapshot.Exchanges {
 		res, err := tx.Exec(`INSERT OR IGNORE INTO exchanges(id,ts,host,method,url_template,url,status,content_type,req_len,resp_len,path)
 VALUES(?,?,?,?,?,?,?,?,?,?,'')`, item.ID, item.TS, item.Host, item.Method, item.URLTemplate,
 			item.URL, item.Status, item.ContentType, item.ReqLen, item.RespLen)
 		if err != nil {
-			return imported, err
+			return nil, err
 		}
 		n, _ := res.RowsAffected()
 		if n == 0 {
@@ -191,31 +198,64 @@ VALUES(?,?,?,?,?,?,?,?,?,?,'')`, item.ID, item.TS, item.Host, item.Method, item.
 		if _, err := tx.Exec(`INSERT INTO exchange_bodies(id,req_head,req_body,req_blob,resp_head,resp_body,resp_blob)
 VALUES(?,?,?,?,?,?,?)`, item.ID, item.ReqHead, item.ReqBody, nullIfEmpty(item.ReqBlob),
 			item.RespHead, item.RespBody, nullIfEmpty(item.RespBlob)); err != nil {
-			return imported, err
+			return nil, err
 		}
 		for _, hash := range []string{item.ReqBlob, item.RespBlob} {
 			if hash != "" {
 				if _, err := tx.Exec(`INSERT OR IGNORE INTO blob_refs(hash,exchange_id) VALUES(?,?)`, hash, item.ID); err != nil {
-					return imported, err
+					return nil, err
 				}
 			}
 		}
 		if t.fts {
 			var rowID int64
 			if err := tx.QueryRow(`SELECT rowid FROM exchanges WHERE id=?`, item.ID).Scan(&rowID); err != nil {
-				return imported, err
+				return nil, err
 			}
 			content := strings.Join([]string{item.URL, item.ReqHead, string(item.ReqBody), item.RespHead, string(item.RespBody)}, "\n")
 			if _, err := tx.Exec(`INSERT INTO ex_fts(rowid,content) VALUES(?,?)`, rowID, content); err != nil {
-				return imported, err
+				return nil, err
 			}
 		}
-		imported++
+		inserted = append(inserted, item.ID)
 	}
 	if err := tx.Commit(); err != nil {
-		return imported, err
+		return nil, err
 	}
-	return imported, nil
+	return inserted, nil
+}
+
+// RemoveExchanges deletes the given exchanges (index rows, bodies, blob
+// refs, full-text entries) in one transaction — the rollback half of
+// ImportArchive, used when a restore that already imported traffic goes on
+// to fail its database population: the imported rows must not survive as
+// resolvable ghosts of a rejected archive. Physical blobs become
+// unreferenced and are reaped by the existing GC.
+func (t *Traffic) RemoveExchanges(ids []string) error {
+	if t == nil || len(ids) == 0 {
+		return nil
+	}
+	t.wmu.Lock()
+	defer t.wmu.Unlock()
+	tx, err := t.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	for start := 0; start < len(ids); start += 500 {
+		end := min(start+500, len(ids))
+		chunk := ids[start:end]
+		ph := make([]string, len(chunk))
+		args := make([]any, len(chunk))
+		for i, id := range chunk {
+			ph[i] = "?"
+			args[i] = id
+		}
+		if _, err := t.deleteWhere(tx, "id IN ("+strings.Join(ph, ",")+")", args...); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func uniqueArchiveHosts(hosts []string) []string {

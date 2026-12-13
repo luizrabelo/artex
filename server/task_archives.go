@@ -309,21 +309,43 @@ func (s *Server) restoreTaskArchivePayload(job *pgdb.TaskArchive, snapshot *pgdb
 			}
 		}()
 	}
+	// Traffic is imported BEFORE the database population below. If a later
+	// step fails, the imported exchanges must be removed again — otherwise a
+	// rejected archive leaves its traffic resolvable by ID (audit finding
+	// h-archive-restore-external-installs-persist-on-db-failure). The
+	// evidence blobs installed by WithInstalledSnapshots need no counterpart:
+	// they land inside its evidence transaction and roll back with it
+	// (content-addressed leftovers are unreachable without their rows).
+	var importedTrafficIDs []string
 	if s.m.traffic != nil {
 		_ = s.m.pg.UpdateTaskArchiveProgress(job.ID, "restore_traffic", 35)
-		if _, err := s.m.traffic.ImportArchive(filepath.Join(extracted, "traffic")); err != nil {
+		ids, err := s.m.traffic.ImportArchive(filepath.Join(extracted, "traffic"))
+		if err != nil {
 			return err
 		}
+		importedTrafficIDs = ids
 	}
 	_ = s.m.pg.UpdateTaskArchiveProgress(job.ID, "restore_files", 55)
 	files, err := installTaskArchiveFiles(s.m.dir, extracted, strconv.FormatInt(job.TaskID, 10), job.ID)
 	if err != nil {
+		// Files were not installed, but traffic already was — undo it too.
+		if len(importedTrafficIDs) > 0 {
+			if rmErr := s.m.traffic.RemoveExchanges(importedTrafficIDs); rmErr != nil {
+				log.Printf("[task-archive] failed to roll back imported traffic for task %d: %v", job.TaskID, rmErr)
+			}
+		}
 		return err
 	}
 	databaseRestored := false
 	defer func() {
 		if !databaseRestored {
 			runErr = errors.Join(runErr, files.rollback())
+			if len(importedTrafficIDs) > 0 {
+				if rmErr := s.m.traffic.RemoveExchanges(importedTrafficIDs); rmErr != nil {
+					log.Printf("[task-archive] failed to roll back imported traffic for task %d: %v", job.TaskID, rmErr)
+					runErr = errors.Join(runErr, rmErr)
+				}
+			}
 		}
 	}()
 	_ = s.m.pg.UpdateTaskArchiveProgress(job.ID, "restore_database", 70)
