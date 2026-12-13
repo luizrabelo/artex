@@ -138,7 +138,7 @@ func dingTalkSignedURL(hook, secret string, now time.Time) (string, error) {
 //     test-endpoint 400 responses, stored delivery last_error, server logs, and delivery history.
 //
 //  2. **Check literal IPs for internal addresses immediately**; leave hostnames to the
-//     dial stage (blockInternalDial is the final enforcement point and also handles
+//     dial stage (BlockInternalDial is the final enforcement point and also handles
 //     DNS rebinding). Checking here gives users feedback while saving config instead of
 //     waiting for the first delivery to fail.
 //

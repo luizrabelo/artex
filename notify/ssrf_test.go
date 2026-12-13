@@ -203,6 +203,48 @@ func TestEmailDialGuardAllowsLoopbackWhenOptedIn(t *testing.T) {
 	}
 }
 
+// TestBlockInternalDialDirect exercises the exported Control hook the way
+// the server's custom HTTP tools use it: resolved-IP judgment at dial time,
+// no network involved.
+func TestBlockInternalDialDirect(t *testing.T) {
+	t.Setenv(AllowLocalTargetsEnv, "")
+	for _, addr := range []string{"127.0.0.1:80", "169.254.169.254:80", "10.0.0.9:443", "[::1]:8080"} {
+		if err := BlockInternalDial("tcp", addr, nil); err == nil {
+			t.Errorf("%s should be blocked by default", addr)
+		}
+	}
+	if err := BlockInternalDial("tcp", "8.8.8.8:443", nil); err != nil {
+		t.Errorf("public address should pass: %v", err)
+	}
+	t.Setenv(AllowLocalTargetsEnv, "1")
+	if err := BlockInternalDial("tcp", "127.0.0.1:80", nil); err != nil {
+		t.Errorf("operator opt-in should allow loopback: %v", err)
+	}
+}
+
+// TestCheckSameHostRedirect pins the shared redirect policy: same-host is
+// fine, cross-host (and runaway chains) are refused.
+func TestCheckSameHostRedirect(t *testing.T) {
+	mk := func(raw string) *http.Request {
+		u, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &http.Request{URL: u}
+	}
+	via := []*http.Request{mk("https://api.example.com/start")}
+	if err := CheckSameHostRedirect(mk("https://api.example.com/next"), via); err != nil {
+		t.Errorf("same-host redirect should pass: %v", err)
+	}
+	if err := CheckSameHostRedirect(mk("https://169.254.169.254/latest"), via); err == nil {
+		t.Error("cross-host redirect should be blocked")
+	}
+	long := []*http.Request{via[0], via[0], via[0], via[0], via[0]}
+	if err := CheckSameHostRedirect(mk("https://api.example.com/next"), long); err == nil {
+		t.Error("5-deep redirect chain should be blocked")
+	}
+}
+
 // TestErrorSnippetOmitsInternalResponseBody pins the semi-blind-read fix: an
 // error response body from a literal internal target must never be embedded
 // in doJSON errors (they persist into last_error / delivery history), while
