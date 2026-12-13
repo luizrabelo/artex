@@ -4,6 +4,10 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+### Fixed
+
+- **Release workflow no longer fails at the Docker publish job when the Docker Hub secrets are not configured**: the login/build/push steps are now skipped (job env test, same pattern as the optional release-signing step) instead of failing the whole release after the GitHub release assets were already published. Configuring `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` re-enables image publishing with no workflow change. The workflow also gained a manual `workflow_dispatch` re-run (`tag` input) so an existing version tag can be rebuilt and its release assets republished after a workflow fix.
+
 ## [0.4.1] - 2026-12-13
 
 ### CI
