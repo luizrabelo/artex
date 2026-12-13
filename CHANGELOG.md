@@ -4,6 +4,14 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.17] - 2026-12-13
+
+### MCP server endpoint for external agents (`/mcp`)
+
+- **Stateless JSON-RPC MCP endpoint** (`POST /mcp`, registered outside the `/api` JWT wrapper): `initialize` (protocol negotiation for 2025-06-18 / 2025-03-26 / 2024-11-05), `ping`, `tools/list`, `tools/call`, and notification handling (202, no body). No SSE stream and no session state; tool failures come back as `isError` results, never transport errors, and each call runs under a deadline with panic recovery. **Disabled by default** — while off, `/mcp` answers exactly like an unknown path.
+- **Scoped bearer tokens** (migration `0007_mcp_tokens.sql`): tokens look like `artex_mcp_<64 hex>`; only the SHA-256 hash is stored and the plaintext is shown once at creation. Scopes are `read`, `task:create`, `task:control`, `assets:write`, `findings:write`; `tools/list` hides tools the token cannot call and `tools/call` refuses them. Tokens optionally expire, are revocable, and can be restricted to a set of companies — a restricted token only sees/controls tasks whose companies all fall inside its set, and tasks outside it behave as if they did not exist. Tool whitelist: `list_tasks`, `get_task`, `list_task_categories`, `list_companies`, `list_task_findings`, `list_assets`, `spawn_task`, `pause_task`, `resume_task`, `insert_assets`, `record_finding`. Workspace file access, custom-tool/skill management, LLM keys and system settings are deliberately not exposed.
+- **Source allowlist and audit.** An optional IP/CIDR allowlist plus trusted-proxy list (honoring `X-Forwarded-For` only from listed proxies, walking to the first untrusted hop) gates the endpoint before authentication; a corrupt stored configuration refuses requests fail-closed, and cross-origin browser requests are rejected. Every `tools/call` is audit-logged (token, tool, capped arguments/result, source address, duration; retention-bounded). Administration lives at `/api/mcp-server/{settings,tokens,audit}` behind the normal JWT, with password step-up required to enable/disable the server, change the allowlist, or mint/revoke/delete tokens.
+
 ## [0.4.16] - 2026-12-13
 
 ### Scanner output ingestion (bbot, nmap, httpx, nuclei)
