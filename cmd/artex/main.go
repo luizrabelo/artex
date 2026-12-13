@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -94,10 +95,14 @@ func run() int {
 	if abs, e := filepath.Abs(cfgPath); e == nil {
 		cfgPath = abs
 	}
+	origin := "discovered (install dir first, then CWD)"
+	if strings.TrimSpace(os.Getenv("ARTEX_CONFIG")) != "" {
+		origin = "ARTEX_CONFIG"
+	}
 	if _, e := os.Stat(cfgPath); e == nil {
-		log.Printf("[config] config file: %s", cfgPath)
+		log.Printf("[config] config file: %s (from %s)", cfgPath, origin)
 	} else {
-		log.Printf("[config] config file: %s (not found — will only try environment variable ARTEX_PG_DSN)", cfgPath)
+		log.Printf("[config] WARNING: config file %s not found (from %s) — only environment variable ARTEX_PG_DSN will be tried for the database; skill_dir and other file settings fall back to defaults", cfgPath, origin)
 	}
 
 	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

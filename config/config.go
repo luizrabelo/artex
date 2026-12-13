@@ -41,13 +41,21 @@ type Config struct {
 // current working directory so dev artifacts (data/, transcripts) and config
 // resolve against the project dir, not the throwaway binary's location.
 func BaseDir() string {
+	// cwdAbs keeps the result absolute (and loggable) even on the `go run`
+	// fallback path instead of a bare ".".
+	cwdAbs := func() string {
+		if wd, err := os.Getwd(); err == nil {
+			return wd
+		}
+		return "."
+	}
 	exe, err := os.Executable()
 	if err != nil {
-		return "."
+		return cwdAbs()
 	}
 	dir := filepath.Dir(exe)
 	if isGoRunDir(dir) {
-		return "." // throwaway `go run` binary → use CWD
+		return cwdAbs() // throwaway `go run` binary → use CWD
 	}
 	return dir
 }
@@ -73,27 +81,31 @@ func isGoRunDir(dir string) bool {
 
 // Path returns the config file path. Resolution order:
 //  1. env ARTEX_CONFIG (explicit override)
-//  2. ./config.json in the current working directory (running from the project
-//     dir — robust no matter where `go run` placed the temp/cached binary)
-//  3. config.json next to the executable (a distributed binary keeps it beside)
+//  2. config.json in BaseDir (next to the distributed executable / install
+//     dir — an installed binary must not silently pick up a stray config.json
+//     from whatever directory it happens to be launched in)
+//  3. ./config.json in the current working directory (fallback; for `go run`
+//     BaseDir already resolves to the CWD, so this changes nothing in dev)
 //
-// The first existing file wins. If none exist, the CWD path is returned so the
-// "not found" message points at the project dir the user most likely expected.
+// The first existing file wins. If none exist, the BaseDir path is returned so
+// the "not found" message points at the installation directory.
 func Path() string {
 	if v := strings.TrimSpace(os.Getenv("ARTEX_CONFIG")); v != "" {
 		return v
 	}
-	var candidates []string
+	base := filepath.Join(BaseDir(), "config.json")
+	candidates := []string{base}
 	if cwd, err := os.Getwd(); err == nil {
-		candidates = append(candidates, filepath.Join(cwd, "config.json"))
+		if cwdPath := filepath.Join(cwd, "config.json"); cwdPath != base {
+			candidates = append(candidates, cwdPath)
+		}
 	}
-	candidates = append(candidates, filepath.Join(BaseDir(), "config.json"))
 	for _, c := range candidates {
 		if _, err := os.Stat(c); err == nil {
 			return c
 		}
 	}
-	return candidates[0]
+	return base
 }
 
 // Load reads and parses the config file. A missing/unreadable file yields a zero
@@ -119,6 +131,11 @@ func SkillDir() string {
 		d = v
 	} else if v := strings.TrimSpace(Load().SkillDir); v != "" {
 		d = v
+		if !filepath.IsAbs(d) {
+			// A relative skill_dir from the config file anchors to the
+			// install dir (BaseDir), not to the launch CWD.
+			d = filepath.Join(BaseDir(), d)
+		}
 	} else {
 		d = filepath.Join(BaseDir(), "skills")
 	}
