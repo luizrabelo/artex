@@ -17,9 +17,10 @@ import (
 // This fork repoints the source from the upstream "Autumn-27/artex" to
 // "luizrabelo/artex" (audit finding F1): binaries built from this fork must never
 // self-update to upstream builds, which would silently discard the translation
-// and audit patches. Trust currently rests on the release's SHA256SUMS
-// (integrity only, no signature); signing releases with a maintainer key is
-// tracked as pre-release work in docs/SECURITY-AUDIT.md.
+// and audit patches. The release's SHA256SUMS is authenticated with a pinned
+// maintainer Ed25519 key (see signature.go): once pinned, missing/invalid
+// signatures refuse the update; until then the manifest provides integrity
+// only and the stage logs a transition warning.
 const Repo = "luizrabelo/artex"
 
 // latestURL is GitHub's "latest stable release" endpoint, which skips prereleases and drafts.
