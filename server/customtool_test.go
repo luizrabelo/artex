@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -41,6 +42,42 @@ func TestRenderTemplateNoResubstitution(t *testing.T) {
 		got := renderTemplate("printf '%s' {a} {b}", params, shellQuote)
 		if got != want {
 			t.Fatalf("render %d: got %q, want %q", i, got, want)
+		}
+	}
+}
+
+// Regression: the script child must NOT inherit the server process
+// environment (secrets like ARTEX_PG_DSN) — only the operational allowlist
+// plus the tool's explicit session env.
+func TestScriptToolEnvAllowlist(t *testing.T) {
+	t.Setenv("ARTEX_PG_DSN", "sentinel-secret")
+	t.Setenv("SOME_OPERATOR_TOKEN", "sentinel-token")
+
+	env := scriptToolEnv([]string{"SESSION_PROXY=on"})
+	joined := "\n" + strings.Join(env, "\n") + "\n"
+	for _, secret := range []string{"ARTEX_PG_DSN=", "SOME_OPERATOR_TOKEN="} {
+		if strings.Contains(joined, "\n"+secret) {
+			t.Fatalf("secret %s leaked into script env: %v", secret, env)
+		}
+	}
+	foundSession := false
+	for _, kv := range env {
+		if kv == "SESSION_PROXY=on" {
+			foundSession = true
+		}
+	}
+	if !foundSession {
+		t.Fatalf("explicit session env must be preserved: %v", env)
+	}
+	if _, ok := os.LookupEnv("PATH"); ok {
+		hasPath := false
+		for _, kv := range env {
+			if strings.HasPrefix(kv, "PATH=") {
+				hasPath = true
+			}
+		}
+		if !hasPath {
+			t.Fatalf("allowlist must keep PATH: %v", env)
 		}
 	}
 }
