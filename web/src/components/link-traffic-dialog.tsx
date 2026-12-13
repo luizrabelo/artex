@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { toast } from "sonner";
@@ -84,15 +85,15 @@ export function LinkTrafficDialog({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Link to finding</DialogTitle>
-          <DialogDescription>Save the {trafficIds.length} selected traffic records as evidence for an existing finding.</DialogDescription>
+          <DialogTitle>{tt("Link to finding")}</DialogTitle>
+          <DialogDescription>{tt("Save the")}{trafficIds.length} {tt("selected traffic records as evidence for an existing finding.")}</DialogDescription>
         </DialogHeader>
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="link-finding-query">Find a finding</FieldLabel>
+            <FieldLabel htmlFor="link-finding-query">{tt("Find a finding")}</FieldLabel>
             <Input
               id="link-finding-query"
-              placeholder="Name / summary / finding type"
+              placeholder={tt("Name / summary / finding type")}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -132,27 +133,23 @@ export function LinkTrafficDialog({
         </div>
         <div className="flex items-center justify-between gap-2">
           <Button variant="outline" size="sm" disabled={loading || page <= 1} onClick={() => setPage((p) => p - 1)}>
-            Previous
-          </Button>
+            {tt("Previous")}</Button>
           <span className="text-xs">
-            Page {page} · {data?.total ?? 0} total
-          </span>
+            {tt("Page")}{page} · {data?.total ?? 0} {tt("total")}</span>
           <Button
             variant="outline"
             size="sm"
             disabled={loading || page * 20 >= (data?.total ?? 0)}
             onClick={() => setPage((p) => p + 1)}
           >
-            Next
-          </Button>
+            {tt("Next")}</Button>
         </div>
         <p className="text-sm">
           {selected ? `Selected finding: #${selected.finding_id} ${selected.name || selected.vulnclass}` : "Select a finding"}
         </p>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>
-            Cancel
-          </Button>
+            {tt("Cancel")}</Button>
           <Button disabled={busy || !selected} onClick={() => void save()}>
             {busy ? "Saving…" : "Link"}
           </Button>

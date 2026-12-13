@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import {
@@ -216,7 +217,7 @@ function AssetList({ assets, dense = false }: { assets: FindingAsset[]; dense?: 
   if (assets.length === 0) return null;
   return (
     <div>
-      <div className="mb-1.5 text-xs font-medium text-muted-foreground">Related assets · {assets.length}</div>
+      <div className="mb-1.5 text-xs font-medium text-muted-foreground">{tt("Related assets ·")}{assets.length}</div>
       <ul className="flex flex-wrap gap-1.5">
         {assets.map((a) => {
           // Runtime a.type may not be in the label table; fall back to its raw string.
@@ -261,8 +262,8 @@ function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsse
         )}
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-        <span>Type: {meta.label}</span>
-        <span>Source: {node.origin || "system"}</span>
+        <span>{tt("Type:")}{meta.label}</span>
+        <span>{tt("Source:")}{node.origin || "system"}</span>
         <span>{Number.isNaN(ts) ? node.ts : new Date(ts).toLocaleString("en-US")}</span>
       </div>
       <p className="line-clamp-4 text-xs break-words">{summary || "(No summary)"}</p>
@@ -314,7 +315,7 @@ function RelatedList({
                   </HoverCardContent>
                 </HoverCard>
               ) : (
-                <span className="text-muted-foreground">Node #{row.id}</span>
+                <span className="text-muted-foreground">{tt("Node #")}{row.id}</span>
               )}
             </li>
           );
@@ -389,8 +390,7 @@ function BroadcastRow({
               )}
               {fresh && (
                 <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
-                  New
-                </span>
+                  {tt("New")}</span>
               )}
               <span className="ml-auto shrink-0 text-xs text-muted-foreground">{node.origin || "system"}</span>
             </div>
@@ -402,27 +402,27 @@ function BroadcastRow({
           <div className="mt-2 ml-5 flex flex-col gap-3 rounded-md border bg-muted/30 p-3">
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
               <span>
-                Node <code className="font-mono">#{node.id}</code>
+                {tt("Node")}<code className="font-mono">#{node.id}</code>
               </span>
-              <span>Type: {meta.label}</span>
-              <span>Source: {node.origin || "system"}</span>
+              <span>{tt("Type:")}{meta.label}</span>
+              <span>{tt("Source:")}{node.origin || "system"}</span>
               <span>{Number.isNaN(ts) ? node.ts : new Date(ts).toLocaleString("en-US")}</span>
             </div>
             {node.state === "deleted" && node.delete_reason && (
               <div className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs">
-                <span className="font-medium text-destructive">Deletion reason</span>
+                <span className="font-medium text-destructive">{tt("Deletion reason")}</span>
                 <span className="ml-2 break-words text-muted-foreground">{node.delete_reason}</span>
               </div>
             )}
             <AssetList assets={assets[node.id] ?? []} />
             {(upstream.length > 0 || downstream.length > 0) && (
               <div className="flex flex-col gap-3 sm:flex-row">
-                <RelatedList title="Upstream · Derived from" rows={upstream} refs={refs} assets={assets} />
-                <RelatedList title="Downstream · Produced from this" rows={downstream} refs={refs} assets={assets} />
+                <RelatedList title={tt("Upstream · Derived from")} rows={upstream} refs={refs} assets={assets} />
+                <RelatedList title={tt("Downstream · Produced from this")} rows={downstream} refs={refs} assets={assets} />
               </div>
             )}
             <div>
-              <div className="mb-1.5 text-xs font-medium text-muted-foreground">payload</div>
+              <div className="mb-1.5 text-xs font-medium text-muted-foreground">{tt("payload")}</div>
               <pre className="max-h-64 overflow-auto rounded-md border bg-background p-3 font-mono text-xs whitespace-pre-wrap">
                 {prettyPayload(node.payload)}
               </pre>
@@ -578,9 +578,9 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           <Input
             value={queryInput}
             onChange={(e) => setQueryInput(e.target.value)}
-            placeholder="Search content / source / node ID"
+            placeholder={tt("Search content / source / node ID")}
             className="h-8 pl-8"
-            aria-label="Search activity"
+            aria-label={tt("Search activity")}
           />
         </div>
         <div className="flex flex-wrap items-center gap-1">
@@ -612,8 +612,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
                 setPage(1);
               }}
             >
-              Clear
-            </Button>
+              {tt("Clear")}</Button>
           )}
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -651,8 +650,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           className="flex w-full items-center justify-center gap-1.5 border-b bg-primary/10 py-1.5 text-xs font-medium text-primary hover:bg-primary/15"
         >
           <ArrowUpToLineIcon className="size-3.5" />
-          {pending > 99 ? "99+" : pending} new updates · Back to latest
-        </button>
+          {pending > 99 ? "99+" : pending} {tt("new updates · Back to latest")}</button>
       )}
 
       <CardContent className="px-4 py-0">
@@ -701,8 +699,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
             <SelectGroup>
               {PAGE_SIZES.map((n) => (
                 <SelectItem key={n} value={String(n)}>
-                  {n} / page
-                </SelectItem>
+                  {n} {tt("/ page")}</SelectItem>
               ))}
             </SelectGroup>
           </SelectContent>
@@ -716,7 +713,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
             size="icon-sm"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            aria-label="Previous page"
+            aria-label={tt("Previous page")}
           >
             <ChevronLeftIcon />
           </Button>
@@ -728,7 +725,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
             size="icon-sm"
             disabled={page >= pageCount}
             onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-            aria-label="Next page"
+            aria-label={tt("Next page")}
           >
             <ChevronRightIcon />
           </Button>

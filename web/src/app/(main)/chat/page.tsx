@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import {
@@ -137,8 +138,7 @@ function LiveBadge() {
   return (
     <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
       <span className="size-1 animate-pulse rounded-full bg-blue-500" />
-      Live
-    </span>
+      {tt("Live")}</span>
   );
 }
 
@@ -203,7 +203,7 @@ function Composer({
                   type="button"
                   className="ml-0.5 text-muted-foreground hover:text-foreground"
                   onClick={() => onRemoveAttachment(a.path)}
-                  title="Remove"
+                  title={tt("Remove")}
                 >
                   <XIcon className="size-3" />
                 </button>
@@ -235,7 +235,7 @@ function Composer({
               variant="ghost"
               onClick={() => fileInputRef.current?.click()}
               disabled={disabled || uploading}
-              title="Upload files"
+              title={tt("Upload files")}
             >
               {uploading ? <Loader2Icon className="size-4 animate-spin" /> : <PaperclipIcon className="size-4" />}
             </Button>
@@ -251,14 +251,14 @@ function Composer({
           onKeyDown={onKeyDown}
         />
         {running && allowBtw && isBtwCommand(value) && (
-          <Button size="icon" onClick={onSend} aria-label="Send side question" title="Send side question">
+          <Button size="icon" onClick={onSend} aria-label={tt("Send side question")} title={tt("Send side question")}>
             <ArrowUpIcon />
           </Button>
         )}
         {running ? (
           // while a run is in flight the send button becomes a stop button —
           // aborts just this session (the trigger queue keeps going).
-          <Button size="icon" variant="destructive" onClick={onStop} disabled={stopDisabled} title="Stop this run">
+          <Button size="icon" variant="destructive" onClick={onStop} disabled={stopDisabled} title={tt("Stop this run")}>
             <Square className="size-3.5 fill-current" />
           </Button>
         ) : (
@@ -266,8 +266,8 @@ function Composer({
             size="icon"
             onClick={onSend}
             disabled={disabled || (!value.trim() && atts.length === 0)}
-            title="Send message"
-            aria-label="Send message"
+            title={tt("Send message")}
+            aria-label={tt("Send message")}
           >
             <ArrowUpIcon />
           </Button>
@@ -310,12 +310,11 @@ function LLMProfileRow({
             disabled={disabled}
             className="flex shrink-0 items-center gap-0.5 text-primary text-xs hover:underline disabled:pointer-events-none disabled:opacity-40"
           >
-            Change
-            <ChevronDownIcon className="size-3" />
+            {tt("Change")}<ChevronDownIcon className="size-3" />
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-1">
-          <p className="text-muted-foreground px-2 py-1 text-[11px] font-medium">Select an LLM profile</p>
+          <p className="text-muted-foreground px-2 py-1 text-[11px] font-medium">{tt("Select an LLM profile")}</p>
           {/* default option */}
           <button
             type="button"
@@ -328,7 +327,7 @@ function LLMProfileRow({
               selected == null && "bg-accent",
             )}
           >
-            <span className="text-sm">Default{activeDefault ? ` (${activeDefault.name})` : ""}</span>
+            <span className="text-sm">{tt("Default")}{activeDefault ? ` (${activeDefault.name})` : ""}</span>
             {activeDefault && (
               <span className="text-muted-foreground text-[11px]">
                 {activeDefault.format} · {activeDefault.model}
@@ -422,7 +421,7 @@ function DraftChat({
   const agentPicker = (
     <Select value={agentKey} onValueChange={setAgentKey}>
       <SelectTrigger className="w-full sm:w-40">
-        <SelectValue placeholder="Select an agent…" />
+        <SelectValue placeholder={tt("Select an agent…")} />
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>
@@ -433,8 +432,7 @@ function DraftChat({
                 {a.name}
                 {!a.builtin && (
                   <Badge variant="outline" className="px-1 py-0 text-[9px]">
-                    Custom
-                  </Badge>
+                    {tt("Custom")}</Badge>
                 )}
               </span>
             </SelectItem>
@@ -451,7 +449,7 @@ function DraftChat({
         <div className="bg-primary/10 flex size-12 items-center justify-center rounded-full">
           <Bot className="text-primary size-6" />
         </div>
-        <div className="text-sm font-medium">Start a conversation with “{agent?.name ?? "Agent"}”</div>
+        <div className="text-sm font-medium">{tt("Start a conversation with “")}{agent?.name ?? "Agent"}”</div>
         {agent?.description && <p className="text-muted-foreground max-w-md text-xs">{agent.description}</p>}
       </div>
 
@@ -460,7 +458,7 @@ function DraftChat({
         onChange={setInput}
         onSend={send}
         disabled={sending || uploading || !agentKey}
-        placeholder="Write a message, use @ to reference records, press Enter to send"
+        placeholder={tt("Write a message, use @ to reference records, press Enter to send")}
         leftSlot={agentPicker}
         onPickFiles={pickFiles}
         uploading={uploading}
@@ -770,8 +768,7 @@ function ChatView({
         <span className="text-muted-foreground hidden shrink-0 font-mono text-xs sm:inline">{conv.agent_key}</span>
         {agent && !agent.builtin && (
           <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px]">
-            Custom
-          </Badge>
+            {tt("Custom")}</Badge>
         )}
         {agent?.description && (
           <span className="text-muted-foreground min-w-0 truncate text-xs">{agent.description}</span>
@@ -780,13 +777,12 @@ function ChatView({
         <SideQuestionButton side={side} />
         <div className="text-muted-foreground ml-auto flex min-w-0 max-w-full items-center justify-end gap-x-3 gap-y-1 text-xs max-sm:w-full max-sm:flex-wrap">
           {tokenTotal.turns > 0 && (
-            <span title="Agent turns (number of model calls)" className="tabular-nums">
-              {tokenTotal.turns} turns
-            </span>
+            <span title={tt("Agent turns (number of model calls)")} className="tabular-nums">
+              {tokenTotal.turns} {tt("turns")}</span>
           )}
           {tokenTotal.any && (
-            <span title="input / cache(read) / output tokens" className="min-w-0 truncate tabular-nums">
-              input {fmtTokens(tokenTotal.i)} · cache {fmtTokens(tokenTotal.cr)} · output {fmtTokens(tokenTotal.o)}
+            <span title={tt("input / cache(read) / output tokens")} className="min-w-0 truncate tabular-nums">
+              {tt("input")}{fmtTokens(tokenTotal.i)} {tt("· cache")}{fmtTokens(tokenTotal.cr)} {tt("· output")}{fmtTokens(tokenTotal.o)}
             </span>
           )}
         </div>
@@ -799,12 +795,12 @@ function ChatView({
         <div className="min-w-0 max-w-full px-4 py-3" ref={contentRef}>
           {messages.length === 0 && !running ? (
             <div className="text-muted-foreground py-10 text-center text-sm">
-              Start a conversation with “{agent?.name ?? conv.agent_key}”
+              {tt("Start a conversation with “")}{agent?.name ?? conv.agent_key}”
             </div>
           ) : (
             <>
               {hasMore && (
-                <div className="text-muted-foreground/70 pb-2 text-center text-[11px]">Scroll up to load earlier messages…</div>
+                <div className="text-muted-foreground/70 pb-2 text-center text-[11px]">{tt("Scroll up to load earlier messages…")}</div>
               )}
               <Transcript activity={messages} live={running} chat fetchDetail={fetchDetail} focusedSeq={focusHistory.ready ? approvalFocus.state?.source?.seq : undefined} />
             </>
@@ -926,17 +922,16 @@ const ConversationItem = React.memo(function ConversationItem({
           type="button"
           onClick={() => onSelect(conv.id)}
           onDoubleClick={() => onStartRename(conv)}
-          title="Double-click to rename"
+          title={tt("Double-click to rename")}
           className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left"
         >
           <div className="flex min-w-0 items-center gap-1.5">
-            {pinned && <PinIcon className="text-primary size-3 shrink-0" aria-label="Pinned" />}
+            {pinned && <PinIcon className="text-primary size-3 shrink-0" aria-label={tt("Pinned")} />}
             <div className="truncate text-sm">{conv.title || "New conversation"}</div>
             {conv.running ? (
-              <Badge variant="secondary" className="shrink-0 gap-1" title="Agent is running">
+              <Badge variant="secondary" className="shrink-0 gap-1" title={tt("Agent is running")}>
                 <Spinner className="size-3" aria-hidden="true" />
-                Running
-              </Badge>
+                {tt("Running")}</Badge>
             ) : null}
           </div>
           <div className="text-muted-foreground flex min-w-0 items-center gap-1 text-[11px]">
@@ -974,8 +969,7 @@ const ConversationItem = React.memo(function ConversationItem({
           <DropdownMenuGroup>
             <DropdownMenuItem onSelect={() => onStartRename(conv)}>
               <PencilIcon />
-              Rename
-            </DropdownMenuItem>
+              {tt("Rename")}</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => onTogglePinned(conv)}>
               {pinned ? <PinOffIcon /> : <PinIcon />}
               {pinned ? "Unpin" : "Pin"}
@@ -985,20 +979,19 @@ const ConversationItem = React.memo(function ConversationItem({
           <DropdownMenuGroup>
             <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
               <Trash2Icon />
-              Delete
-            </DropdownMenuItem>
+              {tt("Delete")}</DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete conversation “{conv.title || "New conversation"}”?</AlertDialogTitle>
-            <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+            <AlertDialogTitle>{tt("Delete conversation “")}{conv.title || "New conversation"}”?</AlertDialogTitle>
+            <AlertDialogDescription>{tt("This action cannot be undone.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => onDelete(conv.id)}>Delete</AlertDialogAction>
+            <AlertDialogCancel>{tt("Cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => onDelete(conv.id)}>{tt("Delete")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -1034,7 +1027,7 @@ function AgentGroupHeader({
       <Bot className="size-3 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{group.name}</span>
       {collapsed && hasActive && (
-        <span className="size-1.5 shrink-0 rounded-full bg-primary" title="Current conversation is in this group" />
+        <span className="size-1.5 shrink-0 rounded-full bg-primary" title={tt("Current conversation is in this group")} />
       )}
       {group.runningCount > 0 && (
         <Spinner className="size-3 shrink-0" aria-label={`${group.runningCount} conversations running`} />
@@ -1357,20 +1350,19 @@ export default function ChatPage() {
         <div className="bg-card flex flex-col overflow-hidden rounded-lg border">
           <div className="flex flex-col gap-2 border-b p-2">
             <Button size="sm" className="w-full" onClick={() => selectConversation(null)}>
-              <PlusIcon /> New conversation
-            </Button>
+              <PlusIcon /> {tt("New conversation")}</Button>
             <Select
               value={agentFilter === null ? "all" : `agent:${agentFilter}`}
               onValueChange={(value) => changeAgentFilter(value === "all" ? null : value.slice(6))}
               disabled={bulkDeleting}
             >
-              <SelectTrigger size="sm" className="w-full min-w-0" aria-label="Filter conversations by agent">
+              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={tt("Filter conversations by agent")}>
                 <Bot />
-                <SelectValue placeholder="All agents" />
+                <SelectValue placeholder={tt("All agents")} />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value="all">All agents</SelectItem>
+                  <SelectItem value="all">{tt("All agents")}</SelectItem>
                   {agentFilterOptions.map((agent) => (
                     <SelectItem key={agent.key} value={`agent:${agent.key}`}>
                       {agent.name} ({agent.count})
@@ -1385,7 +1377,7 @@ export default function ChatPage() {
                   <Checkbox
                     checked={conversationHeaderChecked}
                     onCheckedChange={(checked) => toggleAllConversations(checked === true)}
-                    aria-label="Select all filtered conversations"
+                    aria-label={tt("Select all filtered conversations")}
                     disabled={filteredConversations.length === 0 || bulkDeleting}
                   />
                   <span className="text-muted-foreground min-w-0 flex-1 text-xs tabular-nums">
@@ -1399,12 +1391,10 @@ export default function ChatPage() {
                       onClick={() => setBulkDeleteOpen(true)}
                     >
                       <Trash2Icon data-icon="inline-start" />
-                      Delete
-                    </Button>
+                      {tt("Delete")}</Button>
                   )}
                   <Button size="sm" variant="ghost" onClick={exitSelectionMode}>
-                    Done
-                  </Button>
+                    {tt("Done")}</Button>
                 </div>
               ) : (
                 <div className="flex items-center gap-2 px-1">
@@ -1419,8 +1409,7 @@ export default function ChatPage() {
                     disabled={filteredConversations.length === 0}
                   >
                     <ListChecksIcon data-icon="inline-start" />
-                    Select
-                  </Button>
+                    {tt("Select")}</Button>
                 </div>
               ))}
           </div>
@@ -1498,8 +1487,7 @@ export default function ChatPage() {
                   className="mt-1 w-full"
                   onClick={() => setVisibleConversationCount((count) => count + CONVERSATION_LIST_PAGE)}
                 >
-                  Load more
-                </Button>
+                  {tt("Load more")}</Button>
               )}
             </div>
           </ScrollArea>
@@ -1547,11 +1535,11 @@ export default function ChatPage() {
       <AlertDialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete the {selectedConversationCount} selected conversations?</AlertDialogTitle>
-            <AlertDialogDescription>Conversation messages and execution records will also be deleted. This action cannot be undone.</AlertDialogDescription>
+            <AlertDialogTitle>{tt("Delete the")}{selectedConversationCount} {tt("selected conversations?")}</AlertDialogTitle>
+            <AlertDialogDescription>{tt("Conversation messages and execution records will also be deleted. This action cannot be undone.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={bulkDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={bulkDeleting}>{tt("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={bulkDeleting || selectedConversationCount === 0}

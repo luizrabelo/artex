@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import Link from "next/link";
@@ -788,8 +789,8 @@ export default function TasksPage() {
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
       <TabsList className="mx-4 lg:mx-6">
-        <TabsTrigger value="current">Current tasks</TabsTrigger>
-        <TabsTrigger value="archived">Archived</TabsTrigger>
+        <TabsTrigger value="current">{tt("Current tasks")}</TabsTrigger>
+        <TabsTrigger value="archived">{tt("Archived")}</TabsTrigger>
       </TabsList>
       <TabsContent value="current">
         <Card>
@@ -798,7 +799,7 @@ export default function TasksPage() {
               <div className="relative w-full sm:max-w-xs">
                 <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
                 <Input
-                  placeholder="Search description / goal / ID"
+                  placeholder={tt("Search description / goal / ID")}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   className="pl-8"
@@ -807,7 +808,7 @@ export default function TasksPage() {
                   <button
                     type="button"
                     onClick={() => setQuery("")}
-                    aria-label="Clear search"
+                    aria-label={tt("Clear search")}
                     className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2"
                   >
                     <XIcon className="size-4" />
@@ -816,11 +817,11 @@ export default function TasksPage() {
               </div>
               <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as TaskStatus | "all")}>
                 <SelectTrigger className="w-36">
-                  <SelectValue placeholder="Status" />
+                  <SelectValue placeholder={tt("Status")} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="all">All statuses</SelectItem>
+                    <SelectItem value="all">{tt("All statuses")}</SelectItem>
                     {STATUS_OPTIONS.map((s) => (
                       <SelectItem key={s.value} value={s.value}>
                         {s.label}
@@ -831,12 +832,12 @@ export default function TasksPage() {
               </Select>
               <Select value={categoryFilter} onValueChange={setCategoryFilter}>
                 <SelectTrigger className="w-40">
-                  <SelectValue placeholder="Task category" />
+                  <SelectValue placeholder={tt("Task category")} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="all">All categories</SelectItem>
-                    <SelectItem value={UNCATEGORIZED_VALUE}>Uncategorized</SelectItem>
+                    <SelectItem value="all">{tt("All categories")}</SelectItem>
+                    <SelectItem value={UNCATEGORIZED_VALUE}>{tt("Uncategorized")}</SelectItem>
                     {categories.map((category) => (
                       <SelectItem key={category.id} value={String(category.id)}>
                         {category.name}
@@ -846,14 +847,12 @@ export default function TasksPage() {
                 </SelectContent>
               </Select>
               <span className="text-muted-foreground text-xs tabular-nums">
-                {filtered.length}/{tasks.length} tasks
-              </span>
+                {filtered.length}/{tasks.length} {tt("tasks")}</span>
               {selectedIds.size > 0 && (
                 <>
-                  <span className="text-xs tabular-nums">{selectedIds.size} selected</span>
+                  <span className="text-xs tabular-nums">{selectedIds.size} {tt("selected")}</span>
                   <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>
-                    Clear selection
-                  </Button>
+                    {tt("Clear selection")}</Button>
                   {pausableTaskIDs.length > 0 && (
                     <Button
                       size="sm"
@@ -866,7 +865,7 @@ export default function TasksPage() {
                       ) : (
                         <PauseIcon data-icon="inline-start" />
                       )}
-                      Pause {pausableTaskIDs.length}
+                      {tt("Pause")}{pausableTaskIDs.length}
                     </Button>
                   )}
                   {resumableTaskIDs.length > 0 && (
@@ -881,7 +880,7 @@ export default function TasksPage() {
                       ) : (
                         <PlayIcon data-icon="inline-start" />
                       )}
-                      Resume {resumableTaskIDs.length}
+                      {tt("Resume")}{resumableTaskIDs.length}
                     </Button>
                   )}
                   {archivableTaskIDs.length > 0 && (
@@ -891,7 +890,7 @@ export default function TasksPage() {
                       trigger={
                         <Button size="sm" variant="outline">
                           <ArchiveIcon data-icon="inline-start" />
-                          Archive {archivableTaskIDs.length}
+                          {tt("Archive")}{archivableTaskIDs.length}
                         </Button>
                       }
                     />
@@ -922,12 +921,10 @@ export default function TasksPage() {
 
             {tasks.length === 0 ? (
               <div className="text-muted-foreground mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-sm lg:mx-6">
-                No tasks yet. Click “New task” in the upper-right to get started.
-              </div>
+                {tt("No tasks yet. Click “New task” in the upper-right to get started.")}</div>
             ) : filtered.length === 0 ? (
               <div className="text-muted-foreground mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-sm lg:mx-6">
-                No matching tasks.
-              </div>
+                {tt("No matching tasks.")}</div>
             ) : (
               <Table className="**:data-[slot='table-cell']:px-4 **:data-[slot='table-head']:px-4">
                 <TableHeader className="[&_tr]:border-t">
@@ -936,35 +933,35 @@ export default function TasksPage() {
                       <Checkbox
                         checked={headerChecked}
                         onCheckedChange={(checked) => toggleSelectedPage(checked === true)}
-                        aria-label="Select all tasks on this page"
+                        aria-label={tt("Select all tasks on this page")}
                       />
                     </TableHead>
                     <SortableTaskHead
                       field="id"
-                      label="ID"
+                      label={tt("ID")}
                       activeField={sortField}
                       direction={sortDirection}
                       className="font-mono"
                       onSort={sortTasksBy}
                     />
-                    <TableHead>Name</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Goal</TableHead>
+                    <TableHead>{tt("Name")}</TableHead>
+                    <TableHead>{tt("Description")}</TableHead>
+                    <TableHead>{tt("Goal")}</TableHead>
                     <SortableTaskHead
                       field="status"
-                      label="Status"
+                      label={tt("Status")}
                       activeField={sortField}
                       direction={sortDirection}
                       onSort={sortTasksBy}
                     />
-                    <TableHead className="text-center">Goal progress</TableHead>
-                    <TableHead className="text-center" title="Critical / High / Medium / Low">
-                      Findings <span className="text-muted-foreground font-normal">C/H/M/L</span>
+                    <TableHead className="text-center">{tt("Goal progress")}</TableHead>
+                    <TableHead className="text-center" title={tt("Critical / High / Medium / Low")}>
+                      {tt("Findings")}<span className="text-muted-foreground font-normal">{tt("C/H/M/L")}</span>
                     </TableHead>
-                    <TableHead className="text-center">Active workers</TableHead>
+                    <TableHead className="text-center">{tt("Active workers")}</TableHead>
                     <SortableTaskHead
                       field="created"
-                      label="Created"
+                      label={tt("Created")}
                       activeField={sortField}
                       direction={sortDirection}
                       align="right"
@@ -972,16 +969,15 @@ export default function TasksPage() {
                     />
                     <SortableTaskHead
                       field="duration"
-                      label="Duration"
+                      label={tt("Duration")}
                       activeField={sortField}
                       direction={sortDirection}
                       align="right"
                       onSort={sortTasksBy}
                     />
-                    <TableHead className="text-right">Token</TableHead>
+                    <TableHead className="text-right">{tt("Token")}</TableHead>
                     <TableHead className="sticky right-0 z-10 bg-card text-right shadow-[-1px_0_0_0_hsl(var(--border))]">
-                      Actions
-                    </TableHead>
+                      {tt("Actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1113,28 +1109,26 @@ function ConcurrencySettingsDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" className="ml-auto" aria-label="Task concurrency settings">
-          <SlidersHorizontalIcon /> Concurrency
-        </Button>
+        <Button size="sm" variant="outline" className="ml-auto" aria-label={tt("Task concurrency settings")}>
+          <SlidersHorizontalIcon /> {tt("Concurrency")}</Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Task concurrency limit</DialogTitle>
+          <DialogTitle>{tt("Task concurrency limit")}</DialogTitle>
           <DialogDescription>
-            Limit the number of tasks that can run at once. New tasks are queued in creation order after the limit is reached and start automatically when a slot becomes available.
-          </DialogDescription>
+            {tt("Limit the number of tasks that can run at once. New tasks are queued in creation order after the limit is reached and start automatically when a slot becomes available.")}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-5 py-2">
           <div className="flex items-center justify-between gap-4">
             <div className="grid gap-1">
-              <Label htmlFor="task-concurrency-enabled">Enable task concurrency limit</Label>
-              <span className="text-muted-foreground text-xs">Disabled by default</span>
+              <Label htmlFor="task-concurrency-enabled">{tt("Enable task concurrency limit")}</Label>
+              <span className="text-muted-foreground text-xs">{tt("Disabled by default")}</span>
             </div>
             <Switch id="task-concurrency-enabled" checked={enabled} onCheckedChange={setEnabled} disabled={loading} />
           </div>
           {enabled && (
             <div className="grid gap-2">
-              <Label htmlFor="task-concurrency-limit">Maximum concurrent tasks</Label>
+              <Label htmlFor="task-concurrency-limit">{tt("Maximum concurrent tasks")}</Label>
               <Input
                 id="task-concurrency-limit"
                 type="number"
@@ -1149,11 +1143,10 @@ function ConcurrencySettingsDialog() {
         </div>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline">{tt("Cancel")}</Button>
           </DialogClose>
           <Button onClick={save} disabled={loading || saving}>
-            {saving && <Loader2Icon className="animate-spin" />} Save
-          </Button>
+            {saving && <Loader2Icon className="animate-spin" />} {tt("Save")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -1201,7 +1194,7 @@ const TaskRow = React.memo(function TaskRow({
         <div className="flex max-w-xs items-center gap-2">
           <TaskNameEditor task={task} onRename={onRename} />
           {task.active && <StarIcon className="size-4 shrink-0 fill-amber-400 text-amber-400" />}
-          {taskIsPinned(task) && <PinIcon className="text-primary size-4 shrink-0" aria-label="Pinned" />}
+          {taskIsPinned(task) && <PinIcon className="text-primary size-4 shrink-0" aria-label={tt("Pinned")} />}
         </div>
       </TableCell>
       <TableCell className="text-muted-foreground max-w-40">
@@ -1235,7 +1228,7 @@ const TaskRow = React.memo(function TaskRow({
             <span className={n > 0 ? cls : "text-muted-foreground"}>{n}</span>
           );
           return (
-            <span className="font-medium whitespace-nowrap" title="Critical / High / Medium / Low">
+            <span className="font-medium whitespace-nowrap" title={tt("Critical / High / Medium / Low")}>
               {seg(f.critical, "text-rose-600 dark:text-rose-400")}
               <span className="text-muted-foreground">/</span>
               {seg(f.high, "text-red-600 dark:text-red-400")}
@@ -1278,7 +1271,7 @@ const TaskRow = React.memo(function TaskRow({
       >
         {task.tokens ? (
           <span className="text-muted-foreground">
-            In <span className="text-foreground">{fmtTokens(task.tokens.input_tokens)}</span>
+            {tt("In")}<span className="text-foreground">{fmtTokens(task.tokens.input_tokens)}</span>
             {" · Cache "}
             <span className="text-foreground">{fmtTokens(task.tokens.cache_read_tokens)}</span>
             {" · Out "}
@@ -1290,7 +1283,7 @@ const TaskRow = React.memo(function TaskRow({
       </TableCell>
       <TableCell className="sticky right-0 z-10 bg-card text-right shadow-[-1px_0_0_0_hsl(var(--border))] group-hover:bg-muted/50">
         <div className="flex items-center justify-end gap-0.5">
-          <Button size="icon" variant="ghost" asChild aria-label="View task details" title="View task details">
+          <Button size="icon" variant="ghost" asChild aria-label={tt("View task details")} title={tt("View task details")}>
             <Link href={`/function/tasks/detail?id=${encodeURIComponent(task.id)}`}>
               <EyeIcon />
             </Link>
@@ -1379,7 +1372,7 @@ function TaskNameEditor({ task, onRename }: { task: Task; onRename: (task: Task,
         className="min-w-0 truncate rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         title={task.name?.trim() ? task.name : task.description}
       >
-        {task.name?.trim() ? task.name : <span className="text-muted-foreground">Untitled</span>}
+        {task.name?.trim() ? task.name : <span className="text-muted-foreground">{tt("Untitled")}</span>}
       </Link>
       <Button
         type="button"
@@ -1387,7 +1380,7 @@ function TaskNameEditor({ task, onRename }: { task: Task; onRename: (task: Task,
         size="icon-xs"
         className="shrink-0 opacity-100 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
         aria-label={`Rename task #${task.id}`}
-        title="Rename"
+        title={tt("Rename")}
         onClick={() => {
           setName(task.name ?? "");
           setEditing(true);
@@ -1500,11 +1493,10 @@ function ArchiveConfirmDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{count === 1 ? "Archive task" : `Archive ${count} tasks`}</AlertDialogTitle>
           <AlertDialogDescription className="[overflow-wrap:anywhere]">
-            Archiving stops task scheduling and compresses the graph, LLM history, files, and task-exclusive assets and traffic into local cold storage. Archived tasks can be restored from the “Archived” tab.
-          </AlertDialogDescription>
+            {tt("Archiving stops task scheduling and compresses the graph, LLM history, files, and task-exclusive assets and traffic into local cold storage. Archived tasks can be restored from the “Archived” tab.")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{tt("Cancel")}</AlertDialogCancel>
           <AlertDialogAction
             disabled={pending}
             onClick={async (event) => {
@@ -1519,8 +1511,7 @@ function ArchiveConfirmDialog({
             }}
           >
             {pending && <Spinner data-icon="inline-start" />}
-            Confirm archive
-          </AlertDialogAction>
+            {tt("Confirm archive")}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -1638,13 +1629,12 @@ function ArchiveDeleteDialog({
       <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Permanently delete {archives.length} task archives?</AlertDialogTitle>
+          <AlertDialogTitle>{tt("Permanently delete")}{archives.length} {tt("task archives?")}</AlertDialogTitle>
           <AlertDialogDescription className="[overflow-wrap:anywhere]">
-            This will permanently delete approximately {formatArchiveBytes(bytes)} of archive files and {rows.toLocaleString()} associated data snapshots. This cannot be undone.
-          </AlertDialogDescription>
+            {tt("This will permanently delete approximately")}{formatArchiveBytes(bytes)} {tt("of archive files and")}{rows.toLocaleString()} {tt("associated data snapshots. This cannot be undone.")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{tt("Cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={pending}
@@ -1660,8 +1650,7 @@ function ArchiveDeleteDialog({
             }}
           >
             {pending && <Spinner data-icon="inline-start" />}
-            Permanently delete
-          </AlertDialogAction>
+            {tt("Permanently delete")}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -1820,7 +1809,7 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                 setQuery(event.target.value);
                 setPage(1);
               }}
-              placeholder="Search task name / description / ID"
+              placeholder={tt("Search task name / description / ID")}
               className="pl-8"
             />
           </div>
@@ -1832,32 +1821,32 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
             }}
           >
             <SelectTrigger className="w-36">
-              <SelectValue placeholder="Processing status" />
+              <SelectValue placeholder={tt("Processing status")} />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="archive_queued">Archive queued</SelectItem>
-                <SelectItem value="archiving">Archiving</SelectItem>
-                <SelectItem value="ready">Ready to restore</SelectItem>
-                <SelectItem value="restore_queued">Restore queued</SelectItem>
-                <SelectItem value="restoring">Restoring</SelectItem>
-                <SelectItem value="delete_queued">Deletion queued</SelectItem>
-                <SelectItem value="deleting">Deleting</SelectItem>
-                <SelectItem value="archive_failed">Archive failed</SelectItem>
-                <SelectItem value="restore_failed">Restore failed</SelectItem>
-                <SelectItem value="delete_failed">Deletion failed</SelectItem>
+                <SelectItem value="all">{tt("All statuses")}</SelectItem>
+                <SelectItem value="archive_queued">{tt("Archive queued")}</SelectItem>
+                <SelectItem value="archiving">{tt("Archiving")}</SelectItem>
+                <SelectItem value="ready">{tt("Ready to restore")}</SelectItem>
+                <SelectItem value="restore_queued">{tt("Restore queued")}</SelectItem>
+                <SelectItem value="restoring">{tt("Restoring")}</SelectItem>
+                <SelectItem value="delete_queued">{tt("Deletion queued")}</SelectItem>
+                <SelectItem value="deleting">{tt("Deleting")}</SelectItem>
+                <SelectItem value="archive_failed">{tt("Archive failed")}</SelectItem>
+                <SelectItem value="restore_failed">{tt("Restore failed")}</SelectItem>
+                <SelectItem value="delete_failed">{tt("Deletion failed")}</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span className="text-muted-foreground text-xs tabular-nums">{total} archives</span>
+          <span className="text-muted-foreground text-xs tabular-nums">{total} {tt("archives")}</span>
           {selectedArchives.length > 0 && (
             <>
-              <span className="text-xs tabular-nums">{selectedArchives.length} selected</span>
+              <span className="text-xs tabular-nums">{selectedArchives.length} {tt("selected")}</span>
               {restorable.length > 0 && (
                 <Button size="sm" variant="outline" onClick={() => void restoreMany(restorable)}>
                   <Undo2Icon data-icon="inline-start" />
-                  Restore {restorable.length}
+                  {tt("Restore")}{restorable.length}
                 </Button>
               )}
               {deletable.length > 0 && (
@@ -1867,7 +1856,7 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                   trigger={
                     <Button size="sm" variant="destructive">
                       <Trash2Icon data-icon="inline-start" />
-                      Permanently delete {deletable.length}
+                      {tt("Permanently delete")}{deletable.length}
                     </Button>
                   }
                 />
@@ -1882,8 +1871,8 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
         ) : archives.length === 0 ? (
           <Empty className="mx-4 border border-dashed lg:mx-6">
             <EmptyHeader>
-              <EmptyTitle>No task archives</EmptyTitle>
-              <EmptyDescription>Paused or completed tasks can be archived from the current tasks list.</EmptyDescription>
+              <EmptyTitle>{tt("No task archives")}</EmptyTitle>
+              <EmptyDescription>{tt("Paused or completed tasks can be archived from the current tasks list.")}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -1896,17 +1885,17 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                     onCheckedChange={(checked) =>
                       setSelected(checked === true ? new Set(selectable.map((archive) => archive.id)) : new Set())
                     }
-                    aria-label="Select archives on this page"
+                    aria-label={tt("Select archives on this page")}
                   />
                 </TableHead>
-                <TableHead>Task</TableHead>
-                <TableHead>Original status</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Archived</TableHead>
-                <TableHead>Compressed size</TableHead>
-                <TableHead>Data size</TableHead>
-                <TableHead className="min-w-44">Processing status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{tt("Task")}</TableHead>
+                <TableHead>{tt("Original status")}</TableHead>
+                <TableHead>{tt("Category")}</TableHead>
+                <TableHead>{tt("Archived")}</TableHead>
+                <TableHead>{tt("Compressed size")}</TableHead>
+                <TableHead>{tt("Data size")}</TableHead>
+                <TableHead className="min-w-44">{tt("Processing status")}</TableHead>
+                <TableHead className="text-right">{tt("Actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -1982,8 +1971,8 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                             size="icon"
                             variant="ghost"
                             onClick={() => void retry(archive)}
-                            aria-label="Retry archive operation"
-                            title="Retry"
+                            aria-label={tt("Retry archive operation")}
+                            title={tt("Retry")}
                           >
                             <Undo2Icon />
                           </Button>
@@ -1993,8 +1982,8 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                             size="icon"
                             variant="ghost"
                             onClick={() => void restoreMany([archive])}
-                            aria-label="Restore task"
-                            title="Restore task"
+                            aria-label={tt("Restore task")}
+                            title={tt("Restore task")}
                           >
                             <Undo2Icon />
                           </Button>
@@ -2004,7 +1993,7 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                             archives={[archive]}
                             onConfirm={() => deleteMany([archive])}
                             trigger={
-                              <Button size="icon" variant="ghost" aria-label="Permanently delete archive" title="Permanently delete">
+                              <Button size="icon" variant="ghost" aria-label={tt("Permanently delete archive")} title={tt("Permanently delete")}>
                                 <Trash2Icon />
                               </Button>
                             }
@@ -2087,7 +2076,7 @@ function DeleteOptionFields({
 
   return (
     <FieldSet disabled={disabled}>
-      <FieldLegend variant="label">Also delete related data</FieldLegend>
+      <FieldLegend variant="label">{tt("Also delete related data")}</FieldLegend>
       <FieldGroup className="gap-3">
         <Field orientation="horizontal">
           <Checkbox
@@ -2096,8 +2085,8 @@ function DeleteOptionFields({
             onCheckedChange={(checked) => updateAllOptions(checked === true)}
           />
           <FieldContent>
-            <FieldLabel htmlFor={`delete-all-${idPrefix}`}>Delete all</FieldLabel>
-            <FieldDescription>Select all related data below, including assets, traffic, files, findings, and LLM request/response records.</FieldDescription>
+            <FieldLabel htmlFor={`delete-all-${idPrefix}`}>{tt("Delete all")}</FieldLabel>
+            <FieldDescription>{tt("Select all related data below, including assets, traffic, files, findings, and LLM request/response records.")}</FieldDescription>
           </FieldContent>
         </Field>
         <Field orientation="horizontal">
@@ -2107,8 +2096,8 @@ function DeleteOptionFields({
             onCheckedChange={(checked) => updateOption("delete_assets", checked === true)}
           />
           <FieldContent>
-            <FieldLabel htmlFor={`delete-assets-${idPrefix}`}>Related assets</FieldLabel>
-            <FieldDescription>Delete assets exclusive to this task; shared assets are only unlinked from this task.</FieldDescription>
+            <FieldLabel htmlFor={`delete-assets-${idPrefix}`}>{tt("Related assets")}</FieldLabel>
+            <FieldDescription>{tt("Delete assets exclusive to this task; shared assets are only unlinked from this task.")}</FieldDescription>
           </FieldContent>
         </Field>
         <Field orientation="horizontal">
@@ -2118,8 +2107,8 @@ function DeleteOptionFields({
             onCheckedChange={(checked) => updateOption("delete_traffic", checked === true)}
           />
           <FieldContent>
-            <FieldLabel htmlFor={`delete-traffic-${idPrefix}`}>Related traffic</FieldLabel>
-            <FieldDescription>Delete traffic for the exact hostnames of linked assets. Traffic for shared hosts referenced by other tasks is retained.</FieldDescription>
+            <FieldLabel htmlFor={`delete-traffic-${idPrefix}`}>{tt("Related traffic")}</FieldLabel>
+            <FieldDescription>{tt("Delete traffic for the exact hostnames of linked assets. Traffic for shared hosts referenced by other tasks is retained.")}</FieldDescription>
           </FieldContent>
         </Field>
         <Field orientation="horizontal">
@@ -2129,8 +2118,8 @@ function DeleteOptionFields({
             onCheckedChange={(checked) => updateOption("delete_files", checked === true)}
           />
           <FieldContent>
-            <FieldLabel htmlFor={`delete-files-${idPrefix}`}>Task files</FieldLabel>
-            <FieldDescription>Delete uploaded files, command output, and other artifacts from this task’s workspace.</FieldDescription>
+            <FieldLabel htmlFor={`delete-files-${idPrefix}`}>{tt("Task files")}</FieldLabel>
+            <FieldDescription>{tt("Delete uploaded files, command output, and other artifacts from this task’s workspace.")}</FieldDescription>
           </FieldContent>
         </Field>
         <Field orientation="horizontal">
@@ -2140,8 +2129,8 @@ function DeleteOptionFields({
             onCheckedChange={(checked) => updateOption("delete_findings", checked === true)}
           />
           <FieldContent>
-            <FieldLabel htmlFor={`delete-findings-${idPrefix}`}>Related findings</FieldLabel>
-            <FieldDescription>Permanently delete independent finding records and reports produced by this task.</FieldDescription>
+            <FieldLabel htmlFor={`delete-findings-${idPrefix}`}>{tt("Related findings")}</FieldLabel>
+            <FieldDescription>{tt("Permanently delete independent finding records and reports produced by this task.")}</FieldDescription>
           </FieldContent>
         </Field>
         <Field orientation="horizontal">
@@ -2151,8 +2140,8 @@ function DeleteOptionFields({
             onCheckedChange={(checked) => updateOption("delete_llm_records", checked === true)}
           />
           <FieldContent>
-            <FieldLabel htmlFor={`delete-llm-records-${idPrefix}`}>LLM request/response records</FieldLabel>
-            <FieldDescription>Permanently delete recorded LLM requests, responses, tokens, and error details for this task.</FieldDescription>
+            <FieldLabel htmlFor={`delete-llm-records-${idPrefix}`}>{tt("LLM request/response records")}</FieldLabel>
+            <FieldDescription>{tt("Permanently delete recorded LLM requests, responses, tokens, and error details for this task.")}</FieldDescription>
           </FieldContent>
         </Field>
       </FieldGroup>
@@ -2190,13 +2179,13 @@ function DeleteTaskDialog({
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogTrigger asChild>
-        <Button size="icon" variant="outline" aria-label="Delete task">
+        <Button size="icon" variant="outline" aria-label={tt("Delete task")}>
           <Trash2Icon className="text-destructive" />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete task #{task.id}?</AlertDialogTitle>
+          <AlertDialogTitle>{tt("Delete task #")}{task.id}?</AlertDialogTitle>
           <AlertDialogDescription className="break-words">
             {task.description ? (
               <>
@@ -2209,12 +2198,11 @@ function DeleteTaskDialog({
             ) : (
               "This task"
             )}
-            ’s execution records and exploration graph will be permanently deleted.
-          </AlertDialogDescription>
+            {tt("’s execution records and exploration graph will be permanently deleted.")}</AlertDialogDescription>
         </AlertDialogHeader>
         <DeleteOptionFields idPrefix={task.id} options={options} onOptionsChange={setOptions} disabled={deleting} />
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={deleting}>{tt("Cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={deleting}
@@ -2262,23 +2250,22 @@ function MoveTasksCategoryDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button size="sm" variant="outline">
-          <FolderInputIcon data-icon="inline-start" /> Change category
-        </Button>
+          <FolderInputIcon data-icon="inline-start" /> {tt("Change category")}</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Change category for {count} selected tasks</DialogTitle>
-          <DialogDescription>The selected category will be applied to all selected tasks. Choose “Uncategorized” to remove them from their current category.</DialogDescription>
+          <DialogTitle>{tt("Change category for")}{count} {tt("selected tasks")}</DialogTitle>
+          <DialogDescription>{tt("The selected category will be applied to all selected tasks. Choose “Uncategorized” to remove them from their current category.")}</DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="bulk-category">Target category</FieldLabel>
+          <FieldLabel htmlFor="bulk-category">{tt("Target category")}</FieldLabel>
           <Select value={target} onValueChange={setTarget} disabled={moving}>
             <SelectTrigger id="bulk-category" className="w-full">
-              <SelectValue placeholder="Select a category" />
+              <SelectValue placeholder={tt("Select a category")} />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value={UNCATEGORIZED_VALUE}>Uncategorized</SelectItem>
+                <SelectItem value={UNCATEGORIZED_VALUE}>{tt("Uncategorized")}</SelectItem>
                 {categories.map((category) => (
                   <SelectItem key={category.id} value={String(category.id)}>
                     {category.name}
@@ -2287,13 +2274,12 @@ function MoveTasksCategoryDialog({
               </SelectGroup>
             </SelectContent>
           </Select>
-          {categories.length === 0 && <FieldDescription>No categories yet. Create one in “Manage categories.”</FieldDescription>}
+          {categories.length === 0 && <FieldDescription>{tt("No categories yet. Create one in “Manage categories.”")}</FieldDescription>}
         </Field>
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline" disabled={moving}>
-              Cancel
-            </Button>
+              {tt("Cancel")}</Button>
           </DialogClose>
           <Button
             disabled={moving}
@@ -2302,8 +2288,7 @@ function MoveTasksCategoryDialog({
             }}
           >
             {moving && <Spinner data-icon="inline-start" />}
-            Move
-          </Button>
+            {tt("Move")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -2346,15 +2331,14 @@ function BulkDeleteTasksDialog({
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogTrigger asChild>
         <Button size="sm" variant="outline">
-          <Trash2Icon className="text-destructive" /> Delete selected ({ids.length})
+          <Trash2Icon className="text-destructive" /> {tt("Delete selected (")}{ids.length})
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent className="max-h-[85vh] overflow-y-auto">
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {ids.length} selected tasks?</AlertDialogTitle>
+          <AlertDialogTitle>{tt("Delete")}{ids.length} {tt("selected tasks?")}</AlertDialogTitle>
           <AlertDialogDescription>
-            The execution records and exploration graphs for these tasks will be permanently deleted. The cleanup options below apply to all selected tasks.
-          </AlertDialogDescription>
+            {tt("The execution records and exploration graphs for these tasks will be permanently deleted. The cleanup options below apply to all selected tasks.")}</AlertDialogDescription>
         </AlertDialogHeader>
         <div className="text-muted-foreground flex flex-wrap gap-1 text-xs">
           {ids.slice(0, 30).map((id) => (
@@ -2362,11 +2346,11 @@ function BulkDeleteTasksDialog({
               #{id}
             </code>
           ))}
-          {ids.length > 30 && <span className="self-center">…and {ids.length} more</span>}
+          {ids.length > 30 && <span className="self-center">{tt("…and")}{ids.length} {tt("more")}</span>}
         </div>
         <DeleteOptionFields idPrefix="bulk" options={options} onOptionsChange={setOptions} disabled={deleting} />
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={deleting}>{tt("Cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={deleting}
@@ -2431,7 +2415,7 @@ function SourceTaskPicker({
         />
       </ComboboxChips>
       <ComboboxContent portalContainer={portalContainer}>
-        <ComboboxEmpty>No matching tasks</ComboboxEmpty>
+        <ComboboxEmpty>{tt("No matching tasks")}</ComboboxEmpty>
         <ComboboxList>
           {(taskID) => {
             const task = tasksByID.get(taskID);
@@ -2572,10 +2556,10 @@ function CategoryPicker({
               className="flex w-full items-center gap-2 px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
             >
               {creating ? <Spinner className="size-4" /> : <PlusIcon className="size-4" />}
-              Create category “{trimmed}”
+              {tt("Create category “")}{trimmed}”
             </button>
           ) : (
-            <div className="px-2 py-2 text-sm text-muted-foreground">Enter a name to search or create a category</div>
+            <div className="px-2 py-2 text-sm text-muted-foreground">{tt("Enter a name to search or create a category")}</div>
           ))}
       </ComboboxContent>
     </Combobox>
@@ -2635,10 +2619,10 @@ function CompanyPicker({
             <ComboboxChip key={companyID}>{companiesByID.get(companyID)?.name ?? `Company #${companyID}`}</ComboboxChip>
           ))}
         </ComboboxValue>
-        <ComboboxChipsInput id="task-companies" placeholder="Search company name or asset scope" />
+        <ComboboxChipsInput id="task-companies" placeholder={tt("Search company name or asset scope")} />
       </ComboboxChips>
       <ComboboxContent portalContainer={portalContainer}>
-        <ComboboxEmpty>No matching companies</ComboboxEmpty>
+        <ComboboxEmpty>{tt("No matching companies")}</ComboboxEmpty>
         <ComboboxList>
           {(companyID) => {
             const company = companiesByID.get(companyID);
@@ -2648,8 +2632,7 @@ function CompanyPicker({
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="min-w-0 flex-1 truncate font-medium">{company?.name ?? `Company #${companyID}`}</span>
                     <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                      {company?.asset_count ?? 0} assets
-                    </span>
+                      {company?.asset_count ?? 0} {tt("assets")}</span>
                   </div>
                   {company && (
                     <span className="text-muted-foreground truncate text-xs" title={companyScopeSummary(company)}>
@@ -2723,7 +2706,7 @@ function DraggableCategoryTask({ task, disabled, moving }: { task: Task; disable
             {...listeners}
             {...attributes}
             aria-label={`Drag task #${task.id}`}
-            title="Drag task"
+            title={tt("Drag task")}
           >
             <GripVerticalIcon />
           </Button>
@@ -2924,13 +2907,12 @@ function CategoryManagementSheet({
         <SheetTrigger asChild>
           <Button size="sm" variant="outline">
             <TagsIcon data-icon="inline-start" />
-            Manage categories
-          </Button>
+            {tt("Manage categories")}</Button>
         </SheetTrigger>
         <SheetContent className="grid h-full w-full! max-w-none! grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:w-[48rem]! sm:max-w-[48rem]!">
           <SheetHeader className="border-b px-6 py-5">
-            <SheetTitle>Manage task categories</SheetTitle>
-            <SheetDescription>Categories help filter and archive tasks. Changes do not affect task execution; deleting a category moves its tasks to Uncategorized.</SheetDescription>
+            <SheetTitle>{tt("Manage task categories")}</SheetTitle>
+            <SheetDescription>{tt("Categories help filter and archive tasks. Changes do not affect task execution; deleting a category moves its tasks to Uncategorized.")}</SheetDescription>
           </SheetHeader>
           <DndContext
             sensors={sensors}
@@ -2942,8 +2924,7 @@ function CategoryManagementSheet({
               <div className="flex min-h-0 flex-col border-b p-3 lg:border-r lg:border-b-0">
                 <Button type="button" variant="outline" className="w-full" onClick={startNew}>
                   <PlusIcon data-icon="inline-start" />
-                  New category
-                </Button>
+                  {tt("New category")}</Button>
                 <ScrollArea className="mt-2 max-h-44 lg:max-h-none lg:flex-1">
                   <div className="flex flex-col gap-1 pr-2">
                     <CategoryDropTarget
@@ -2972,12 +2953,12 @@ function CategoryManagementSheet({
                 <FieldGroup className="p-6">
                   {selectedView !== "uncategorized" && (
                     <Field>
-                      <FieldLabel htmlFor="task-category-name">Category name</FieldLabel>
+                      <FieldLabel htmlFor="task-category-name">{tt("Category name")}</FieldLabel>
                       <Input
                         id="task-category-name"
                         value={draftName}
                         onChange={(event) => setDraftName(event.target.value)}
-                        placeholder="e.g. External assessment"
+                        placeholder={tt("e.g. External assessment")}
                         maxLength={80}
                         onKeyDown={(event) => {
                           if (event.key === "Enter") void saveCategory();
@@ -3006,7 +2987,7 @@ function CategoryManagementSheet({
                         <Empty className="min-h-36 border">
                           <EmptyHeader>
                             <EmptyTitle>{selectedCategory ? "No tasks in this category" : "No uncategorized tasks"}</EmptyTitle>
-                            <EmptyDescription>Tasks will appear here when assigned to this category.</EmptyDescription>
+                            <EmptyDescription>{tt("Tasks will appear here when assigned to this category.")}</EmptyDescription>
                           </EmptyHeader>
                         </Empty>
                       ) : (
@@ -3038,12 +3019,10 @@ function CategoryManagementSheet({
                 onClick={() => setDeleteOpen(true)}
               >
                 <Trash2Icon data-icon="inline-start" />
-                Delete category
-              </Button>
+                {tt("Delete category")}</Button>
             )}
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Close
-            </Button>
+              {tt("Close")}</Button>
             {selectedView !== "uncategorized" && (
               <Button
                 type="button"
@@ -3060,13 +3039,12 @@ function CategoryManagementSheet({
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete category “{selectedCategory?.name || "Untitled category"}”?</AlertDialogTitle>
+            <AlertDialogTitle>{tt("Delete category “")}{selectedCategory?.name || "Untitled category"}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              When this category is deleted, its {selectedCategory?.task_count ?? 0} tasks will be moved to “Uncategorized.” Task data will not be deleted.
-            </AlertDialogDescription>
+              {tt("When this category is deleted, its")}{selectedCategory?.task_count ?? 0} {tt("tasks will be moved to “Uncategorized.” Task data will not be deleted.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{tt("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={deleting}
@@ -3214,8 +3192,7 @@ function CreateTaskSheet({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button size="sm">
-          <PlusIcon /> New task
-        </Button>
+          <PlusIcon /> {tt("New task")}</Button>
       </SheetTrigger>
       {/* 45vw right-side drawer with full-height scrolling, so long forms are not
           constrained by a dialog. It becomes full-width on narrow screens. The flex
@@ -3226,8 +3203,8 @@ function CreateTaskSheet({
         className="w-full! max-w-none! gap-0 p-0 sm:w-[45vw]! sm:max-w-[45vw]!"
       >
         <SheetHeader className="border-b p-6">
-          <SheetTitle>New task</SheetTitle>
-          <SheetDescription>Enter the test subject and goal. Expand advanced settings as needed.</SheetDescription>
+          <SheetTitle>{tt("New task")}</SheetTitle>
+          <SheetDescription>{tt("Enter the test subject and goal. Expand advanced settings as needed.")}</SheetDescription>
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto p-6">
@@ -3249,16 +3226,16 @@ function CreateTaskSheet({
               portalContainer={sheetContentRef}
             />
             <div className="grid gap-2">
-              <Label htmlFor="name">Name (optional)</Label>
+              <Label htmlFor="name">{tt("Name (optional)")}</Label>
               <Input
                 id="name"
-                placeholder="Choose a descriptive name, e.g. Acme website assessment"
+                placeholder={tt("Choose a descriptive name, e.g. Acme website assessment")}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
             <Field>
-              <FieldLabel htmlFor="task-category">Task category</FieldLabel>
+              <FieldLabel htmlFor="task-category">{tt("Task category")}</FieldLabel>
               <CategoryPicker
                 categories={categories}
                 value={categoryID}
@@ -3266,14 +3243,14 @@ function CreateTaskSheet({
                 onCategoryCreated={onCategoriesChanged}
                 portalContainer={sheetContentRef}
               />
-              <FieldDescription>Optional; select one category to filter and archive tasks. Does not affect agent execution.</FieldDescription>
+              <FieldDescription>{tt("Optional; select one category to filter and archive tasks. Does not affect agent execution.")}</FieldDescription>
             </Field>
             <div className="grid gap-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">{tt("Description")}</Label>
               <Textarea
                 id="description"
                 className="min-h-32"
-                placeholder="Test subject and background, e.g. assess example.com"
+                placeholder={tt("Test subject and background, e.g. assess example.com")}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
@@ -3295,8 +3272,7 @@ function CreateTaskSheet({
                   disabled={uploading}
                 >
                   {uploading ? <Loader2Icon className="animate-spin" /> : <PaperclipIcon />}
-                  Upload files
-                </Button>
+                  {tt("Upload files")}</Button>
                 <span className="text-muted-foreground text-xs">
                   {uploadCount > 0
                     ? `${uploadCount} files uploaded. Their absolute paths were appended to the description (editable).`
@@ -3305,17 +3281,17 @@ function CreateTaskSheet({
               </div>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="goal">Goal</Label>
+              <Label htmlFor="goal">{tt("Goal")}</Label>
               <Textarea
                 id="goal"
                 className="min-h-32"
-                placeholder="What should be achieved? For example, gain access to the admin panel or server."
+                placeholder={tt("What should be achieved? For example, gain access to the admin panel or server.")}
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
               />
             </div>
             <Field>
-              <FieldLabel htmlFor="source-tasks">Linked tasks</FieldLabel>
+              <FieldLabel htmlFor="source-tasks">{tt("Linked tasks")}</FieldLabel>
               <SourceTaskPicker
                 tasks={tasks}
                 value={sourceTaskIDs}
@@ -3323,12 +3299,11 @@ function CreateTaskSheet({
                 portalContainer={sheetContentRef}
               />
               <FieldDescription>
-                Link up to {MAX_SOURCE_TASKS}{" "}
-                tasks. Selected tasks’ persistent blackboard, asset scope, and related traffic are inherited read-only in real time; this task writes to its own blackboard.
-              </FieldDescription>
+                {tt("Link up to")}{MAX_SOURCE_TASKS}{" "}
+                {tt("tasks. Selected tasks’ persistent blackboard, asset scope, and related traffic are inherited read-only in real time; this task writes to its own blackboard.")}</FieldDescription>
             </Field>
             <Field>
-              <FieldLabel htmlFor="task-companies">Linked company asset scopes</FieldLabel>
+              <FieldLabel htmlFor="task-companies">{tt("Linked company asset scopes")}</FieldLabel>
               <CompanyPicker
                 companies={companies}
                 value={companyIDs}
@@ -3336,19 +3311,16 @@ function CreateTaskSheet({
                 portalContainer={sheetContentRef}
               />
               <FieldDescription>
-                When the task is created, existing assets from selected companies are added as “test assets.” Domains, IPs, CIDRs, ICP filings, and company keywords are provided to agents
-                as scope context; this does not generate intents or force changes to execution targets.
-              </FieldDescription>
+                {tt("When the task is created, existing assets from selected companies are added as “test assets.” Domains, IPs, CIDRs, ICP filings, and company keywords are provided to agents as scope context; this does not generate intents or force changes to execution targets.")}</FieldDescription>
             </Field>
             <Field>
-              <FieldLabel htmlFor="task-intercept-rules">Task-level asset block / allow rules (optional)</FieldLabel>
+              <FieldLabel htmlFor="task-intercept-rules">{tt("Task-level asset block / allow rules (optional)")}</FieldLabel>
               <AssetInterceptRulesEditor value={interceptRules} onChange={setInterceptRules} />
               <FieldDescription>
-                Applies only to this task and is not added to global rules. Evaluation order: check block rules (including global rules) first; a match blocks testing. If no block rule matches and this task has allow rules, at least one allow rule must match; otherwise testing is blocked. If no allow rules are configured, no allowlist is enforced.
-              </FieldDescription>
+                {tt("Applies only to this task and is not added to global rules. Evaluation order: check block rules (including global rules) first; a match blocks testing. If no block rule matches and this task has allow rules, at least one allow rule must match; otherwise testing is blocked. If no allow rules are configured, no allowlist is enforced.")}</FieldDescription>
             </Field>
             <Field>
-              <FieldLabel htmlFor="llm-profiles">LLM profile chain</FieldLabel>
+              <FieldLabel htmlFor="llm-profiles">{tt("LLM profile chain")}</FieldLabel>
               <TaskLLMProfileChain
                 profiles={profiles}
                 value={llmProfileIDs}
@@ -3356,7 +3328,7 @@ function CreateTaskSheet({
                 inputId="llm-profiles"
                 portalContainer={sheetContentRef}
               />
-              <FieldDescription>Fail over in list order. The first profile is active; the next is used only when the current profile is explicitly out of quota.</FieldDescription>
+              <FieldDescription>{tt("Fail over in list order. The first profile is active; the next is used only when the current profile is explicitly out of quota.")}</FieldDescription>
             </Field>
 
             {/* Keep advanced settings (timeout, heartbeat, seed intent) collapsed by
@@ -3364,40 +3336,36 @@ function CreateTaskSheet({
             <Collapsible>
               <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-4 text-sm font-medium">
                 <ChevronRightIcon className="text-muted-foreground size-4 transition-transform group-data-[state=open]:rotate-90" />
-                Advanced settings
-                <span className="text-muted-foreground ml-auto text-xs font-normal">Timeout · Heartbeat · First intent</span>
+                {tt("Advanced settings")}<span className="text-muted-foreground ml-auto text-xs font-normal">{tt("Timeout · Heartbeat · First intent")}</span>
               </CollapsibleTrigger>
               <CollapsibleContent className="grid gap-5 pt-5">
                 <div className="grid gap-2">
-                  <Label htmlFor="timeout-min">Task timeout (minutes, optional)</Label>
+                  <Label htmlFor="timeout-min">{tt("Task timeout (minutes, optional)")}</Label>
                   <Input
                     id="timeout-min"
                     type="number"
                     min={0}
                     className="w-40"
-                    placeholder="Blank = no timeout"
+                    placeholder={tt("Blank = no timeout")}
                     value={timeoutMin}
                     onChange={(e) => setTimeoutMin(e.target.value)}
                   />
                   <p className="text-muted-foreground text-xs">
-                    When the timeout is reached, a graceful wrap-up runs (agents save their work and the planner makes a final decision), then the task enters the timeout terminal state.
-                  </p>
+                    {tt("When the timeout is reached, a graceful wrap-up runs (agents save their work and the planner makes a final decision), then the task enters the timeout terminal state.")}</p>
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="heartbeat-min">Planner heartbeat (minutes)</Label>
+                  <Label htmlFor="heartbeat-min">{tt("Planner heartbeat (minutes)")}</Label>
                   <Input
                     id="heartbeat-min"
                     type="number"
                     min={10}
                     className="w-40"
-                    placeholder="Default: 10"
+                    placeholder={tt("Default: 10")}
                     value={heartbeatMin}
                     onChange={(e) => setHeartbeatMin(e.target.value)}
                   />
                   <p className="text-muted-foreground text-xs">
-                    A planning run is triggered automatically after this much time has passed since the previous run ended or the task started, provided no trigger occurred in the meantime. This helps recover from stalled runs and prompts the planner to supervise active
-                    workers. Minimum: 10 minutes.
-                  </p>
+                    {tt("A planning run is triggered automatically after this much time has passed since the previous run ended or the task started, provided no trigger occurred in the meantime. This helps recover from stalled runs and prompts the planner to supervise active workers. Minimum: 10 minutes.")}</p>
                 </div>
                 <div className="grid gap-2">
                   <label htmlFor="seed-first-intent" className="flex items-center gap-2 text-sm">
@@ -3406,12 +3374,9 @@ function CreateTaskSheet({
                       checked={seedFirstIntent}
                       onCheckedChange={(v) => setSeedFirstIntent(!!v)}
                     />
-                    Dispatch the first intent immediately (description + goal)
-                  </label>
+                    {tt("Dispatch the first intent immediately (description + goal)")}</label>
                   <p className="text-muted-foreground text-xs">
-                    When enabled, the description and goal are dispatched as an intent as soon as the task is created. The worker starts immediately without waiting for the first planning run; the planner then evaluates and adds follow-up work.
-                    Recommended for CTF tasks and other cases that can often be solved in one work session. When disabled, the standard plan-then-execute flow is used.
-                  </p>
+                    {tt("When enabled, the description and goal are dispatched as an intent as soon as the task is created. The worker starts immediately without waiting for the first planning run; the planner then evaluates and adds follow-up work. Recommended for CTF tasks and other cases that can often be solved in one work session. When disabled, the standard plan-then-execute flow is used.")}</p>
                 </div>
                 <div className="grid gap-2">
                   <label htmlFor="coverage-enabled" className="flex items-center gap-2 text-sm">
@@ -3420,12 +3385,9 @@ function CreateTaskSheet({
                       checked={coverageEnabled}
                       onCheckedChange={(v) => setCoverageEnabled(!!v)}
                     />
-                    Asset coverage
-                  </label>
+                    {tt("Asset coverage")}</label>
                   <p className="text-muted-foreground text-xs">
-                    Enabled by default: calculate and display test coverage, show progress in the overview graph, and accumulate test scope automatically. When disabled, coverage is no longer calculated or displayed,
-                    the overview graph shows assets without progress, and agents no longer receive scope tools. This does not affect linked company asset scopes.
-                  </p>
+                    {tt("Enabled by default: calculate and display test coverage, show progress in the overview graph, and accumulate test scope automatically. When disabled, coverage is no longer calculated or displayed, the overview graph shows assets without progress, and agents no longer receive scope tools. This does not affect linked company asset scopes.")}</p>
                 </div>
               </CollapsibleContent>
             </Collapsible>
@@ -3434,7 +3396,7 @@ function CreateTaskSheet({
 
         <SheetFooter className="flex-row justify-end gap-2 border-t p-4">
           <SheetClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline">{tt("Cancel")}</Button>
           </SheetClose>
           <Button onClick={createTask} disabled={creating || uploading}>
             {creating && <Spinner data-icon="inline-start" />}

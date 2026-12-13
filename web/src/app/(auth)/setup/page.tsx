@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import { useEffect, useState } from "react";
 
 import { useRouter } from "next/navigation";
@@ -68,7 +69,7 @@ export default function SetupPage() {
           <div className="absolute size-60 rounded-full border border-primary-foreground/15" />
           <div className="absolute size-40 rounded-full border border-primary-foreground/20" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="ARTEX" width={160} height={160} className="relative brightness-0 invert" />
+          <img src="/logo.png" alt={tt("ARTEX")} width={160} height={160} className="relative brightness-0 invert" />
         </div>
       </div>
 
@@ -87,31 +88,30 @@ export default function SetupPage() {
             <div className="flex flex-col gap-4">
               {error && <p className="text-center text-sm text-destructive">{error}</p>}
               <Button type="button" className="w-full" onClick={() => window.location.reload()}>
-                Try again
-              </Button>
+                {tt("Try again")}</Button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor="password">New password</Label>
+                <Label htmlFor="password">{tt("New password")}</Label>
                 <Input
                   id="password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 12 characters"
+                  placeholder={tt("At least 12 characters")}
                   autoFocus
                   autoComplete="new-password"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="confirm">Confirm password</Label>
+                <Label htmlFor="confirm">{tt("Confirm password")}</Label>
                 <Input
                   id="confirm"
                   type="password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
-                  placeholder="Enter your password again"
+                  placeholder={tt("Enter your password again")}
                   autoComplete="new-password"
                 />
               </div>

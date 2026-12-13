@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { ExplorationGraph } from "@/components/exploration-graph";
@@ -35,8 +36,7 @@ export function FindingLineageView({ findingId }: { findingId: string }) {
   if (loaded && nodes.length === 0) {
     return (
       <p className="text-muted-foreground p-6 text-sm">
-        No attack path to display (this finding is not linked to an exploration node, or its task has been deleted).
-      </p>
+        {tt("No attack path to display (this finding is not linked to an exploration node, or its task has been deleted).")}</p>
     );
   }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 // Shared LLM retry configuration: each of the five retry layers has a count and interval.
 //
 // From innermost to outermost: connection (SDK), empty response (SDK), provider
@@ -191,11 +192,11 @@ export function RetryRuleFields({
         {/* Show which errors reach this layer, including status codes. A setting has
             no effect when the error never reaches this layer. */}
         <p className="text-muted-foreground text-xs">
-          <span className="font-medium text-foreground">Triggers</span>: {meta.trigger}
+          <span className="font-medium text-foreground">{tt("Triggers")}</span>: {meta.trigger}
         </p>
         {!compact && meta.skips && (
           <p className="text-muted-foreground text-xs">
-            <span className="font-medium text-foreground">Not handled here</span>: {meta.skips}
+            <span className="font-medium text-foreground">{tt("Not handled here")}</span>: {meta.skips}
           </p>
         )}
         {!compact && <p className="text-muted-foreground text-xs">{meta.desc}</p>}
@@ -215,19 +216,18 @@ export function RetryRuleFields({
         </div>
         <div className="flex items-center gap-2">
           <Label htmlFor={`${idPrefix}-${layer}-ms`} className="text-muted-foreground text-xs">
-            Interval (ms)
-          </Label>
+            {tt("Interval (ms)")}</Label>
           <NumField
             id={`${idPrefix}-${layer}-ms`}
             min={0}
             value={value.interval_ms}
-            placeholder="Default backoff"
+            placeholder={tt("Default backoff")}
             onChange={(n) => onChange({ ...value, interval_ms: n })}
           />
           <span className="text-muted-foreground text-xs">{human ? `Fixed: ${human}` : meta.defInterval}</span>
         </div>
       </div>
-      {!compact && <p className="text-muted-foreground text-xs">Blank = use default; {meta.offHint}.</p>}
+      {!compact && <p className="text-muted-foreground text-xs">{tt("Blank = use default;")}{meta.offHint}.</p>}
     </div>
   );
 }
@@ -243,11 +243,9 @@ export function ProfileRetryFields({
   return (
     <div className="grid gap-3 rounded-lg border p-3">
       <div className="grid gap-0.5">
-        <Label className="text-sm">Retry overrides</Label>
+        <Label className="text-sm">{tt("Retry overrides")}</Label>
         <p className="text-muted-foreground text-xs">
-          Applies only to this profile and overrides the global defaults under “Retries and backoff.” Leave a field blank to use the global value; set attempts to -1 to disable that retry layer.
-          A specified interval replaces exponential backoff. The circuit breaker and intent retries are process-wide and can only be changed on the global settings page.
-        </p>
+          {tt("Applies only to this profile and overrides the global defaults under “Retries and backoff.” Leave a field blank to use the global value; set attempts to -1 to disable that retry layer. A specified interval replaces exponential backoff. The circuit breaker and intent retries are process-wide and can only be changed on the global settings page.")}</p>
       </div>
       {(["connect", "empty", "stream"] as const).map((k) => (
         <div key={k} className="border-t pt-3 first:border-t-0 first:pt-0">
@@ -307,21 +305,16 @@ export function RetryPolicyPanel() {
   if (loading) {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-dashed p-10 text-muted-foreground text-sm">
-        <Loader2Icon className="size-4 animate-spin" /> Loading retry settings…
-      </div>
+        <Loader2Icon className="size-4 animate-spin" /> {tt("Loading retry settings…")}</div>
     );
   }
 
   return (
     <div className="grid gap-4">
       <div className="rounded-lg border bg-muted/30 p-3 text-muted-foreground text-xs leading-relaxed">
-        A failed model call can pass through five retry layers, from inner to outer:
-        <span className="text-foreground"> Connection → Empty response → Same-provider safe window → Pool circuit breaker → Intent retry</span>
-        . Outer layers run only after inner layers are exhausted, so attempt counts
-        <span className="text-foreground"> multiply</span>
-        —maxing out every layer can burn through dozens of requests for a single transient failure.
-        Leaving everything blank uses the current defaults and preserves the behavior from before this page existed. The first three layers can be overridden per model profile.
-      </div>
+        {tt("A failed model call can pass through five retry layers, from inner to outer:")}<span className="text-foreground"> {tt("Connection → Empty response → Same-provider safe window → Pool circuit breaker → Intent retry")}</span>
+        {tt(". Outer layers run only after inner layers are exhausted, so attempt counts")}<span className="text-foreground"> {tt("multiply")}</span>
+        {tt("—maxing out every layer can burn through dozens of requests for a single transient failure. Leaving everything blank uses the current defaults and preserves the behavior from before this page existed. The first three layers can be overridden per model profile.")}</div>
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {(Object.keys(RETRY_LAYERS) as LayerKey[]).map((k) => (
@@ -332,11 +325,9 @@ export function RetryPolicyPanel() {
       <div className="flex gap-2">
         <Button onClick={save} disabled={saving}>
           {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
-          Save
-        </Button>
+          {tt("Save")}</Button>
         <Button variant="outline" onClick={() => setPolicy(ZERO_POLICY)} disabled={saving}>
-          Restore all defaults
-        </Button>
+          {tt("Restore all defaults")}</Button>
       </div>
     </div>
   );

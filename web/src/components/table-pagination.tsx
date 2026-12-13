@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import { useEffect, useRef } from "react";
 
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
@@ -64,13 +65,13 @@ export function TablePagination({
             ))}
           </SelectContent>
         </Select>
-        <span>per page</span>
+        <span>{tt("per page")}</span>
         {total > 0 ? (
           <span className="tabular-nums">
-            {from}–{to} of {total}
+            {from}–{to} {tt("of")}{total}
           </span>
         ) : (
-          <span>0 items</span>
+          <span>{tt("0 items")}</span>
         )}
       </div>
 
@@ -83,7 +84,7 @@ export function TablePagination({
                 size="icon-sm"
                 disabled={safePage === 1}
                 onClick={() => onPageChange(safePage - 1)}
-                aria-label="Previous page"
+                aria-label={tt("Previous page")}
               >
                 <ChevronLeftIcon className="size-4" />
               </Button>
@@ -112,7 +113,7 @@ export function TablePagination({
                 size="icon-sm"
                 disabled={safePage === totalPages}
                 onClick={() => onPageChange(safePage + 1)}
-                aria-label="Next page"
+                aria-label={tt("Next page")}
               >
                 <ChevronRightIcon className="size-4" />
               </Button>

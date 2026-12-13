@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import Link from "next/link";
@@ -26,7 +27,7 @@ function AgentDetailInner() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Agent</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{tt("Agent")}</h1>
           <p className="text-muted-foreground font-mono text-xs">{key}</p>
         </div>
       </div>

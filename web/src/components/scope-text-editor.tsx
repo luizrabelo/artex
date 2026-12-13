@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -52,7 +53,7 @@ export function ScopeTextEditor({
       />
       {parsed.rules.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground text-xs">
-          <span>{parsed.rules.length} recognized</span>
+          <span>{parsed.rules.length} {tt("recognized")}</span>
           {Object.entries(SCOPE_KIND_LABELS).map(([kind, kindLabel]) => {
             const count = counts.get(kind as CompanyScopeKind) ?? 0;
             return count > 0 ? (
@@ -67,10 +68,10 @@ export function ScopeTextEditor({
         <FieldError>
           {parsed.errors.slice(0, 5).map((item) => (
             <span key={`${item.line}-${item.error}`} className="block">
-              Line {item.line}: {item.error}
+              {tt("Line")}{item.line}: {item.error}
             </span>
           ))}
-          {parsed.errors.length > 5 && <span className="block">{parsed.errors.length - 5} more errors</span>}
+          {parsed.errors.length > 5 && <span className="block">{parsed.errors.length - 5} {tt("more errors")}</span>}
         </FieldError>
       )}
     </Field>

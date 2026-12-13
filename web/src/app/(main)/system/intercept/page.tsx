@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 import { toast } from "sonner";
 import {
@@ -176,9 +177,9 @@ const defaultForm = (): RuleForm => ({
 // ---- small components ----
 
 function ActionBadge({ action }: { action: InterceptAction }) {
-  if (action === "allow") return <Badge variant="secondary">Allow</Badge>;
-  if (action === "deny")  return <Badge variant="destructive">Deny</Badge>;
-  return <Badge variant="outline" className="border-amber-400 text-amber-600">Ask</Badge>;
+  if (action === "allow") return <Badge variant="secondary">{tt("Allow")}</Badge>;
+  if (action === "deny")  return <Badge variant="destructive">{tt("Deny")}</Badge>;
+  return <Badge variant="outline" className="border-amber-400 text-amber-600">{tt("Ask")}</Badge>;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -290,10 +291,9 @@ function JudgeCard() {
         <div className="flex items-center gap-2.5">
           <BotIcon className={`h-5 w-5 shrink-0 ${cfg.enabled ? "text-violet-600" : "text-muted-foreground"}`} />
           <div>
-            <p className="text-sm font-semibold leading-tight">Model fallback approval</p>
+            <p className="text-sm font-semibold leading-tight">{tt("Model fallback approval")}</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Commands are assessed semantically by the model only when they are within the <span className="font-medium text-foreground">interception scope</span> and <span className="font-medium text-foreground">no interception rules match</span> (allow / ask for review / deny).
-            </p>
+              {tt("Commands are assessed semantically by the model only when they are within the")}<span className="font-medium text-foreground">{tt("interception scope")}</span> {tt("and")}<span className="font-medium text-foreground">{tt("no interception rules match")}</span> {tt("(allow / ask for review / deny).")}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -308,27 +308,24 @@ function JudgeCard() {
           <CardContent className="p-4">
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">Approval token usage</p>
+                <p className="text-sm font-medium">{tt("Approval token usage")}</p>
                 <p className="text-xs text-muted-foreground">
-                  Cumulative usage for model fallback approvals, tracked separately (worker=judge) and not included in model profile totals
-                </p>
+                  {tt("Cumulative usage for model fallback approvals, tracked separately (worker=judge) and not included in model profile totals")}</p>
               </div>
               <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={loadUsage}>
-                Refresh
-              </Button>
+                {tt("Refresh")}</Button>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <JudgeStat label="Approval calls" value={usage.calls.toLocaleString()} />
-              <JudgeStat label="Input tokens" value={fmtTokens(usage.input_tokens)} />
-              <JudgeStat label="Output tokens" value={fmtTokens(usage.output_tokens)} />
-              <JudgeStat label="Cache reads" value={fmtTokens(usage.cache_read_tokens)} />
-              <JudgeStat label="Cache writes" value={fmtTokens(usage.cache_write_tokens)} />
+              <JudgeStat label={tt("Approval calls")} value={usage.calls.toLocaleString()} />
+              <JudgeStat label={tt("Input tokens")} value={fmtTokens(usage.input_tokens)} />
+              <JudgeStat label={tt("Output tokens")} value={fmtTokens(usage.output_tokens)} />
+              <JudgeStat label={tt("Cache reads")} value={fmtTokens(usage.cache_read_tokens)} />
+              <JudgeStat label={tt("Cache writes")} value={fmtTokens(usage.cache_write_tokens)} />
             </div>
             {usage.daily.length > 0 && (
               <div className="mt-4">
                 <p className="mb-2 text-[10px] uppercase tracking-wider text-muted-foreground">
-                  Daily usage over the last 30 days (input + output)
-                </p>
+                  {tt("Daily usage over the last 30 days (input + output)")}</p>
                 <JudgeSparkbars daily={usage.daily} />
               </div>
             )}
@@ -343,21 +340,20 @@ function JudgeCard() {
             <CardContent className="flex h-full flex-col gap-2 p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium">Approval prompt</p>
-                  <p className="text-xs text-muted-foreground">The model uses this to decide ALLOW / ASK / DENY. Editable.</p>
+                  <p className="text-sm font-medium">{tt("Approval prompt")}</p>
+                  <p className="text-xs text-muted-foreground">{tt("The model uses this to decide ALLOW / ASK / DENY. Editable.")}</p>
                 </div>
                 <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={restorePrompt} disabled={saving}>
-                  Restore default template
-                </Button>
+                  {tt("Restore default template")}</Button>
               </div>
               <Textarea
                 className="min-h-[22rem] flex-1 resize-none font-mono text-xs leading-relaxed"
                 value={cfg.prompt}
                 onChange={(e) => patch({ prompt: e.target.value })}
-                placeholder="Leave blank to use the built-in template"
+                placeholder={tt("Leave blank to use the built-in template")}
                 spellCheck={false}
               />
-              <p className="text-right text-[11px] text-muted-foreground">{cfg.prompt.length} characters</p>
+              <p className="text-right text-[11px] text-muted-foreground">{cfg.prompt.length} {tt("characters")}</p>
             </CardContent>
           </Card>
 
@@ -365,12 +361,12 @@ function JudgeCard() {
           <Card className="lg:col-span-2">
             <CardContent className="space-y-5 p-4">
               <div className="space-y-4">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Decision model and policy</p>
-                <Field label="Approval model">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{tt("Decision model and policy")}</p>
+                <Field label={tt("Approval model")}>
                   <Select value={String(cfg.profile_id || 0)} onValueChange={(v) => patch({ profile_id: Number(v) })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={FOLLOW_ACTIVE}>Use active profile</SelectItem>
+                      <SelectItem value={FOLLOW_ACTIVE}>{tt("Use active profile")}</SelectItem>
                       {profiles.map((p) => (
                         <SelectItem key={p.id} value={p.id}>
                           {p.name} ({p.model})
@@ -379,7 +375,7 @@ function JudgeCard() {
                     </SelectContent>
                   </Select>
                 </Field>
-                <Field label="Model decision timeout (seconds)">
+                <Field label={tt("Model decision timeout (seconds)")}>
                   <Input
                     type="number"
                     min={1}
@@ -390,13 +386,13 @@ function JudgeCard() {
                     }}
                   />
                 </Field>
-                <Field label="If the model fails (error / timeout / unparseable response)">
+                <Field label={tt("If the model fails (error / timeout / unparseable response)")}>
                   <Select value={cfg.fail_action} onValueChange={(v) => patch({ fail_action: v as JudgeConfig["fail_action"] })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="allow">Allow</SelectItem>
-                      <SelectItem value="ask">Request human approval</SelectItem>
-                      <SelectItem value="deny">Deny</SelectItem>
+                      <SelectItem value="allow">{tt("Allow")}</SelectItem>
+                      <SelectItem value="ask">{tt("Request human approval")}</SelectItem>
+                      <SelectItem value="deny">{tt("Deny")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </Field>
@@ -405,8 +401,8 @@ function JudgeCard() {
               <Separator />
 
               <div className="space-y-4">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Human approval (when the model requests review)</p>
-                <Field label="Approval timeout (seconds)">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{tt("Human approval (when the model requests review)")}</p>
+                <Field label={tt("Approval timeout (seconds)")}>
                   <Input
                     type="number"
                     min={5}
@@ -417,12 +413,12 @@ function JudgeCard() {
                     }}
                   />
                 </Field>
-                <Field label="Action on timeout">
+                <Field label={tt("Action on timeout")}>
                   <Select value={cfg.ask_timeout_action} onValueChange={(v) => patch({ ask_timeout_action: v as JudgeConfig["ask_timeout_action"] })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="deny">Deny</SelectItem>
-                      <SelectItem value="allow">Allow</SelectItem>
+                      <SelectItem value="deny">{tt("Deny")}</SelectItem>
+                      <SelectItem value="allow">{tt("Allow")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </Field>
@@ -614,10 +610,9 @@ export default function InterceptPage() {
       <div className="flex items-center gap-2.5">
         <ShieldAlertIcon className="h-5 w-5 shrink-0" />
         <div>
-          <h1 className="text-lg font-semibold leading-tight">Command interception</h1>
+          <h1 className="text-lg font-semibold leading-tight">{tt("Command interception")}</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Commands are checked against interception rules before tools run. Unmatched commands can be assessed by the fallback model.
-          </p>
+            {tt("Commands are checked against interception rules before tools run. Unmatched commands can be assessed by the fallback model.")}</p>
         </div>
       </div>
 
@@ -632,14 +627,13 @@ export default function InterceptPage() {
       >
         <div className="flex min-w-0 items-center gap-2 text-sm">
           <ListFilterIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="shrink-0 font-medium">Interception scope</span>
+          <span className="shrink-0 font-medium">{tt("Interception scope")}</span>
           {scopeTools.length === 0 ? (
             <span className="text-amber-700 dark:text-amber-500">
-              No tools enabled — interception rules and model fallback are inactive.
-            </span>
+              {tt("No tools enabled — interception rules and model fallback are inactive.")}</span>
           ) : (
             <>
-              <Badge variant="secondary" className="shrink-0">{scopeTools.length} tools</Badge>
+              <Badge variant="secondary" className="shrink-0">{scopeTools.length} {tt("tools")}</Badge>
               <span className="truncate text-muted-foreground" title={scopeTools.join(", ")}>
                 {scopeTools.join(", ")}
               </span>
@@ -653,52 +647,48 @@ export default function InterceptPage() {
           onClick={openScope}
         >
           <ListFilterIcon className="h-4 w-4" />
-          Configure scope
-        </Button>
+          {tt("Configure scope")}</Button>
       </div>
 
       <Tabs defaultValue="rules" className="flex-1">
         <TabsList>
-          <TabsTrigger value="rules">Interception rules</TabsTrigger>
-          <TabsTrigger value="judge">Model settings</TabsTrigger>
+          <TabsTrigger value="rules">{tt("Interception rules")}</TabsTrigger>
+          <TabsTrigger value="judge">{tt("Model settings")}</TabsTrigger>
         </TabsList>
 
         {/* ---- Tab: interception rules ---- */}
         <TabsContent value="rules" className="mt-4 flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
-              Rules are checked by priority (higher numbers first); the first match is applied.
-            </p>
+              {tt("Rules are checked by priority (higher numbers first); the first match is applied.")}</p>
             <Button onClick={openNew} size="sm" className="shrink-0">
               <PlusIcon className="h-4 w-4" />
-              New rule
-            </Button>
+              {tt("New rule")}</Button>
           </div>
 
           <Card>
             <CardContent className="p-0">
           {loading ? (
-            <p className="p-6 text-sm text-muted-foreground">Loading…</p>
+            <p className="p-6 text-sm text-muted-foreground">{tt("Loading…")}</p>
           ) : rules.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
               <ShieldAlertIcon className="h-8 w-8 text-muted-foreground/40" />
-              <p className="text-sm text-muted-foreground">No rules</p>
+              <p className="text-sm text-muted-foreground">{tt("No rules")}</p>
               <Button size="sm" variant="outline" onClick={openNew}>
                 <PlusIcon className="h-4 w-4" />
-                Create your first rule
-              </Button>
+                {tt("Create your first rule")}</Button>
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-[72px]">Priority</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead className="w-[90px]">Target</TableHead>
-                  <TableHead className="w-[80px]">Type</TableHead>
-                  <TableHead>Pattern</TableHead>
-                  <TableHead className="w-[72px]">Action</TableHead>
-                  <TableHead className="w-[64px] text-center">Enabled</TableHead>
+                  <TableHead className="w-[72px]">{tt("Priority")}</TableHead>
+                  <TableHead>{tt("Name")}</TableHead>
+                  <TableHead className="w-[90px]">{tt("Target")}</TableHead>
+                  <TableHead className="w-[80px]">{tt("Type")}</TableHead>
+                  <TableHead>{tt("Pattern")}</TableHead>
+                  <TableHead className="w-[72px]">{tt("Action")}</TableHead>
+                  <TableHead className="w-[64px] text-center">{tt("Enabled")}</TableHead>
                   <TableHead className="w-[80px]" />
                 </TableRow>
               </TableHeader>
@@ -771,20 +761,19 @@ export default function InterceptPage() {
           <SheetHeader className="border-b px-6 py-4">
             <SheetTitle>{editing ? "Edit rule" : "New rule"}</SheetTitle>
             <SheetDescription className="text-xs">
-              Higher priorities are checked first. The first matching rule is applied; subsequent rules are skipped.
-            </SheetDescription>
+              {tt("Higher priorities are checked first. The first matching rule is applied; subsequent rules are skipped.")}</SheetDescription>
           </SheetHeader>
 
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-5">
-            <Field label="Name">
+            <Field label={tt("Name")}>
               <Input
-                placeholder="Name this rule"
+                placeholder={tt("Name this rule")}
                 value={form.name}
                 onChange={(e) => set({ name: e.target.value })}
               />
             </Field>
 
-            <Field label="Priority (higher numbers are checked first)">
+            <Field label={tt("Priority (higher numbers are checked first)")}>
               <Input
                 type="number"
                 value={form.priority}
@@ -794,33 +783,33 @@ export default function InterceptPage() {
 
             <Separator />
 
-            <Field label="Match target">
+            <Field label={tt("Match target")}>
               <Select
                 value={form.match_target}
                 onValueChange={(v) => set({ match_target: v as RuleForm["match_target"] })}
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="tool_name">Tool name (tool_name)</SelectItem>
-                  <SelectItem value="tool_input">Input (tool_input JSON)</SelectItem>
+                  <SelectItem value="tool_name">{tt("Tool name (tool_name)")}</SelectItem>
+                  <SelectItem value="tool_input">{tt("Input (tool_input JSON)")}</SelectItem>
                 </SelectContent>
               </Select>
             </Field>
 
-            <Field label="Match type">
+            <Field label={tt("Match type")}>
               <Select
                 value={form.match_type}
                 onValueChange={(v) => set({ match_type: v as RuleForm["match_type"] })}
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="string">String contains</SelectItem>
-                  <SelectItem value="regex">Regular expression</SelectItem>
+                  <SelectItem value="string">{tt("String contains")}</SelectItem>
+                  <SelectItem value="regex">{tt("Regular expression")}</SelectItem>
                 </SelectContent>
               </Select>
             </Field>
 
-            <Field label="Pattern">
+            <Field label={tt("Pattern")}>
               <Input
                 placeholder={form.match_type === "regex" ? "^Bash$" : "rm -rf"}
                 value={form.pattern}
@@ -831,22 +820,22 @@ export default function InterceptPage() {
                 <p className="text-xs text-destructive mt-1">{regexErr}</p>
               )}
               {regexWarn && (
-                <p className="text-xs text-amber-600 mt-1">Uses Go RE2 extensions (such as <code className="font-mono">(?i)</code>), which cannot be previewed in the browser. The server will validate it on submission.</p>
+                <p className="text-xs text-amber-600 mt-1">{tt("Uses Go RE2 extensions (such as")}<code className="font-mono">{tt("(?i)")}</code>{tt("), which cannot be previewed in the browser. The server will validate it on submission.")}</p>
               )}
             </Field>
 
             <Separator />
 
-            <Field label="Interception action">
+            <Field label={tt("Interception action")}>
               <Select
                 value={form.action}
                 onValueChange={(v) => set({ action: v as InterceptAction })}
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="allow">Allow — pass immediately and skip remaining rules</SelectItem>
-                  <SelectItem value="deny">Deny — block and return a rejection message to the model</SelectItem>
-                  <SelectItem value="ask">Ask user — wait for approval</SelectItem>
+                  <SelectItem value="allow">{tt("Allow — pass immediately and skip remaining rules")}</SelectItem>
+                  <SelectItem value="deny">{tt("Deny — block and return a rejection message to the model")}</SelectItem>
+                  <SelectItem value="ask">{tt("Ask user — wait for approval")}</SelectItem>
                 </SelectContent>
               </Select>
             </Field>
@@ -868,8 +857,8 @@ export default function InterceptPage() {
                 <Separator />
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium">Set approval timeout</p>
-                    <p className="text-xs text-muted-foreground">Automatically handle the request when the timeout expires.</p>
+                    <p className="text-sm font-medium">{tt("Set approval timeout")}</p>
+                    <p className="text-xs text-muted-foreground">{tt("Automatically handle the request when the timeout expires.")}</p>
                   </div>
                   <Switch
                     checked={form.timeout_enabled}
@@ -878,7 +867,7 @@ export default function InterceptPage() {
                 </div>
                 {form.timeout_enabled && (
                   <div className="flex items-end gap-3">
-                    <Field label="Timeout (seconds)">
+                    <Field label={tt("Timeout (seconds)")}>
                       <Input
                         type="number"
                         min={5}
@@ -890,15 +879,15 @@ export default function InterceptPage() {
                         }}
                       />
                     </Field>
-                    <Field label="Action on timeout">
+                    <Field label={tt("Action on timeout")}>
                       <Select
                         value={form.timeout_action}
                         onValueChange={(v) => set({ timeout_action: v as "deny" | "allow" })}
                       >
                         <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="deny">Automatically deny</SelectItem>
-                          <SelectItem value="allow">Automatically allow</SelectItem>
+                          <SelectItem value="deny">{tt("Automatically deny")}</SelectItem>
+                          <SelectItem value="allow">{tt("Automatically allow")}</SelectItem>
                         </SelectContent>
                       </Select>
                     </Field>
@@ -915,12 +904,12 @@ export default function InterceptPage() {
                 checked={form.enabled}
                 onCheckedChange={(v) => set({ enabled: v })}
               />
-              <Label htmlFor="rule-enabled" className="cursor-pointer">Enable this rule</Label>
+              <Label htmlFor="rule-enabled" className="cursor-pointer">{tt("Enable this rule")}</Label>
             </div>
           </div>
 
           <SheetFooter className="border-t px-6 py-4 flex-row justify-end gap-2">
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setOpen(false)}>{tt("Cancel")}</Button>
             <Button onClick={handleSave} disabled={saving || !!regexErr}>
               {saving ? "Saving…" : "Save"}
             </Button>
@@ -934,16 +923,14 @@ export default function InterceptPage() {
           <DialogHeader className="shrink-0 border-b px-6 py-4">
             <DialogTitle className="flex items-center gap-2">
               <ListFilterIcon className="h-4 w-4" />
-              Interception scope
-            </DialogTitle>
+              {tt("Interception scope")}</DialogTitle>
             <DialogDescription className="text-xs">
-              With no saved scope, every tool except read-only ones is checked against rules and the judge. Saving a scope replaces that default: only the checked tools below are evaluated, and all other tools are allowed automatically.
-            </DialogDescription>
+              {tt("With no saved scope, every tool except read-only ones is checked against rules and the judge. Saving a scope replaces that default: only the checked tools below are evaluated, and all other tools are allowed automatically.")}</DialogDescription>
           </DialogHeader>
 
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-5">
             {scopeLoading ? (
-              <p className="text-sm text-muted-foreground py-4">Loading…</p>
+              <p className="text-sm text-muted-foreground py-4">{tt("Loading…")}</p>
             ) : (
               toolGroups.map((group, gi) => (
                 <div key={group.label}>
@@ -979,7 +966,7 @@ export default function InterceptPage() {
           </div>
 
           <div className="shrink-0 border-t px-6 py-3 flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => setScopeOpen(false)}>Cancel</Button>
+            <Button variant="outline" size="sm" onClick={() => setScopeOpen(false)}>{tt("Cancel")}</Button>
             <Button size="sm" onClick={saveScope} disabled={scopeSaving || scopeLoading}>
               {scopeSaving ? "Saving…" : "Save"}
             </Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { CheckIcon, CopyIcon, FileTextIcon } from "lucide-react";
@@ -52,8 +53,7 @@ export function ReportTab({ taskId }: { taskId: string }) {
     content = (
       <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-muted-foreground text-sm">
         <FileTextIcon className="size-8 opacity-40" />
-        Loading…
-      </div>
+        {tt("Loading…")}</div>
     );
   } else if (report) {
     content = (
@@ -65,8 +65,7 @@ export function ReportTab({ taskId }: { taskId: string }) {
     content = (
       <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-muted-foreground text-sm">
         <FileTextIcon className="size-8 opacity-40" />
-        No report available
-      </div>
+        {tt("No report available")}</div>
     );
   }
 
@@ -74,13 +73,11 @@ export function ReportTab({ taskId }: { taskId: string }) {
     <Card>
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2 text-sm">
-          <FileTextIcon className="size-4" /> Penetration Test Report (Markdown)
-        </CardTitle>
+          <FileTextIcon className="size-4" /> {tt("Penetration Test Report (Markdown)")}</CardTitle>
         <div className="flex gap-2">
           {report && (
             <Button size="sm" variant="outline" onClick={copy}>
-              {copied ? <CheckIcon /> : <CopyIcon />} Copy
-            </Button>
+              {copied ? <CheckIcon /> : <CopyIcon />} {tt("Copy")}</Button>
           )}
         </div>
       </CardHeader>

@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { AtSignIcon, ChevronRightIcon, Loader2Icon, XIcon } from "lucide-react";
@@ -230,7 +231,7 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
           onInteractOutside={(event) => {
             if (event.target === textarea.current) event.preventDefault();
           }}
-          aria-label="Select a record to mention"
+          aria-label={tt("Select a record to mention")}
         >
           <div className="flex items-center justify-between px-2 py-1 text-muted-foreground text-xs">
             <span>
@@ -238,12 +239,12 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
                 ? "Select a record type"
                 : `Search ${mentionKinds.find((kind) => kind.kind === search.kind)?.label ?? "all records"}`}
             </span>
-            <span>↑↓ Navigate · Enter Select · Esc Close</span>
+            <span>{tt("↑↓ Navigate · Enter Select · Esc Close")}</span>
           </div>
           <div
             id={listId}
             role="listbox"
-            aria-label="Mention suggestions"
+            aria-label={tt("Mention suggestions")}
             className="max-h-60 overflow-y-auto"
             onScroll={(event) => {
               const list = event.currentTarget;
@@ -272,18 +273,15 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
             {!categories.length && loading && (
               <div role="status" className="flex items-center gap-2 p-3 text-muted-foreground text-sm">
                 <Loader2Icon className="size-4 animate-spin" />
-                Searching…
-              </div>
+                {tt("Searching…")}</div>
             )}
             {!categories.length && !loading && error && (
               <div role="alert" className="p-3 text-destructive text-sm">
-                Search failed: {error}. Re-enter your query to try again.
-              </div>
+                {tt("Search failed:")}{error}{tt(". Re-enter your query to try again.")}</div>
             )}
             {!categories.length && !loading && !error && !items.length && (
               <div role="status" className="p-3 text-muted-foreground text-sm">
-                No matching records. Try a different name, address, or ID.
-              </div>
+                {tt("No matching records. Try a different name, address, or ID.")}</div>
             )}
             {items.map((item, index) => (
               <button
@@ -310,7 +308,7 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
           </div>
           {!categories.length && (
             <p className="px-2 py-1 text-muted-foreground text-xs">
-              {loadingMore && <span role="status">Loading more…</span>}
+              {loadingMore && <span role="status">{tt("Loading more…")}</span>}
               {!loadingMore && nextCursor && (
                 <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={loadMore}>
                   {pageError ? "Unable to load. Click to retry." : `${items.length} shown. Scroll down to load more.`}
@@ -345,7 +343,7 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
               </button>
             </Badge>
           ))}
-          <span className="text-muted-foreground text-xs">Latest details are fetched when sent · Up to 10 records</span>
+          <span className="text-muted-foreground text-xs">{tt("Latest details are fetched when sent · Up to 10 records")}</span>
         </div>
       )}
     </div>

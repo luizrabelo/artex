@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { usePathname } from "next/navigation";
@@ -13,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { AccountSwitcher } from "./sidebar/account-switcher";
 import { LayoutControls } from "./sidebar/layout-controls";
 import { SearchDialog } from "./sidebar/search-dialog";
+import { LocaleSwitcher } from "./sidebar/locale-switcher";
 import { ThemeSwitcher } from "./sidebar/theme-switcher";
 import { UpdateBadge } from "./update-badge";
 
@@ -67,10 +69,11 @@ export function MainContent({ children }: { children: ReactNode }) {
           </div>
           <div className="flex items-center gap-2">
             {version && (
-              <span className="font-medium text-muted-foreground text-xs tabular-nums">Version · {version}</span>
+              <span className="font-medium text-muted-foreground text-xs tabular-nums">{tt("Version ·")}{version}</span>
             )}
             <UpdateBadge />
             <LayoutControls />
+            <LocaleSwitcher />
             <ThemeSwitcher />
             <AccountSwitcher users={[currentUser]} />
           </div>

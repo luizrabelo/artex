@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { LibraryIcon, PlusIcon, SaveIcon, Settings2Icon, Trash2Icon } from "lucide-react";
@@ -207,19 +208,18 @@ function TaskTemplateManager({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent className="grid h-full w-full! max-w-none! grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:w-[48rem]! sm:max-w-[48rem]!">
           <SheetHeader className="border-b px-6 py-5">
-            <SheetTitle>Manage task templates</SheetTitle>
-            <SheetDescription>Templates save a description, goal, category, and task-level block/allow rules. Changes do not affect tasks that have already been created.</SheetDescription>
+            <SheetTitle>{tt("Manage task templates")}</SheetTitle>
+            <SheetDescription>{tt("Templates save a description, goal, category, and task-level block/allow rules. Changes do not affect tasks that have already been created.")}</SheetDescription>
           </SheetHeader>
           <div className="grid min-h-0 overflow-y-auto lg:grid-cols-[15rem_minmax(0,1fr)] lg:overflow-hidden">
             <div className="flex min-h-0 flex-col border-b p-3 lg:border-r lg:border-b-0">
               <Button type="button" variant="outline" className="w-full" onClick={startNew}>
                 <PlusIcon data-icon="inline-start" />
-                New template
-              </Button>
+                {tt("New template")}</Button>
               <ScrollArea className="mt-2 max-h-44 lg:max-h-none lg:flex-1">
                 <div className="flex flex-col gap-1 pr-2">
                   {templates.length === 0 && (
-                    <p className="px-2 py-6 text-center text-muted-foreground text-sm">No templates yet</p>
+                    <p className="px-2 py-6 text-center text-muted-foreground text-sm">{tt("No templates yet")}</p>
                   )}
                   {templates.map((template) => (
                     <button
@@ -241,37 +241,37 @@ function TaskTemplateManager({
             <ScrollArea className="min-h-0">
               <FieldGroup className="p-6">
                 <Field>
-                  <FieldLabel htmlFor="task-template-name">Template name</FieldLabel>
+                  <FieldLabel htmlFor="task-template-name">{tt("Template name")}</FieldLabel>
                   <Input
                     id="task-template-name"
                     value={draft.name}
                     maxLength={120}
-                    placeholder="For example: External web penetration test"
+                    placeholder={tt("For example: External web penetration test")}
                     onChange={(event) => updateDraft("name", event.target.value)}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="task-template-description">Description</FieldLabel>
+                  <FieldLabel htmlFor="task-template-description">{tt("Description")}</FieldLabel>
                   <Textarea
                     id="task-template-description"
                     className="min-h-28"
                     value={draft.description}
-                    placeholder="Test target and background"
+                    placeholder={tt("Test target and background")}
                     onChange={(event) => updateDraft("description", event.target.value)}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="task-template-goal">Goal</FieldLabel>
+                  <FieldLabel htmlFor="task-template-goal">{tt("Goal")}</FieldLabel>
                   <Textarea
                     id="task-template-goal"
                     className="min-h-28"
                     value={draft.goal}
-                    placeholder="What the task should achieve"
+                    placeholder={tt("What the task should achieve")}
                     onChange={(event) => updateDraft("goal", event.target.value)}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="task-template-category">Task category</FieldLabel>
+                  <FieldLabel htmlFor="task-template-category">{tt("Task category")}</FieldLabel>
                   <NativeSelect
                     id="task-template-category"
                     className="w-full"
@@ -280,24 +280,23 @@ function TaskTemplateManager({
                       patchDraft({ categoryID: event.target.value === "" ? null : Number(event.target.value) })
                     }
                   >
-                    <NativeSelectOption value="">Uncategorized</NativeSelectOption>
+                    <NativeSelectOption value="">{tt("Uncategorized")}</NativeSelectOption>
                     {categories.map((c) => (
                       <NativeSelectOption key={c.id} value={String(c.id)}>
                         {c.name}
                       </NativeSelectOption>
                     ))}
                   </NativeSelect>
-                  <FieldDescription>Preselect this category when applying the template; you can change it.</FieldDescription>
+                  <FieldDescription>{tt("Preselect this category when applying the template; you can change it.")}</FieldDescription>
                 </Field>
                 <Field>
-                  <FieldLabel>Task-level block / allow rules</FieldLabel>
+                  <FieldLabel>{tt("Task-level block / allow rules")}</FieldLabel>
                   <AssetInterceptRulesEditor
                     value={draft.interceptRules}
                     onChange={(rules) => patchDraft({ interceptRules: rules })}
                   />
                   <FieldDescription>
-                    Prepopulate these task-level block/allow rules when applying the template. They apply only to new tasks and are not global.
-                  </FieldDescription>
+                    {tt("Prepopulate these task-level block/allow rules when applying the template. They apply only to new tasks and are not global.")}</FieldDescription>
                 </Field>
               </FieldGroup>
             </ScrollArea>
@@ -306,12 +305,10 @@ function TaskTemplateManager({
             {selectedID != null && (
               <Button type="button" variant="destructive" className="sm:mr-auto" onClick={() => setDeleteOpen(true)}>
                 <Trash2Icon data-icon="inline-start" />
-                Delete template
-              </Button>
+                {tt("Delete template")}</Button>
             )}
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Close
-            </Button>
+              {tt("Close")}</Button>
             <Button type="button" disabled={saving} onClick={() => void save()}>
               {saving ? <Spinner data-icon="inline-start" /> : <SaveIcon data-icon="inline-start" />}
               {saveLabel}
@@ -322,11 +319,11 @@ function TaskTemplateManager({
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete template “{draft.name || "Untitled template"}”?</AlertDialogTitle>
-            <AlertDialogDescription>Tasks already created from this template will not be affected.</AlertDialogDescription>
+            <AlertDialogTitle>{tt("Delete template “")}{draft.name || "Untitled template"}”?</AlertDialogTitle>
+            <AlertDialogDescription>{tt("Tasks already created from this template will not be affected.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{tt("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={deleting}
@@ -441,12 +438,11 @@ export function TaskTemplateControls({
     <>
       <Field>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <FieldLabel htmlFor="task-template-picker">Task template</FieldLabel>
+          <FieldLabel htmlFor="task-template-picker">{tt("Task template")}</FieldLabel>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={() => openManager(null)}>
               <Settings2Icon data-icon="inline-start" />
-              Manage templates
-            </Button>
+              {tt("Manage templates")}</Button>
             <Button
               type="button"
               variant="ghost"
@@ -462,8 +458,7 @@ export function TaskTemplateControls({
               }
             >
               <SaveIcon data-icon="inline-start" />
-              Save as template
-            </Button>
+              {tt("Save as template")}</Button>
           </div>
         </div>
         <Combobox
@@ -483,7 +478,7 @@ export function TaskTemplateControls({
             showClear
           />
           <ComboboxContent portalContainer={portalContainer}>
-            <ComboboxEmpty>No matching templates</ComboboxEmpty>
+            <ComboboxEmpty>{tt("No matching templates")}</ComboboxEmpty>
             <ComboboxList>
               {(template) => (
                 <ComboboxItem key={template.id} value={template}>
@@ -499,7 +494,7 @@ export function TaskTemplateControls({
             </ComboboxList>
           </ComboboxContent>
         </Combobox>
-        <FieldDescription>Selecting a template copies its description, goal, category, and task-level rules; the task is not linked to the template.</FieldDescription>
+        <FieldDescription>{tt("Selecting a template copies its description, goal, category, and task-level rules; the task is not linked to the template.")}</FieldDescription>
       </Field>
 
       <AlertDialog
@@ -512,14 +507,13 @@ export function TaskTemplateControls({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Use template “{pendingTemplate?.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>The description and goal you entered will be replaced by the template content.</AlertDialogDescription>
+            <AlertDialogTitle>{tt("Use template “")}{pendingTemplate?.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>{tt("The description and goal you entered will be replaced by the template content.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tt("Cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={() => pendingTemplate && applyTemplate(pendingTemplate)}>
-              Replace and use
-            </AlertDialogAction>
+              {tt("Replace and use")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

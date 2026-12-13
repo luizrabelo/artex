@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 import {
   CheckIcon,
@@ -265,7 +266,7 @@ function InterceptCard({
           <ShieldAlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-1.5 font-medium">
-              <span className="text-amber-700 dark:text-amber-400">Approval request</span>
+              <span className="text-amber-700 dark:text-amber-400">{tt("Approval request")}</span>
               <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 font-mono text-amber-800 dark:text-amber-300">
                 {toolName}
               </code>
@@ -280,7 +281,7 @@ function InterceptCard({
         </div>
 
         {step.inherited ? (
-          <Badge variant="outline">History · Read-only</Badge>
+          <Badge variant="outline">{tt("History · Read-only")}</Badge>
         ) : decided ? (
           <span className={
             "shrink-0 rounded px-2 py-0.5 text-[11px] font-medium " +
@@ -301,8 +302,7 @@ function InterceptCard({
               onClick={() => decide("allowed")}
             >
               <CheckIcon className="h-3 w-3" />
-              Allow
-            </Button>
+              {tt("Allow")}</Button>
             <Button
               size="sm"
               variant="destructive"
@@ -311,8 +311,7 @@ function InterceptCard({
               onClick={() => decide("denied")}
             >
               <XIcon className="h-3 w-3" />
-              Deny
-            </Button>
+              {tt("Deny")}</Button>
           </div>
         )}
       </div>
@@ -338,9 +337,9 @@ function InterceptCard({
             ) : statusError ? (
               <div className="flex flex-wrap items-center gap-2 p-3" role="alert">
                 <span>{statusError}</span>
-                <Button variant="outline" size="sm" onClick={() => setRetry((value) => value + 1)}>Retry loading details</Button>
+                <Button variant="outline" size="sm" onClick={() => setRetry((value) => value + 1)}>{tt("Retry loading details")}</Button>
               </div>
-            ) : <p className="p-3 text-muted-foreground">Loading approval details…</p>}
+            ) : <p className="p-3 text-muted-foreground">{tt("Loading approval details…")}</p>}
           </CollapsibleContent>
         </Collapsible>
       ) : null}
@@ -536,7 +535,7 @@ function MessageBlock({
         {showWorker && <span className={chip(group.worker)}>{group.worker}</span>}
         <span className={"min-w-0 flex-1 truncate " + tone}>
           {body}
-          {hasThinking && <span className="ml-1 text-[10px] text-muted-foreground">· Includes reasoning</span>}
+          {hasThinking && <span className="ml-1 text-[10px] text-muted-foreground">{tt("· Includes reasoning")}</span>}
         </span>
       </button>
       {open && (
@@ -767,8 +766,7 @@ export function Transcript({
             <span className="size-1.5 animate-bounce rounded-full bg-blue-500 [animation-delay:-0.15s]" />
             <span className="size-1.5 animate-bounce rounded-full bg-blue-500" />
           </span>
-          Streaming live…
-        </div>
+          {tt("Streaming live…")}</div>
       )}
     </div>
   );

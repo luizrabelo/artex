@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { toast } from "sonner";
@@ -71,7 +72,7 @@ export function TrafficEvidenceViewer({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Traffic evidence #{bindingId}</DialogTitle>
+          <DialogTitle>{tt("Traffic evidence #")}{bindingId}</DialogTitle>
           <DialogDescription className="break-all">
             {detail?.binding.snapshot.url ?? "View the request and response saved when this was linked"}
           </DialogDescription>
@@ -83,14 +84,14 @@ export function TrafficEvidenceViewer({
         ) : detail ? (
           <Tabs defaultValue="request">
             <TabsList>
-              <TabsTrigger value="request">Request</TabsTrigger>
-              <TabsTrigger value="response">Response</TabsTrigger>
+              <TabsTrigger value="request">{tt("Request")}</TabsTrigger>
+              <TabsTrigger value="response">{tt("Response")}</TabsTrigger>
             </TabsList>
             {(["request", "response"] as const).map((side) => (
               <TabsContent key={side} value={side}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">
-                    Body: {detail[side].total.toLocaleString()} bytes{detail[side].truncated ? " · Preview" : ""}
+                    {tt("Body:")}{detail[side].total.toLocaleString()} {tt("bytes")}{detail[side].truncated ? " · Preview" : ""}
                   </span>
                   <Button
                     variant="outline"
@@ -101,16 +102,14 @@ export function TrafficEvidenceViewer({
                         .catch((e: Error) => toast.error(e.message))
                     }
                   >
-                    Download full {side === "request" ? "request" : "response"} body
-                  </Button>
+                    {tt("Download full")}{side === "request" ? "request" : "response"} {tt("body")}</Button>
                 </div>
                 <HttpCodeBlock
                   raw={`${(side === "request" ? detail.binding.snapshot.req_head : detail.binding.snapshot.resp_head)?.trimEnd() ?? ""}\n\n${detail[side].content}`}
                 />
                 {detail[side].truncated && !detail[side].binary ? (
                   <Button variant="outline" size="sm" disabled={busy} onClick={() => void more(side)}>
-                    Load more body
-                  </Button>
+                    {tt("Load more body")}</Button>
                 ) : null}
               </TabsContent>
             ))}
@@ -152,8 +151,8 @@ export function CapturedTrafficViewer({ id, onClose }: { id: string | null; onCl
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Traffic preview</DialogTitle>
-          <DialogDescription>Traffic ID: {id}. The full body is saved when the record is linked.</DialogDescription>
+          <DialogTitle>{tt("Traffic preview")}</DialogTitle>
+          <DialogDescription>{tt("Traffic ID:")}{id}{tt(". The full body is saved when the record is linked.")}</DialogDescription>
         </DialogHeader>
         {error ? (
           <Alert variant="destructive">
@@ -162,8 +161,8 @@ export function CapturedTrafficViewer({ id, onClose }: { id: string | null; onCl
         ) : detail ? (
           <Tabs defaultValue="request">
             <TabsList>
-              <TabsTrigger value="request">Request</TabsTrigger>
-              <TabsTrigger value="response">Response</TabsTrigger>
+              <TabsTrigger value="request">{tt("Request")}</TabsTrigger>
+              <TabsTrigger value="response">{tt("Response")}</TabsTrigger>
             </TabsList>
             <TabsContent value="request">
               <HttpCodeBlock raw={detail.req} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 import { toast } from "sonner";
 import { PlusIcon, RefreshCwIcon, ServerIcon, Trash2Icon } from "lucide-react";
@@ -232,36 +233,33 @@ export default function MCPPage() {
     return (
       <div className="grid gap-4 py-4">
         <div className="grid gap-2">
-          <Label>Transport</Label>
+          <Label>{tt("Transport")}</Label>
           <div className="flex gap-2">
             <Button
               type="button"
               variant={form.transport === "stdio" ? "default" : "outline"}
               onClick={() => setF({ transport: "stdio" })}
             >
-              stdio (local)
-            </Button>
+              {tt("stdio (local)")}</Button>
             <Button
               type="button"
               variant={form.transport === "http" ? "default" : "outline"}
               onClick={() => setF({ transport: "http" })}
             >
-              http (remote)
-            </Button>
+              {tt("http (remote)")}</Button>
             <Button
               type="button"
               variant={form.transport === "sse" ? "default" : "outline"}
               onClick={() => setF({ transport: "sse" })}
             >
-              sse (legacy)
-            </Button>
+              {tt("sse (legacy)")}</Button>
           </div>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="m-name">Name</Label>
+          <Label htmlFor="m-name">{tt("Name")}</Label>
           <Input
             id="m-name"
-            placeholder="filesystem"
+            placeholder={tt("filesystem")}
             value={form.name}
             onChange={(e) => setF({ name: e.target.value })}
           />
@@ -269,21 +267,21 @@ export default function MCPPage() {
         {form.transport === "stdio" ? (
           <>
             <div className="grid gap-2">
-              <Label htmlFor="m-cmd">Command</Label>
+              <Label htmlFor="m-cmd">{tt("Command")}</Label>
               <Input
                 id="m-cmd"
                 className="font-mono"
-                placeholder="npx"
+                placeholder={tt("npx")}
                 value={form.command}
                 onChange={(e) => setF({ command: e.target.value })}
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="m-args">Arguments (space-separated)</Label>
+              <Label htmlFor="m-args">{tt("Arguments (space-separated)")}</Label>
               <Input
                 id="m-args"
                 className="font-mono"
-                placeholder="-y @modelcontextprotocol/server-filesystem /data"
+                placeholder={tt("-y @modelcontextprotocol/server-filesystem /data")}
                 value={form.args}
                 onChange={(e) => setF({ args: e.target.value })}
               />
@@ -291,11 +289,11 @@ export default function MCPPage() {
           </>
         ) : (
           <div className="grid gap-2">
-            <Label htmlFor="m-url">Remote URL</Label>
+            <Label htmlFor="m-url">{tt("Remote URL")}</Label>
             <Input
               id="m-url"
               className="font-mono"
-              placeholder="https://mcp.example.com/mcp"
+              placeholder={tt("https://mcp.example.com/mcp")}
               value={form.url}
               onChange={(e) => setF({ url: e.target.value })}
             />
@@ -304,8 +302,7 @@ export default function MCPPage() {
                 checked={form.insecure}
                 onCheckedChange={(v) => setF({ insecure: v === true })}
               />
-              Skip TLS certificate verification (self-signed certificate)
-            </label>
+              {tt("Skip TLS certificate verification (self-signed certificate)")}</label>
           </div>
         )}
         <div className="grid gap-2">
@@ -332,15 +329,14 @@ export default function MCPPage() {
     return (
       <div className="flex flex-col gap-3 py-4">
         <div className="flex items-center justify-between">
-          <span className="text-muted-foreground text-sm">{tools.length} tools</span>
+          <span className="text-muted-foreground text-sm">{tools.length} {tt("tools")}</span>
           <Button size="sm" variant="outline" disabled={refreshing} onClick={refreshTools}>
-            <RefreshCwIcon className={refreshing ? "animate-spin" : ""} /> Refresh
-          </Button>
+            <RefreshCwIcon className={refreshing ? "animate-spin" : ""} /> {tt("Refresh")}</Button>
         </div>
         {toolsLoading ? (
-          <p className="text-muted-foreground text-sm">Loading…</p>
+          <p className="text-muted-foreground text-sm">{tt("Loading…")}</p>
         ) : tools.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No tools found. Click Refresh to check again.</p>
+          <p className="text-muted-foreground text-sm">{tt("No tools found. Click Refresh to check again.")}</p>
         ) : (
           <div className="flex flex-col divide-y">
             {tools.map((t) => (
@@ -362,8 +358,8 @@ export default function MCPPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">MCP</h1>
-        <p className="text-muted-foreground text-sm">External MCP tool servers · visibility is granted per agent</p>
+        <h1 className="text-xl font-semibold tracking-tight">{tt("MCP")}</h1>
+        <p className="text-muted-foreground text-sm">{tt("External MCP tool servers · visibility is granted per agent")}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -373,7 +369,7 @@ export default function MCPPage() {
           className="text-foreground/70 border-foreground/70 hover:bg-muted/60 hover:shadow-sm flex min-h-[116px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed transition"
         >
           <PlusIcon className="size-6" />
-          <span className="text-sm">Add MCP server</span>
+          <span className="text-sm">{tt("Add MCP server")}</span>
         </button>
 
         {servers.map((s) => (
@@ -393,12 +389,12 @@ export default function MCPPage() {
                   <Switch
                     checked={s.enabled}
                     onCheckedChange={() => toggleEnabled(s)}
-                    aria-label="Enable"
+                    aria-label={tt("Enable")}
                   />
                   <Button
                     size="icon"
                     variant="outline"
-                    aria-label="Delete"
+                    aria-label={tt("Delete")}
                     onClick={() => removeServer(s)}
                   >
                     <Trash2Icon className="text-destructive" />
@@ -411,7 +407,7 @@ export default function MCPPage() {
                 {s.tools && s.tools.length > 0 ? `${s.tools.length} tools` : "No tools discovered"}
               </p>
               <div className="grid gap-2" onClick={(e) => e.stopPropagation()}>
-                <span className="text-muted-foreground text-xs">Visibility (granted per agent)</span>
+                <span className="text-muted-foreground text-xs">{tt("Visibility (granted per agent)")}</span>
                 <div className="flex flex-wrap gap-x-4 gap-y-2">
                   {agents.map((a) => (
                     <label key={a.key} className="flex items-center gap-2 text-sm">
@@ -437,8 +433,7 @@ export default function MCPPage() {
           <SheetHeader>
             <SheetTitle>{editing ? editing.name : "Add MCP server"}</SheetTitle>
             <SheetDescription>
-              stdio (local process) or http (remote Streamable HTTP)
-            </SheetDescription>
+              {tt("stdio (local process) or http (remote Streamable HTTP)")}</SheetDescription>
           </SheetHeader>
 
           {editing ? (
@@ -448,17 +443,16 @@ export default function MCPPage() {
               className="flex min-h-0 flex-1 flex-col px-4"
             >
               <TabsList>
-                <TabsTrigger value="config">Configuration</TabsTrigger>
+                <TabsTrigger value="config">{tt("Configuration")}</TabsTrigger>
                 <TabsTrigger value="tools">
-                  Tools{tools.length ? ` (${tools.length})` : ""}
+                  {tt("Tools")}{tools.length ? ` (${tools.length})` : ""}
                 </TabsTrigger>
               </TabsList>
               <TabsContent value="config" className="min-h-0 flex-1 overflow-y-auto">
                 {renderForm()}
                 <div className="flex gap-2 pt-2 pb-6">
                   <Button onClick={saveForm} disabled={saving}>
-                    Save
-                  </Button>
+                    {tt("Save")}</Button>
                 </div>
               </TabsContent>
               <TabsContent value="tools" className="min-h-0 flex-1 overflow-y-auto">
@@ -470,8 +464,7 @@ export default function MCPPage() {
               {renderForm()}
               <div className="pt-2 pb-6">
                 <Button onClick={saveForm} disabled={saving}>
-                  <PlusIcon /> Add
-                </Button>
+                  <PlusIcon /> {tt("Add")}</Button>
               </div>
             </div>
           )}

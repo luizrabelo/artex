@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 import {
   DownloadIcon,
@@ -193,12 +194,10 @@ export default function WorkspacePage() {
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setMkdirOpen(true)}>
-            <FolderPlusIcon /> New folder
-          </Button>
+            <FolderPlusIcon /> {tt("New folder")}</Button>
           <Button variant="outline" size="sm" onClick={() => uploadRef.current?.click()}>
-            <UploadIcon /> Upload
-          </Button>
-          <Button variant="ghost" size="icon" className="size-8" onClick={() => load(path)} title="Refresh">
+            <UploadIcon /> {tt("Upload")}</Button>
+          <Button variant="ghost" size="icon" className="size-8" onClick={() => load(path)} title={tt("Refresh")}>
             <RefreshCwIcon className={cn("size-4", loading && "animate-spin")} />
           </Button>
           <input
@@ -216,10 +215,10 @@ export default function WorkspacePage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead className="w-28 text-right">Size</TableHead>
-                <TableHead className="w-40">Modified</TableHead>
-                <TableHead className="w-24 text-right">Actions</TableHead>
+                <TableHead>{tt("Name")}</TableHead>
+                <TableHead className="w-28 text-right">{tt("Size")}</TableHead>
+                <TableHead className="w-40">{tt("Modified")}</TableHead>
+                <TableHead className="w-24 text-right">{tt("Actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -257,7 +256,7 @@ export default function WorkspacePage() {
                           variant="ghost"
                           size="icon"
                           className="size-7"
-                          title="Download"
+                          title={tt("Download")}
                           onClick={() => api.workspaceDownload(e.path).catch((err) => toast.error(`Download failed: ${(err as Error).message}`))}
                         >
                           <DownloadIcon className="size-3.5" />
@@ -267,7 +266,7 @@ export default function WorkspacePage() {
                         variant="ghost"
                         size="icon"
                         className="text-destructive size-7"
-                        title="Delete"
+                        title={tt("Delete")}
                         onClick={() => del(e)}
                       >
                         <Trash2Icon className="size-3.5" />
@@ -302,8 +301,7 @@ export default function WorkspacePage() {
                     {edit.file.too_large ? "File is too large to preview or edit online." : "Binary files cannot be previewed or edited online."}
                   </p>
                   <Button variant="outline" onClick={() => api.workspaceDownload(edit.file.path)}>
-                    <DownloadIcon /> Download file
-                  </Button>
+                    <DownloadIcon /> {tt("Download file")}</Button>
                 </div>
               ) : (
                 <>
@@ -322,8 +320,7 @@ export default function WorkspacePage() {
                         variant="outline"
                         onClick={() => api.workspaceDownload(edit.file.path)}
                       >
-                        <DownloadIcon /> Download
-                      </Button>
+                        <DownloadIcon /> {tt("Download")}</Button>
                       <Button onClick={saveFile} disabled={!edit.dirty || edit.saving}>
                         <SaveIcon /> {edit.saving ? "Saving…" : "Save"}
                       </Button>
@@ -340,22 +337,20 @@ export default function WorkspacePage() {
       <Dialog open={mkdirOpen} onOpenChange={setMkdirOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>New folder</DialogTitle>
+            <DialogTitle>{tt("New folder")}</DialogTitle>
           </DialogHeader>
           <Input
             autoFocus
             value={mkdirName}
             onChange={(e) => setMkdirName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && doMkdir()}
-            placeholder="Folder name"
+            placeholder={tt("Folder name")}
           />
           <DialogFooter>
             <Button variant="outline" onClick={() => setMkdirOpen(false)}>
-              Cancel
-            </Button>
+              {tt("Cancel")}</Button>
             <Button onClick={doMkdir} disabled={!mkdirName.trim()}>
-              Create
-            </Button>
+              {tt("Create")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

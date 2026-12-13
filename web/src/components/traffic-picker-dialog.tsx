@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { toast } from "sonner";
@@ -112,18 +113,17 @@ export function TrafficPickerDialog({
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
           <DialogHeader>
-            <DialogTitle>Link traffic</DialogTitle>
+            <DialogTitle>{tt("Link traffic")}</DialogTitle>
             <DialogDescription>
-              Filter and select requests/responses. Selections are retained across pages. After linking, you can set their role, note, and order.
-            </DialogDescription>
+              {tt("Filter and select requests/responses. Selections are retained across pages. After linking, you can set their role, note, and order.")}</DialogDescription>
           </DialogHeader>
           <FieldGroup className="flex flex-col gap-3 sm:flex-row">
             <Field>
-              <FieldLabel htmlFor="evidence-host">Target host</FieldLabel>
+              <FieldLabel htmlFor="evidence-host">{tt("Target host")}</FieldLabel>
               <Input
                 id="evidence-host"
                 value={host}
-                placeholder="Domain or IP"
+                placeholder={tt("Domain or IP")}
                 onChange={(e) => {
                   setHost(e.target.value);
                   setPage(0);
@@ -131,7 +131,7 @@ export function TrafficPickerDialog({
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="evidence-method">Request method</FieldLabel>
+              <FieldLabel htmlFor="evidence-method">{tt("Request method")}</FieldLabel>
               <Select
                 value={method}
                 onValueChange={(v) => {
@@ -144,7 +144,7 @@ export function TrafficPickerDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="all">All methods</SelectItem>
+                    <SelectItem value="all">{tt("All methods")}</SelectItem>
                     {METHODS.map((m) => (
                       <SelectItem key={m} value={m}>
                         {m}
@@ -155,11 +155,11 @@ export function TrafficPickerDialog({
               </Select>
             </Field>
             <Field>
-              <FieldLabel htmlFor="evidence-query">Keyword</FieldLabel>
+              <FieldLabel htmlFor="evidence-query">{tt("Keyword")}</FieldLabel>
               <Input
                 id="evidence-query"
                 value={query}
-                placeholder="URL / body keyword"
+                placeholder={tt("URL / body keyword")}
                 onChange={(e) => {
                   setQuery(e.target.value);
                   setPage(0);
@@ -178,7 +178,7 @@ export function TrafficPickerDialog({
                 <TableRow>
                   <TableHead>
                     <Checkbox
-                      aria-label="Select unlinked traffic on this page"
+                      aria-label={tt("Select unlinked traffic on this page")}
                       disabled={loading || busy || selectable.length === 0}
                       checked={selectable.length > 0 && selectable.every((e) => selected.has(e.id))}
                       onCheckedChange={(checked) =>
@@ -193,10 +193,10 @@ export function TrafficPickerDialog({
                       }
                     />
                   </TableHead>
-                  <TableHead>Method / URL</TableHead>
-                  <TableHead>Time</TableHead>
-                  <TableHead>Status code</TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead>{tt("Method / URL")}</TableHead>
+                  <TableHead>{tt("Time")}</TableHead>
+                  <TableHead>{tt("Status code")}</TableHead>
+                  <TableHead>{tt("Actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -214,7 +214,7 @@ export function TrafficPickerDialog({
                       <span className="font-mono text-xs">
                         {e.method} {e.url}
                       </span>
-                      {alreadyBound.has(e.id) ? <Badge variant="secondary">Linked</Badge> : null}
+                      {alreadyBound.has(e.id) ? <Badge variant="secondary">{tt("Linked")}</Badge> : null}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-xs">
                       {new Date(e.ts).toLocaleString("en-US")}
@@ -222,8 +222,7 @@ export function TrafficPickerDialog({
                     <TableCell>{e.status}</TableCell>
                     <TableCell>
                       <Button variant="ghost" size="sm" onClick={() => setPreview(e.id)}>
-                        Preview
-                      </Button>
+                        {tt("Preview")}</Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -239,8 +238,7 @@ export function TrafficPickerDialog({
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm">
-              {selected.size} selected · {data?.total ?? 0} total
-            </span>
+              {selected.size} {tt("selected ·")}{data?.total ?? 0} {tt("total")}</span>
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
@@ -248,23 +246,20 @@ export function TrafficPickerDialog({
                 disabled={loading || page === 0}
                 onClick={() => setPage((p) => p - 1)}
               >
-                Previous
-              </Button>
-              <span className="text-xs">Page {page + 1}</span>
+                {tt("Previous")}</Button>
+              <span className="text-xs">{tt("Page")}{page + 1}</span>
               <Button
                 variant="outline"
                 size="sm"
                 disabled={loading || (page + 1) * 25 >= (data?.total ?? 0)}
                 onClick={() => setPage((p) => p + 1)}
               >
-                Next
-              </Button>
+                {tt("Next")}</Button>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={onClose}>
-              Cancel
-            </Button>
+              {tt("Cancel")}</Button>
             <Button disabled={busy || selected.size === 0} onClick={() => void save()}>
               {busy ? "Saving…" : `Link ${selected.size} traffic records`}
             </Button>

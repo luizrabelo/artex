@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import {
@@ -222,13 +223,12 @@ export function UpdateCard() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <DownloadIcon className="size-4" />
-          Version and Updates
-        </CardTitle>
-        <CardDescription>Check GitHub for new versions and install them. Updates restart the program and interrupt running tasks.</CardDescription>
+          {tt("Version and Updates")}</CardTitle>
+        <CardDescription>{tt("Check GitHub for new versions and install them. Updates restart the program and interrupt running tasks.")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Current version</span>
+          <span className="text-muted-foreground">{tt("Current version")}</span>
           <Badge variant="secondary" className="font-mono">
             {info?.current ?? "…"}
           </Badge>
@@ -242,7 +242,7 @@ export function UpdateCard() {
           )}
           {info?.latest && (
             <>
-              <span className="text-muted-foreground">Latest version</span>
+              <span className="text-muted-foreground">{tt("Latest version")}</span>
               <Badge variant={info.has_update ? "default" : "secondary"} className="font-mono">
                 {info.latest}
               </Badge>
@@ -255,7 +255,7 @@ export function UpdateCard() {
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:underline"
             >
-              Release notes <ExternalLinkIcon className="size-3" />
+              {tt("Release notes")}<ExternalLinkIcon className="size-3" />
             </a>
           )}
         </div>
@@ -270,9 +270,8 @@ export function UpdateCard() {
         {info?.error && (
           <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
             <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
-            Unable to connect to GitHub: {info.error}
-            {" "}Configure a global proxy above and try again.
-          </p>
+            {tt("Unable to connect to GitHub:")}{info.error}
+            {" "}{tt("Configure a global proxy above and try again.")}</p>
         )}
 
         {info && !info.comparable && info.reason && <p className="text-xs text-muted-foreground">{info.reason}</p>}
@@ -280,15 +279,14 @@ export function UpdateCard() {
         {info?.has_update && info.asset_available === false && (
           <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
             <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
-            No release package is available for {info.os}/{info.arch} in {info.latest} (missing {info.asset}); automatic updates aren't available.
+            {tt("No release package is available for")}{info.os}/{info.arch} {tt("in")}{info.latest} {tt("(missing")}{info.asset}); automatic updates aren't available.
           </p>
         )}
 
         {info?.has_update && info.asset_available !== false && (
           <p className="text-xs text-muted-foreground">
-            Downloading <span className="font-mono">{info.asset}</span>
-            {info.size ? ` (${humanSize(info.size)})` : ""}. It will be replaced only after SHA256 verification and a smoke test; the current version is preserved if either fails.
-          </p>
+            {tt("Downloading")}<span className="font-mono">{info.asset}</span>
+            {info.size ? ` (${humanSize(info.size)})` : ""}{tt(". It will be replaced only after SHA256 verification and a smoke test; the current version is preserved if either fails.")}</p>
         )}
 
         {info && !info.has_update && info.comparable && !info.error && (
@@ -300,10 +298,8 @@ export function UpdateCard() {
 
         {info?.mode === "docker" && info.has_update && (
           <p className="text-xs text-muted-foreground">
-            Docker updates replace only the program, not tools such as playwright or nmap in the image. Running
-            <span className="font-mono"> docker compose up -d </span>
-            docker compose up -d rebuilds the container, which restores the version bundled in the image. To update the image as well, run
-            <span className="font-mono"> docker compose pull artex &amp;&amp; docker compose up -d artex</span>.
+            {tt("Docker updates replace only the program, not tools such as playwright or nmap in the image. Running")}<span className="font-mono"> {tt("docker compose up -d")}</span>
+            {tt("docker compose up -d rebuilds the container, which restores the version bundled in the image. To update the image as well, run")}<span className="font-mono"> docker compose pull artex &amp;&amp; docker compose up -d artex</span>.
           </p>
         )}
 
@@ -319,8 +315,7 @@ export function UpdateCard() {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => check(false)} disabled={checking || busy || restarting}>
             <RefreshCwIcon className={checking ? "size-4 animate-spin" : "size-4"} />
-            Check for updates
-          </Button>
+            {tt("Check for updates")}</Button>
           <Button
             size="sm"
             onClick={doUpdate}
@@ -338,8 +333,7 @@ export function UpdateCard() {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          One-click updates rely on the service supervisor to restart the program. Start ARTEX with <span className="font-mono">start.sh</span> (or
-          <span className="font-mono"> start.bat</span> on Windows); running the artex binary directly won't restart it automatically after it exits.
+          {tt("One-click updates rely on the service supervisor to restart the program. Start ARTEX with")}<span className="font-mono">{tt("start.sh")}</span> {tt("(or")}<span className="font-mono"> {tt("start.bat")}</span> on Windows); running the artex binary directly won't restart it automatically after it exits.
         </p>
       </CardContent>
     </Card>
@@ -361,23 +355,18 @@ export function UpdateCard() {
             <DialogDescription>
               {confirmAction === "update" ? (
                 <>
-                  The program will restart and interrupt any running tasks.
-                  {info?.mode === "docker" &&
+                  {tt("The program will restart and interrupt any running tasks.")}{info?.mode === "docker" &&
                     " An in-container update only replaces the program; it does not update tools such as playwright or nmap in the image. If the new version requires new tools, use docker compose pull instead."}{" "}
-                  Confirm with your current password.
-                </>
+                  {tt("Confirm with your current password.")}</>
               ) : (
                 <>
-                  The program will restart and interrupt any running tasks. The database schema will not be
-                  rolled back, and the older version may not recognize data written by the newer version. Confirm
-                  with your current password.
-                </>
+                  {tt("The program will restart and interrupt any running tasks. The database schema will not be rolled back, and the older version may not recognize data written by the newer version. Confirm with your current password.")}</>
               )}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 py-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="update-stepup-password">Current password</Label>
+              <Label htmlFor="update-stepup-password">{tt("Current password")}</Label>
               <Input
                 id="update-stepup-password"
                 type="password"
@@ -390,8 +379,7 @@ export function UpdateCard() {
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={closeStepUp} disabled={busy}>
-              Cancel
-            </Button>
+              {tt("Cancel")}</Button>
             <Button type="submit" disabled={busy || !stepUpPassword}>
               {busy ? "Working…" : confirmAction === "update" ? "Update" : "Roll back"}
             </Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { ArrowUpIcon, MessageCircleQuestionIcon, SquareIcon, Trash2Icon, XIcon } from "lucide-react";
@@ -40,10 +41,9 @@ const preparationLabels = {
 export function SideQuestionButton({ side }: { side: SideQuestions }) {
   if (!side.enabled) return null;
   return (
-    <Button variant="outline" size="sm" onClick={() => side.setOpen(true)} title="/btw side question">
+    <Button variant="outline" size="sm" onClick={() => side.setOpen(true)} title={tt("/btw side question")}>
       <MessageCircleQuestionIcon data-icon="inline-start" />
-      Side question
-    </Button>
+      {tt("Side question")}</Button>
   );
 }
 
@@ -67,11 +67,11 @@ function SidePanel({
   }, [tail?.answer, tail?.id]);
   const status = { running: "Answering", completed: "Completed", failed: "Failed", cancelled: "Stopped", interrupted: "Interrupted" };
   return (
-    <section className="flex h-full min-h-0 flex-col bg-background" aria-label="Side-question panel">
+    <section className="flex h-full min-h-0 flex-col bg-background" aria-label={tt("Side-question panel")}>
       <div className="flex items-center gap-2 border-b p-3">
         <div className="min-w-0 flex-1">
           <p className="font-medium">
-            Side question <span className="text-muted-foreground">/btw</span>
+            {tt("Side question")}<span className="text-muted-foreground">{tt("/btw")}</span>
           </p>
           <p className="truncate text-muted-foreground text-xs">{label}</p>
         </div>
@@ -80,11 +80,11 @@ function SidePanel({
           size="icon-sm"
           onClick={() => setConfirm(true)}
           disabled={!side.items.length || side.busy}
-          aria-label="Clear side-question history"
+          aria-label={tt("Clear side-question history")}
         >
           <Trash2Icon />
         </Button>
-        <Button variant="ghost" size="icon-sm" onClick={() => side.setOpen(false)} aria-label="Close side-question panel">
+        <Button variant="ghost" size="icon-sm" onClick={() => side.setOpen(false)} aria-label={tt("Close side-question panel")}>
           <XIcon />
         </Button>
       </div>
@@ -92,7 +92,7 @@ function SidePanel({
         {side.snapshot ? (
           <>
             <p>{side.snapshot.model.model}</p>
-            <p>Context updated {new Date(side.snapshot.captured_at).toLocaleString()}</p>
+            <p>{tt("Context updated")}{new Date(side.snapshot.captured_at).toLocaleString()}</p>
           </>
         ) : (
           "Side questions are available after the main agent starts"
@@ -108,15 +108,14 @@ function SidePanel({
       >
         {side.nextCursor > 0 && (
           <Button variant="ghost" size="sm" onClick={() => void side.load(side.nextCursor)}>
-            Load earlier side questions
-          </Button>
+            {tt("Load earlier side questions")}</Button>
         )}
         {side.loading && <Skeleton className="h-16 w-full" />}
         {!side.loading && side.items.length === 0 && (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>Ask a question anytime</EmptyTitle>
-              <EmptyDescription>Get an answer based on the current agent context while the main task keeps running.</EmptyDescription>
+              <EmptyTitle>{tt("Ask a question anytime")}</EmptyTitle>
+              <EmptyDescription>{tt("Get an answer based on the current agent context while the main task keeps running.")}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}
@@ -128,13 +127,12 @@ function SidePanel({
                 <Badge variant="secondary">{status[item.status]}</Badge>
                 <span className="truncate">{item.model.model}</span>
                 <time dateTime={item.snapshot_at} title={new Date(item.snapshot_at).toLocaleString()}>
-                  Context {new Date(item.snapshot_at).toLocaleTimeString()}
+                  {tt("Context")}{new Date(item.snapshot_at).toLocaleTimeString()}
                 </time>
               </div>
               {item.context?.estimated_input_tokens != null && (
                 <p className="text-muted-foreground text-xs">
-                  {item.context.recent_exchanges} recent exchanges
-                  {item.context.history_summarized && " · Earlier exchanges summarized"}
+                  {item.context.recent_exchanges} {tt("recent exchanges")}{item.context.history_summarized && " · Earlier exchanges summarized"}
                   {item.context.snapshot_summarized && " · Main context summarized"}
                 </p>
               )}
@@ -163,8 +161,8 @@ function SidePanel({
           <InputGroupTextarea
             rows={1}
             className={cn("overflow-y-auto", inlineComposer ? "max-h-40 min-h-0" : "max-h-36 min-h-9")}
-            aria-label="Side question"
-            placeholder="Ask about the current context…"
+            aria-label={tt("Side question")}
+            placeholder={tt("Ask about the current context…")}
             value={side.draft}
             maxLength={4000}
             disabled={side.busy}
@@ -184,7 +182,7 @@ function SidePanel({
                 variant="destructive"
                 size="icon-xs"
                 onClick={() => void side.stop()}
-                aria-label="Stop side-question response"
+                aria-label={tt("Stop side-question response")}
               >
                 <SquareIcon />
               </InputGroupButton>
@@ -195,7 +193,7 @@ function SidePanel({
                 size="icon-xs"
                 onClick={() => void side.ask(side.draft)}
                 disabled={side.busy || !side.draft.trim() || !side.snapshot?.available}
-                aria-label="Send side question"
+                aria-label={tt("Send side question")}
               >
                 <ArrowUpIcon />
               </InputGroupButton>
@@ -209,14 +207,13 @@ function SidePanel({
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Clear side-question history?</AlertDialogTitle>
+            <AlertDialogTitle>{tt("Clear side-question history?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete this agent’s side questions and stop any response in progress. The main conversation and context snapshot will be kept.
-            </AlertDialogDescription>
+              {tt("Delete this agent’s side questions and stop any response in progress. The main conversation and context snapshot will be kept.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void side.clear()}>Clear history</AlertDialogAction>
+            <AlertDialogCancel>{tt("Cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void side.clear()}>{tt("Clear history")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -254,7 +251,7 @@ export function SideQuestionWorkspace({
       <Drawer open={mobile && side.open && side.enabled} onOpenChange={side.setOpen}>
         <DrawerContent className="h-[85svh]">
           <DrawerHeader className="sr-only">
-            <DrawerTitle>Side question</DrawerTitle>
+            <DrawerTitle>{tt("Side question")}</DrawerTitle>
             <DrawerDescription>Separate Q&A for {label}</DrawerDescription>
           </DrawerHeader>
           <SidePanel side={side} label={label} composerLayout={composerLayout} />

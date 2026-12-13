@@ -4,6 +4,15 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.15] - 2026-12-13
+
+### Internationalization: English default with a pt-BR locale
+
+- **Translation runtime** (`web/src/i18n`): the English source text is the lookup key — `t("System logs")` resolves through the active dictionary and falls back to the English text itself, with `{name}` placeholder interpolation. The locale is detected once at load (saved choice → browser language → English), persisted in `localStorage`, announced via `<html lang>`, and exposed as an Intl tag for date/number formatting. English remains the default everywhere.
+- **pt-BR dictionary** (751 entries covering ~62% of wrapped-string occurrences): every entry begins from the prepared translation table already maintained for this UI lineage, pruned to the strings this frontend actually renders, plus curated translations for the remaining frequent labels and sentences. Untranslated strings — mostly long single-occurrence paragraphs and sentence fragments split by interpolations — fall back to English by design and can be filled in incrementally without code changes.
+- **Coverage**: a mechanical AST-guided pass wrapped static JSX text and `title`/`placeholder`/`aria-label`/`alt`/`label` attributes in `t()` across 80 files (1,490 unique strings, ~1,950 occurrences) — behavior-preserving in English. Strings inside JS expressions, toasts built from templates, and interpolated sentences remain English until hand-migrated with placeholders.
+- **Locale switcher** in the top bar (next to the theme switcher): one click cycles English ↔ Português (Brasil) and reloads with the choice persisted.
+
 ## [0.4.14] - 2026-12-13
 
 ### Native Gemini protocol provider

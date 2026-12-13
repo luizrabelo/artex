@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import Link from "next/link";
@@ -834,14 +835,14 @@ export default function FindingsPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Findings</h1>
-          <p className="text-muted-foreground text-sm">Findings across all tasks</p>
+          <h1 className="text-xl font-semibold tracking-tight">{tt("Findings")}</h1>
+          <p className="text-muted-foreground text-sm">{tt("Findings across all tasks")}</p>
         </div>
         <Tabs value={view} onValueChange={(v) => setView(v as FindingView)}>
           <TabsList>
-            <TabsTrigger value="flat">All findings</TabsTrigger>
-            <TabsTrigger value="grouped">By task</TabsTrigger>
-            <TabsTrigger value="asset">By asset</TabsTrigger>
+            <TabsTrigger value="flat">{tt("All findings")}</TabsTrigger>
+            <TabsTrigger value="grouped">{tt("By task")}</TabsTrigger>
+            <TabsTrigger value="asset">{tt("By asset")}</TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
@@ -869,8 +870,8 @@ export default function FindingsPage() {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search findings"
-              aria-label="Search findings"
+              placeholder={tt("Search findings")}
+              aria-label={tt("Search findings")}
             />
             <InputGroupAddon>
               <SearchIcon aria-hidden="true" />
@@ -902,10 +903,10 @@ export default function FindingsPage() {
 
           <Select value={status} onValueChange={(v) => setStatus(v as "all" | FindingStatus)}>
             <SelectTrigger size="sm" className="w-32">
-              <SelectValue placeholder="Status" />
+              <SelectValue placeholder={tt("Status")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="all">{tt("All statuses")}</SelectItem>
               {FINDING_STATUSES.map((st) => (
                 <SelectItem key={st} value={st}>
                   {statusMeta("finding", st).label}
@@ -916,10 +917,10 @@ export default function FindingsPage() {
 
           <Select value={vulnclass} onValueChange={setVulnclass}>
             <SelectTrigger size="sm" className="w-40">
-              <SelectValue placeholder="Finding type" />
+              <SelectValue placeholder={tt("Finding type")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All types</SelectItem>
+              <SelectItem value="all">{tt("All types")}</SelectItem>
               {stats.vulnclasses.map((vc) => (
                 <SelectItem key={vc} value={vc}>
                   {vc}
@@ -930,11 +931,11 @@ export default function FindingsPage() {
 
           <Select value={task} onValueChange={setTask}>
             <SelectTrigger size="sm" className="w-48">
-              <SelectValue placeholder="Task" />
+              <SelectValue placeholder={tt("Task")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All tasks</SelectItem>
-              <SelectItem value={UNASSIGNED_TASK}>Unlinked / task deleted</SelectItem>
+              <SelectItem value="all">{tt("All tasks")}</SelectItem>
+              <SelectItem value={UNASSIGNED_TASK}>{tt("Unlinked / task deleted")}</SelectItem>
               {(stats.tasks ?? []).map((t) => {
                 const id = String(t.id);
                 const label = t.name || t.description || `Task #${id} (deleted)`;
@@ -960,18 +961,17 @@ export default function FindingsPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="severity">By severity</SelectItem>
-              <SelectItem value="time">By time</SelectItem>
+              <SelectItem value="severity">{tt("By severity")}</SelectItem>
+              <SelectItem value="time">{tt("By time")}</SelectItem>
             </SelectContent>
           </Select>
 
           <div className="ml-auto flex items-center gap-3">
             {selectedIds.size > 0 && (
-              <span className="text-xs text-muted-foreground tabular-nums">{selectedIds.size} selected</span>
+              <span className="text-xs text-muted-foreground tabular-nums">{selectedIds.size} {tt("selected")}</span>
             )}
             <Button size="sm" variant="outline" onClick={openExport}>
-              <DownloadIcon /> Export
-            </Button>
+              <DownloadIcon /> {tt("Export")}</Button>
           </div>
         </div>
 
@@ -1006,8 +1006,7 @@ export default function FindingsPage() {
                   className={cn("hover:text-foreground", assetScope === null && "font-medium text-foreground")}
                   onClick={() => setAssetScope(null)}
                 >
-                  All assets
-                </button>
+                  {tt("All assets")}</button>
                 {assetPath.map((node) => (
                   <React.Fragment key={node.key}>
                     <ChevronRightIcon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -1024,7 +1023,7 @@ export default function FindingsPage() {
                     </button>
                   </React.Fragment>
                 ))}
-                <span className="ml-auto shrink-0 text-xs tabular-nums">{flat.total} total</span>
+                <span className="ml-auto shrink-0 text-xs tabular-nums">{flat.total} {tt("total")}</span>
               </div>
               {flatListCard}
             </div>
@@ -1126,7 +1125,7 @@ export default function FindingsPage() {
             })}
             {groups.length === 0 && (
               <Card>
-                <CardContent className="py-12 text-center text-sm text-muted-foreground">No matching findings.</CardContent>
+                <CardContent className="py-12 text-center text-sm text-muted-foreground">{tt("No matching findings.")}</CardContent>
               </Card>
             )}
             <TablePagination
@@ -1175,25 +1174,24 @@ export default function FindingsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Investigate finding further</DialogTitle>
+            <DialogTitle>{tt("Investigate finding further")}</DialogTitle>
             <DialogDescription className="break-words">
-              A priority-10 worker intent will be created in task #{deepenFinding?.task_id} to further validate this finding:
-              {deepenFinding?.name || deepenFinding?.vulnclass || deepenFinding?.summary}
+              {tt("A priority-10 worker intent will be created in task #")}{deepenFinding?.task_id} {tt("to further validate this finding:")}{deepenFinding?.name || deepenFinding?.vulnclass || deepenFinding?.summary}
             </DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="finding-deepen-description">Investigation details</FieldLabel>
+              <FieldLabel htmlFor="finding-deepen-description">{tt("Investigation details")}</FieldLabel>
               <Textarea
                 id="finding-deepen-description"
                 value={deepenDescription}
                 onChange={(event) => setDeepenDescription(event.target.value)}
                 maxLength={4000}
-                placeholder="Describe the exploit path, boundary conditions, target, or evidence to verify"
+                placeholder={tt("Describe the exploit path, boundary conditions, target, or evidence to verify")}
                 disabled={deepening}
               />
               <FieldDescription className="flex justify-between gap-3">
-                <span>The new intent will inherit this finding’s asset anchor.</span>
+                <span>{tt("The new intent will inherit this finding’s asset anchor.")}</span>
                 <span className="shrink-0 tabular-nums">{deepenDescription.length} / 4000</span>
               </FieldDescription>
             </Field>
@@ -1207,12 +1205,10 @@ export default function FindingsPage() {
               }}
               disabled={deepening}
             >
-              Cancel
-            </Button>
+              {tt("Cancel")}</Button>
             <Button onClick={submitDeepen} disabled={deepening || !deepenDescription.trim()}>
               {deepening && <Spinner data-icon="inline-start" />}
-              Create investigation intent
-            </Button>
+              {tt("Create investigation intent")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1220,54 +1216,46 @@ export default function FindingsPage() {
       <Dialog open={exportOpen} onOpenChange={setExportOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Export findings</DialogTitle>
-            <DialogDescription>Select the export scope and format. The file will download automatically when ready.</DialogDescription>
+            <DialogTitle>{tt("Export findings")}</DialogTitle>
+            <DialogDescription>{tt("Select the export scope and format. The file will download automatically when ready.")}</DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-5 py-1">
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-muted-foreground">Export scope</span>
+              <span className="text-xs text-muted-foreground">{tt("Export scope")}</span>
               <RadioGroup value={exportScope} onValueChange={(v) => setExportScope(v as typeof exportScope)}>
                 <label htmlFor="export-scope-filtered" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-scope-filtered" value="filtered" /> Export current filtered results ({filteredTotal}{" "}
-                  total)
-                </label>
+                  <RadioGroupItem id="export-scope-filtered" value="filtered" /> {tt("Export current filtered results (")}{filteredTotal}{" "}
+                  {tt("total)")}</label>
                 <label htmlFor="export-scope-all" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-scope-all" value="all" /> Export all
-                </label>
+                  <RadioGroupItem id="export-scope-all" value="all" /> {tt("Export all")}</label>
                 <label
                   htmlFor="export-scope-selected"
                   className={cn("flex items-center gap-2 text-sm", selectedIds.size === 0 && "text-muted-foreground")}
                 >
                   <RadioGroupItem id="export-scope-selected" value="selected" disabled={selectedIds.size === 0} />
-                  Export {selectedIds.size} selected
-                </label>
+                  {tt("Export")}{selectedIds.size} {tt("selected")}</label>
               </RadioGroup>
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-muted-foreground">Export format</span>
+              <span className="text-xs text-muted-foreground">{tt("Export format")}</span>
               <RadioGroup value={exportFormat} onValueChange={(v) => setExportFormat(v as typeof exportFormat)}>
                 <label htmlFor="export-format-md-single" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-format-md-single" value="md-single" /> Markdown summary report (single .md file)
-                </label>
+                  <RadioGroupItem id="export-format-md-single" value="md-single" /> {tt("Markdown summary report (single .md file)")}</label>
                 <label htmlFor="export-format-md-zip" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-format-md-zip" value="md-zip" /> Separate Markdown files (one per finding, packaged as .zip)
-                </label>
+                  <RadioGroupItem id="export-format-md-zip" value="md-zip" /> {tt("Separate Markdown files (one per finding, packaged as .zip)")}</label>
                 <label htmlFor="export-format-csv" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-format-csv" value="csv" /> CSV spreadsheet (.csv)
-                </label>
+                  <RadioGroupItem id="export-format-csv" value="csv" /> {tt("CSV spreadsheet (.csv)")}</label>
                 <label htmlFor="export-format-json" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-format-json" value="json" /> JSON (.json)
-                </label>
+                  <RadioGroupItem id="export-format-json" value="json" /> {tt("JSON (.json)")}</label>
               </RadioGroup>
             </div>
           </div>
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setExportOpen(false)} disabled={exporting}>
-              Cancel
-            </Button>
+              {tt("Cancel")}</Button>
             <Button onClick={doExport} disabled={exporting || (exportScope === "selected" && selectedIds.size === 0)}>
               <DownloadIcon /> {exporting ? "Exporting…" : "Export"}
             </Button>

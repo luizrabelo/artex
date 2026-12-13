@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import Link from "next/link";
@@ -154,7 +155,7 @@ function TaskLLMControl({ task, profiles, onUpdated }: { task: Task; profiles: L
         <Button
           size="sm"
           variant={exhausted ? "destructive" : "outline"}
-          aria-label="View or change task LLM profiles"
+          aria-label={tt("View or change task LLM profiles")}
           title={currentTitle}
         >
           <BrainIcon data-icon="inline-start" />
@@ -164,14 +165,14 @@ function TaskLLMControl({ task, profiles, onUpdated }: { task: Task; profiles: L
       </PopoverTrigger>
       <PopoverContent ref={popoverContentRef} align="start" className="w-[min(28rem,calc(100vw-2rem))] gap-4 p-4">
         <PopoverHeader>
-          <PopoverTitle>Task LLM profile chain</PopoverTitle>
+          <PopoverTitle>{tt("Task LLM profile chain")}</PopoverTitle>
           <PopoverDescription>{editorDescription}</PopoverDescription>
         </PopoverHeader>
 
         {exhausted && (
           <Alert variant="destructive">
             <CircleAlertIcon />
-            <AlertTitle>Profile chain quota exhausted</AlertTitle>
+            <AlertTitle>{tt("Profile chain quota exhausted")}</AlertTitle>
             <AlertDescription>
               {task.llm_failover_reason ?? "All selected profiles were found to be over quota. Save the profile chain to reset the failure state."}
             </AlertDescription>
@@ -191,8 +192,7 @@ function TaskLLMControl({ task, profiles, onUpdated }: { task: Task; profiles: L
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
-            Close
-          </Button>
+            {tt("Close")}</Button>
           <Button type="button" size="sm" onClick={save} disabled={saving}>
             {saving && <Spinner data-icon="inline-start" />}
             {saveLabel}
@@ -308,8 +308,7 @@ function TaskDetailInner() {
         {loaded && (
           <Button asChild variant="outline">
             <Link href="/function/tasks">
-              <ArrowLeftIcon /> Back to tasks
-            </Link>
+              <ArrowLeftIcon /> {tt("Back to tasks")}</Link>
           </Button>
         )}
       </div>
@@ -373,15 +372,13 @@ function TaskDetailInner() {
               <AlertDialogTrigger asChild>{archiveTrigger}</AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Archive task #{task.id}?</AlertDialogTitle>
+                  <AlertDialogTitle>{tt("Archive task #")}{task.id}?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    The task graph, linked records, exclusive assets and traffic, workspace files, and LLM
-                    history will be compressed into cold storage. Restore the task from the “Archived” tab on the task list after archiving.
-                  </AlertDialogDescription>
+                    {tt("The task graph, linked records, exclusive assets and traffic, workspace files, and LLM history will be compressed into cold storage. Restore the task from the “Archived” tab on the task list after archiving.")}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => void archiveTask()}>Archive task</AlertDialogAction>
+                  <AlertDialogCancel>{tt("Cancel")}</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => void archiveTask()}>{tt("Archive task")}</AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>

@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import Link from "next/link";
@@ -84,32 +85,29 @@ export function FindingRetestPanel({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1.5">
-          <CardTitle>Finding retests</CardTitle>
-          <CardDescription>Verify the current status in a separate session and keep the outcome and evidence from each retest.</CardDescription>
+          <CardTitle>{tt("Finding retests")}</CardTitle>
+          <CardDescription>{tt("Verify the current status in a separate session and keep the outcome and evidence from each retest.")}</CardDescription>
         </div>
         {running?.conversation_id != null ? (
           <Button asChild variant="outline" size="sm">
-            <Link href={`/chat?c=${running.conversation_id}`} title="View the active retest session">
+            <Link href={`/chat?c=${running.conversation_id}`} title={tt("View the active retest session")}>
               <Spinner data-icon="inline-start" aria-hidden="true" />
-              Retesting
-            </Link>
+              {tt("Retesting")}</Link>
           </Button>
         ) : null}
         {!running && !readOnly ? (
           <Button size="sm" onClick={() => setOpen(true)} disabled={items === null || !!error}>
             <RotateCcwIcon data-icon="inline-start" />
-            Start retest
-          </Button>
+            {tt("Start retest")}</Button>
         ) : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {error ? (
           <Alert variant="destructive">
             <AlertDescription>
-              Unable to load retest history: {error}
+              {tt("Unable to load retest history:")}{error}
               <Button variant="outline" size="sm" onClick={() => void load()}>
-                Try again
-              </Button>
+                {tt("Try again")}</Button>
             </AlertDescription>
           </Alert>
         ) : null}
@@ -117,8 +115,8 @@ export function FindingRetestPanel({
         {!error && items?.length === 0 ? (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>No retests yet</EmptyTitle>
-              <EmptyDescription>After deploying a fix, start a retest to compare the new and original evidence.</EmptyDescription>
+              <EmptyTitle>{tt("No retests yet")}</EmptyTitle>
+              <EmptyDescription>{tt("After deploying a fix, start a retest to compare the new and original evidence.")}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : null}
@@ -138,10 +136,10 @@ export function FindingRetestPanel({
                   </span>
                   {item.conversation_id != null ? (
                     <Button asChild variant="ghost" size="sm" className="ml-auto">
-                      <Link href={`/chat?c=${item.conversation_id}`}>View session</Link>
+                      <Link href={`/chat?c=${item.conversation_id}`}>{tt("View session")}</Link>
                     </Button>
                   ) : (
-                    <span className="text-muted-foreground text-xs">Session deleted</span>
+                    <span className="text-muted-foreground text-xs">{tt("Session deleted")}</span>
                   )}
                 </div>
                 {item.status === "completed" && item.summary ? (
@@ -152,12 +150,12 @@ export function FindingRetestPanel({
                 ) : null}
                 {item.notes ? (
                   <p className="whitespace-pre-wrap break-words text-muted-foreground text-xs">
-                    Notes: {item.notes}
+                    {tt("Notes:")}{item.notes}
                   </p>
                 ) : null}
                 {item.status === "completed" && item.evidence ? (
                   <details className="min-w-0">
-                    <summary className="cursor-pointer text-sm">Retest evidence</summary>
+                    <summary className="cursor-pointer text-sm">{tt("Retest evidence")}</summary>
                     <div className="mt-3 overflow-x-auto">
                       <Markdown text={item.evidence} />
                     </div>

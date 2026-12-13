@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import {
@@ -392,7 +393,7 @@ function SessionItem({
         )}
         {s.inherited && s.source_task_id && (
           <Badge variant="outline" className="shrink-0">
-            Source #{s.source_task_id}
+            {tt("Source #")}{s.source_task_id}
           </Badge>
         )}
         <span
@@ -402,8 +403,7 @@ function SessionItem({
         </span>
         {deleted && (
           <Badge variant="outline" className="shrink-0 border-destructive/40 text-destructive">
-            Deleted
-          </Badge>
+            {tt("Deleted")}</Badge>
         )}
         {hasPending && <ShieldAlertIcon className="size-3.5 shrink-0 text-amber-500" />}
         {!active && unread ? (
@@ -414,8 +414,7 @@ function SessionItem({
         {s.live && (
           <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
             <span className="size-1 animate-pulse rounded-full bg-blue-500" />
-            Live
-          </span>
+            {tt("Live")}</span>
         )}
       </button>
       {cancellable && (
@@ -426,8 +425,8 @@ function SessionItem({
             size="icon-xs"
             onClick={onCancel}
             disabled={controlling}
-            title="Delete this intent (a reason is required; choose soft or permanent deletion)"
-            aria-label="Delete this intent (a reason is required; choose soft or permanent deletion)"
+            title={tt("Delete this intent (a reason is required; choose soft or permanent deletion)")}
+            aria-label={tt("Delete this intent (a reason is required; choose soft or permanent deletion)")}
             className="text-destructive hover:text-destructive"
           >
             <Trash2Icon />
@@ -457,7 +456,7 @@ function WorkerAssetBadge({ assets }: { assets: IntentAsset[] }) {
     <Tooltip>
       <TooltipTrigger asChild>
         <Badge variant="outline" className="max-w-60 shrink-0 font-normal" title={firstRawLabel}>
-          <span className="truncate">Current asset: {firstLabel}</span>
+          <span className="truncate">{tt("Current asset:")}{firstLabel}</span>
           {displayAssets.length > 1 && <span className="shrink-0 tabular-nums">+{displayAssets.length - 1}</span>}
         </Badge>
       </TooltipTrigger>
@@ -1594,7 +1593,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                 <ChevronDownIcon
                   className={cn("size-3.5 shrink-0 transition-transform lg:hidden", !listOpen && "-rotate-90")}
                 />
-                <span className="shrink-0">Sessions</span>
+                <span className="shrink-0">{tt("Sessions")}</span>
                 {!listOpen && (
                   <>
                     <span className="min-w-0 truncate text-foreground lg:hidden" title={activeDisplayTitle}>
@@ -1619,13 +1618,11 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                   {sseLive ? (
                     <>
                       <span className="size-1 animate-pulse rounded-full bg-emerald-500" />
-                      Live
-                    </>
+                      {tt("Live")}</>
                   ) : (
                     <>
                       <WifiOffIcon className="size-3" />
-                      Reconnecting
-                    </>
+                      {tt("Reconnecting")}</>
                   )}
                 </span>
               )}
@@ -1634,7 +1631,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                    <span>Task total</span>
+                    <span>{tt("Task total")}</span>
                     <span>·</span>
                     <TokenMetrics
                       input={taskTokens.input_tokens}
@@ -1644,8 +1641,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                   </div>
                 </TooltipTrigger>
                 <TooltipContent>
-                  Input {taskTokens.input_tokens.toLocaleString()} · Output {taskTokens.output_tokens.toLocaleString()} ·
-                  Cache reads {taskTokens.cache_read_tokens.toLocaleString()} · Cache writes{" "}
+                  {tt("Input")}{taskTokens.input_tokens.toLocaleString()} {tt("· Output")}{taskTokens.output_tokens.toLocaleString()} {tt("· Cache reads")}{taskTokens.cache_read_tokens.toLocaleString()} {tt("· Cache writes")}{" "}
                   {taskTokens.cache_write_tokens.toLocaleString()}
                 </TooltipContent>
               </Tooltip>
@@ -1674,8 +1670,8 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                           type="button"
                           onClick={() => setConfirmNewMain(true)}
                           disabled={creatingMain}
-                          title="Start a new main-agent session (clears context; task state is preserved)"
-                          aria-label="Start a new main-agent session"
+                          title={tt("Start a new main-agent session (clears context; task state is preserved)")}
+                          aria-label={tt("Start a new main-agent session")}
                           className="ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent/60 hover:text-foreground disabled:opacity-50"
                         >
                           {creatingMain ? (
@@ -1683,8 +1679,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                           ) : (
                             <PlusIcon className="size-3.5" />
                           )}
-                          New
-                        </button>
+                          {tt("New")}</button>
                       )}
                     </div>
                     {items.map((s) => {
@@ -1724,14 +1719,13 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                         ) : (
                           <RotateCwIcon className="size-3.5" />
                         )}
-                        Load earlier workers
-                      </button>
+                        {tt("Load earlier workers")}</button>
                     )}
                   </div>
                 );
               })}
               {mainLoaded && !workerSessions.length && (
-                <div className="px-2 py-1 text-xs text-muted-foreground">No active worker sessions.</div>
+                <div className="px-2 py-1 text-xs text-muted-foreground">{tt("No active worker sessions.")}</div>
               )}
             </div>
           </ScrollArea>
@@ -1787,18 +1781,16 @@ export function SessionsTab({ taskId }: { taskId: string }) {
               )}
               {activeAssets && activeAssets.length > 0 && <WorkerAssetBadge assets={activeAssets} />}
               {active.inherited && active.source_task_id && (
-                <Badge variant="outline">Source task #{active.source_task_id} · Read-only history</Badge>
+                <Badge variant="outline">{tt("Source task #")}{active.source_task_id} {tt("· Read-only history")}</Badge>
               )}
               {active.live && (
                 <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
                   <span className="size-1 animate-pulse rounded-full bg-blue-500" />
-                  Live
-                </span>
+                  {tt("Live")}</span>
               )}
               {activeState?.hasMore && (
-                <span className="text-[10px] text-muted-foreground" title="Scroll up to load earlier history">
-                  ↑ Earlier history
-                </span>
+                <span className="text-[10px] text-muted-foreground" title={tt("Scroll up to load earlier history")}>
+                  {tt("↑ Earlier history")}</span>
               )}
               <div className="ml-auto flex min-w-0 max-w-full items-center justify-end gap-x-3 gap-y-1 text-xs text-muted-foreground max-sm:w-full max-sm:flex-wrap">
                 {tokenTotal.any && (
@@ -1824,20 +1816,20 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                       </span>
                     </TooltipTrigger>
                     <TooltipContent>
-                      Input {activeTokens.input_tokens.toLocaleString()} · Output{" "}
-                      {activeTokens.output_tokens.toLocaleString()} · Cache reads{" "}
-                      {activeTokens.cache_read_tokens.toLocaleString()} · Cache writes{" "}
+                      {tt("Input")}{activeTokens.input_tokens.toLocaleString()} {tt("· Output")}{" "}
+                      {activeTokens.output_tokens.toLocaleString()} {tt("· Cache reads")}{" "}
+                      {activeTokens.cache_read_tokens.toLocaleString()} {tt("· Cache writes")}{" "}
                       {activeTokens.cache_write_tokens.toLocaleString()}
                     </TooltipContent>
                   </Tooltip>
                 )}
                 {runDuration != null && (
-                  <span className="inline-flex items-center gap-1" title="Duration (first step → last step)">
+                  <span className="inline-flex items-center gap-1" title={tt("Duration (first step → last step)")}>
                     <ClockIcon className="size-3" />
                     {fmtDuration(runDuration)}
                   </span>
                 )}
-                {isMain && <span>Interactive</span>}
+                {isMain && <span>{tt("Interactive")}</span>}
               </div>
             </div>
             {(() => {
@@ -1847,13 +1839,12 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                 <div className="flex items-start gap-2 border-b border-destructive/30 bg-destructive/5 px-4 py-2.5 text-xs">
                   <Trash2Icon className="mt-0.5 size-3.5 shrink-0 text-destructive" />
                   <div className="min-w-0">
-                    <span className="font-medium text-destructive">This intent was deleted by the user</span>
+                    <span className="font-medium text-destructive">{tt("This intent was deleted by the user")}</span>
                     <span className="text-muted-foreground">
-                      (Execution stopped and the planner was notified; the intent and its output are preserved. View the history below.)
-                    </span>
+                      {tt("(Execution stopped and the planner was notified; the intent and its output are preserved. View the history below.)")}</span>
                     {dm.deleteReason && (
                       <p className="mt-1 break-words text-foreground">
-                        <span className="text-muted-foreground">Deletion reason:</span>
+                        <span className="text-muted-foreground">{tt("Deletion reason:")}</span>
                         {dm.deleteReason}
                       </p>
                     )}
@@ -1880,26 +1871,23 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                 {activeState?.loadingMore && (
                   <div className="flex items-center justify-center gap-2 pb-2 text-xs text-muted-foreground">
                     <Loader2Icon className="size-3.5 animate-spin" />
-                    Loading earlier history…
-                  </div>
+                    {tt("Loading earlier history…")}</div>
                 )}
                 {showLoader ? (
                   <div className="flex items-center gap-2 pl-9 text-xs text-muted-foreground">
                     <Loader2Icon className="size-3.5 animate-spin" />
-                    Loading activity…
-                  </div>
+                    {tt("Loading activity…")}</div>
                 ) : activeState?.error ? (
                   <div className="flex items-center gap-2 pl-9 text-xs text-red-500">
                     <CircleXIcon className="size-3.5" />
-                    Loading failed: {activeState.error}
+                    {tt("Loading failed:")}{activeState.error}
                     <Button
                       size="sm"
                       variant="ghost"
                       className="h-6 px-2 text-xs"
                       onClick={() => loadSession(activeKey)}
                     >
-                      Retry
-                    </Button>
+                      {tt("Retry")}</Button>
                   </div>
                 ) : activity.length ? (
                   <Transcript
@@ -1933,7 +1921,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                           type="button"
                           className="ml-0.5 text-muted-foreground hover:text-foreground"
                           onClick={() => setAttachments((p) => p.filter((x) => x.path !== a.path))}
-                          title="Remove"
+                          title={tt("Remove")}
                         >
                           <XIcon className="size-3" />
                         </button>
@@ -1952,7 +1940,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                   <MentionTextarea
                     inputGroup
                     rows={1}
-                    aria-label="Message the main agent"
+                    aria-label={tt("Message the main agent")}
                     placeholder={
                       mainBusy ? "The main agent is running. Type /btw to ask a question…" : "Message the main agent; use @ to reference findings, assets, and more…"
                     }
@@ -1972,13 +1960,13 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                       variant="ghost"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={mainBusy || uploading}
-                      title="Upload file"
-                      aria-label="Upload file"
+                      title={tt("Upload file")}
+                      aria-label={tt("Upload file")}
                     >
                       {uploading ? <Loader2Icon className="animate-spin" /> : <PaperclipIcon />}
                     </InputGroupButton>
                     {mainBusy && isBtwCommand(input) && (
-                      <InputGroupButton size="icon-xs" onClick={send} aria-label="Send side question">
+                      <InputGroupButton size="icon-xs" onClick={send} aria-label={tt("Send side question")}>
                         <ArrowUpIcon />
                       </InputGroupButton>
                     )}
@@ -1989,8 +1977,8 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                         variant="destructive"
                         onClick={stop}
                         disabled={stopping}
-                        title="Stop current execution"
-                        aria-label="Stop current execution"
+                        title={tt("Stop current execution")}
+                        aria-label={tt("Stop current execution")}
                       >
                         {stopping ? <Loader2Icon className="animate-spin" /> : <SquareIcon />}
                       </InputGroupButton>
@@ -2001,8 +1989,8 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                         variant="default"
                         onClick={send}
                         disabled={(!input.trim() && attachments.length === 0) || sending}
-                        title="Send message"
-                        aria-label="Send message"
+                        title={tt("Send message")}
+                        aria-label={tt("Send message")}
                       >
                         {sending ? <Loader2Icon className="animate-spin" /> : <ArrowUpIcon />}
                       </InputGroupButton>
@@ -2044,7 +2032,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                       {workerMessageCharCount(workerMessage)}/{MAX_WORKER_MESSAGE_CHARS}
                     </span>
                     {active.status === "running" && isBtwCommand(workerMessage) && (
-                      <InputGroupButton size="icon-xs" onClick={sendWorkerChat} aria-label="Send side question">
+                      <InputGroupButton size="icon-xs" onClick={sendWorkerChat} aria-label={tt("Send side question")}>
                         <ArrowUpIcon />
                       </InputGroupButton>
                     )}
@@ -2055,8 +2043,8 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                         variant="destructive"
                         onClick={() => void controlWorker(active, "pause")}
                         disabled={controllingIntent === active.intent_id}
-                        title="Pause current worker"
-                        aria-label="Pause current worker"
+                        title={tt("Pause current worker")}
+                        aria-label={tt("Pause current worker")}
                       >
                         {controllingIntent === active.intent_id ? (
                           <Loader2Icon className="animate-spin" />
@@ -2072,8 +2060,8 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                           variant="ghost"
                           onClick={() => void controlWorker(active, "resume")}
                           disabled={controllingIntent === active.intent_id || workerMessageSending}
-                          title="Resume execution without sending a message"
-                          aria-label="Resume execution without a message"
+                          title={tt("Resume execution without sending a message")}
+                          aria-label={tt("Resume execution without a message")}
                         >
                           {controllingIntent === active.intent_id ? (
                             <Loader2Icon className="animate-spin" />
@@ -2090,8 +2078,8 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                             !workerMessage.trim() ||
                             workerMessageCharCount(workerMessage) > MAX_WORKER_MESSAGE_CHARS
                           }
-                          title="Send message"
-                          aria-label="Send message"
+                          title={tt("Send message")}
+                          aria-label={tt("Send message")}
                         >
                           {workerMessageSending ? <Spinner /> : <ArrowUpIcon />}
                         </InputGroupButton>
@@ -2122,19 +2110,15 @@ export function SessionsTab({ taskId }: { taskId: string }) {
         >
           <AlertDialogContent className="max-w-[min(32rem,calc(100vw-2rem))]">
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete Worker #{cancelIntent?.intent_id}?</AlertDialogTitle>
+              <AlertDialogTitle>{tt("Delete Worker #")}{cancelIntent?.intent_id}?</AlertDialogTitle>
               <AlertDialogDescription className="break-words whitespace-normal">
                 {deleteMode === "hard" ? (
                   <>
-                    <strong>Permanent deletion</strong> physically removes this intent and downstream nodes <strong>supported only by it</strong>
-                    (cascading to leaf nodes to avoid orphaned data); shared nodes, goals, and task root facts are preserved.
-                    <strong>This cannot be undone.</strong> The planner will be notified and replan accordingly.
-                  </>
+                    <strong>{tt("Permanent deletion")}</strong> {tt("physically removes this intent and downstream nodes")}<strong>{tt("supported only by it")}</strong>
+                    {tt("(cascading to leaf nodes to avoid orphaned data); shared nodes, goals, and task root facts are preserved.")}<strong>{tt("This cannot be undone.")}</strong> {tt("The planner will be notified and replan accordingly.")}</>
                 ) : (
                   <>
-                    <strong>Soft deletion</strong> marks the intent as “deleted” and records the reason. The intent node, execution records,
-                    registered facts, and findings <strong>are all preserved</strong>. The planner will receive the deletion reason and replan accordingly.
-                  </>
+                    <strong>{tt("Soft deletion")}</strong> {tt("marks the intent as “deleted” and records the reason. The intent node, execution records, registered facts, and findings")}<strong>{tt("are all preserved")}</strong>{tt(". The planner will receive the deletion reason and replan accordingly.")}</>
                 )}
               </AlertDialogDescription>
             </AlertDialogHeader>
@@ -2148,8 +2132,8 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                     deleteMode === "soft" ? "border-primary bg-primary/5" : "hover:bg-accent",
                   )}
                 >
-                  <div className="font-medium">Soft delete</div>
-                  <div className="text-xs text-muted-foreground">Preserves data for auditing</div>
+                  <div className="font-medium">{tt("Soft delete")}</div>
+                  <div className="text-xs text-muted-foreground">{tt("Preserves data for auditing")}</div>
                 </button>
                 <button
                   type="button"
@@ -2159,26 +2143,25 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                     deleteMode === "hard" ? "border-destructive bg-destructive/5" : "hover:bg-accent",
                   )}
                 >
-                  <div className="font-medium">Permanent delete</div>
-                  <div className="text-xs text-muted-foreground">Cascade deletion; cannot be undone</div>
+                  <div className="font-medium">{tt("Permanent delete")}</div>
+                  <div className="text-xs text-muted-foreground">{tt("Cascade deletion; cannot be undone")}</div>
                 </button>
               </div>
               <div className="grid gap-2">
                 <label htmlFor="cancel-reason" className="text-sm font-medium">
-                  Deletion reason (required)
-                </label>
+                  {tt("Deletion reason (required)")}</label>
                 <Textarea
                   id="cancel-reason"
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
-                  placeholder="Explain why this intent is being deleted, e.g. incorrect approach / goal no longer valid / duplicate intent…"
+                  placeholder={tt("Explain why this intent is being deleted, e.g. incorrect approach / goal no longer valid / duplicate intent…")}
                   rows={3}
                   autoFocus
                 />
               </div>
             </div>
             <AlertDialogFooter>
-              <AlertDialogCancel>Back</AlertDialogCancel>
+              <AlertDialogCancel>{tt("Back")}</AlertDialogCancel>
               <AlertDialogAction
                 variant="destructive"
                 disabled={!cancelIntent || controllingIntent !== null || !cancelReason.trim()}
@@ -2194,13 +2177,12 @@ export function SessionsTab({ taskId }: { taskId: string }) {
         <AlertDialog open={confirmNewMain} onOpenChange={(open) => !open && setConfirmNewMain(false)}>
           <AlertDialogContent className="max-w-[min(32rem,calc(100vw-2rem))]">
             <AlertDialogHeader>
-              <AlertDialogTitle>Start a new session?</AlertDialogTitle>
+              <AlertDialogTitle>{tt("Start a new session?")}</AlertDialogTitle>
               <AlertDialogDescription className="break-words whitespace-normal">
-                The current session will be archived (you can return to it at any time), and the main agent will continue with a clean context. The task graph, assets, and goals are not affected.
-              </AlertDialogDescription>
+                {tt("The current session will be archived (you can return to it at any time), and the main agent will continue with a clean context. The task graph, assets, and goals are not affected.")}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={creatingMain}>Cancel</AlertDialogCancel>
+              <AlertDialogCancel disabled={creatingMain}>{tt("Cancel")}</AlertDialogCancel>
               <AlertDialogAction disabled={creatingMain} onClick={() => void createMainSession()}>
                 {creatingMain ? "Starting…" : "Start new session"}
               </AlertDialogAction>

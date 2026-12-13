@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import {
@@ -169,25 +170,22 @@ function PoolSheet({
       <SheetContent side="right" className="flex flex-col gap-0 p-0 data-[side=right]:sm:max-w-lg">
         <SheetHeader className="px-4">
           <SheetTitle className="flex items-center gap-2">
-            <ZapIcon className="size-4" /> LLM pooling · Failover
-          </SheetTitle>
+            <ZapIcon className="size-4" /> {tt("LLM pooling · Failover")}</SheetTitle>
           <SheetDescription>
-            When enabled, agents with <b>no model explicitly selected</b> automatically switch to the next profile if the current one is unavailable (insufficient balance / invalid key / rate limit /
-            service error).
-          </SheetDescription>
+            {tt("When enabled, agents with")}<b>{tt("no model explicitly selected")}</b> {tt("automatically switch to the next profile if the current one is unavailable (insufficient balance / invalid key / rate limit / service error).")}</SheetDescription>
         </SheetHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-6">
           <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
             <div className="grid gap-0.5">
-              <Label className="text-sm">Enable pooling</Label>
-              <p className="text-muted-foreground text-xs">Disabled by default. When off, only the active profile is used; failures are returned as-is.</p>
+              <Label className="text-sm">{tt("Enable pooling")}</Label>
+              <p className="text-muted-foreground text-xs">{tt("Disabled by default. When off, only the active profile is used; failures are returned as-is.")}</p>
             </div>
             <Switch
               checked={enabled}
               disabled={busy}
               onCheckedChange={(v) => void toggle({ llm_pool_enabled: v })}
-              aria-label="LLM pooling toggle"
+              aria-label={tt("LLM pooling toggle")}
             />
           </div>
 
@@ -195,17 +193,15 @@ function PoolSheet({
             <>
               <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
                 <div className="grid gap-0.5">
-                  <Label className="text-sm">Allow fallback for explicitly selected models</Label>
+                  <Label className="text-sm">{tt("Allow fallback for explicitly selected models")}</Label>
                   <p className="text-muted-foreground text-xs">
-                    Off by default: if an agent or task specifies a profile, only that profile is used and failures are returned as-is (no silent model switch).
-                    When enabled, failures also fall back through the pool below.
-                  </p>
+                    {tt("Off by default: if an agent or task specifies a profile, only that profile is used and failures are returned as-is (no silent model switch). When enabled, failures also fall back through the pool below.")}</p>
                 </div>
                 <Switch
                   checked={pool?.bind_fallback ?? false}
                   disabled={busy}
                   onCheckedChange={(v) => void toggle({ llm_pool_bind_fallback: v })}
-                  aria-label="Fallback for explicitly selected profiles"
+                  aria-label={tt("Fallback for explicitly selected profiles")}
                 />
               </div>
 
@@ -213,17 +209,15 @@ function PoolSheet({
 
               <div className="grid gap-2">
                 <div className="flex items-center justify-between">
-                  <Label className="text-sm">Pool order</Label>
+                  <Label className="text-sm">{tt("Pool order")}</Label>
                   {tripped.length > 0 && (
                     <Button size="sm" variant="ghost" onClick={() => void recover()}>
-                      <RotateCcwIcon /> Restore all
-                    </Button>
+                      <RotateCcwIcon /> {tt("Restore all")}</Button>
                   )}
                 </div>
                 {inChain.length < 2 && (
                   <p className="text-muted-foreground text-xs">
-                    Only {inChain.length} eligible profiles are available. Pooling requires at least 2 profiles with API keys that are included in the pool.
-                  </p>
+                    {tt("Only")}{inChain.length} {tt("eligible profiles are available. Pooling requires at least 2 profiles with API keys that are included in the pool.")}</p>
                 )}
                 {chain.map((m) => {
                   const excluded = m.excluded && !m.active;
@@ -244,24 +238,23 @@ function PoolSheet({
                         <span className="font-medium">{m.name}</span>
                         {m.active && (
                           <Badge variant="outline" className="border-amber-400/50 text-amber-500">
-                            Active
-                          </Badge>
+                            {tt("Active")}</Badge>
                         )}
-                        {excluded && <Badge variant="outline">Excluded from pool</Badge>}
+                        {excluded && <Badge variant="outline">{tt("Excluded from pool")}</Badge>}
                         <div className="ml-auto flex items-center gap-2">
                           {m.state === "tripped" && m.cooldown_secs > 0 && (
-                            <span className="text-muted-foreground text-xs">Cooldown {cooldownText(m.cooldown_secs)}</span>
+                            <span className="text-muted-foreground text-xs">{tt("Cooldown")}{cooldownText(m.cooldown_secs)}</span>
                           )}
                           {m.state === "degraded" && (
-                            <span className="text-muted-foreground text-xs">{m.fails} consecutive failures</span>
+                            <span className="text-muted-foreground text-xs">{m.fails} {tt("consecutive failures")}</span>
                           )}
                           {m.state !== "ok" && (
                             <Button
                               size="icon"
                               variant="ghost"
                               className="size-7"
-                              aria-label="Restore now"
-                              title="Restore now: clear the circuit breaker and retry this profile on the next request"
+                              aria-label={tt("Restore now")}
+                              title={tt("Restore now: clear the circuit breaker and retry this profile on the next request")}
                               onClick={() => void recover(m.profile_id)}
                             >
                               <RotateCcwIcon className="size-3.5" />
@@ -271,7 +264,7 @@ function PoolSheet({
                       </div>
                       <div className="flex flex-wrap items-center gap-x-3 pl-7 text-muted-foreground text-xs">
                         <code className="truncate font-mono">{m.model}</code>
-                        {!m.active && <span>Priority {m.priority}</span>}
+                        {!m.active && <span>{tt("Priority")}{m.priority}</span>}
                       </div>
                       {m.last_error && (
                         <p className="truncate pl-7 font-mono text-muted-foreground text-xs" title={m.last_error}>
@@ -283,16 +276,12 @@ function PoolSheet({
                 })}
                 {chain.length === 0 && (
                   <div className="rounded-lg border border-dashed p-4 text-center text-muted-foreground text-sm">
-                    No profiles configured
-                  </div>
+                    {tt("No profiles configured")}</div>
                 )}
               </div>
 
               <div className="rounded-lg border border-dashed p-3 text-muted-foreground text-xs leading-relaxed">
-                The active profile always has first priority; others are ordered by priority (set in each profile). After a profile fails, it enters cooldown (60s → 5min →
-                30min), is skipped during that period, and is retried automatically afterward. Profiles whose context window cannot fit the current request are skipped. Agents
-                and tasks with an explicitly selected model are excluded by default.
-              </div>
+                {tt("The active profile always has first priority; others are ordered by priority (set in each profile). After a profile fails, it enters cooldown (60s → 5min → 30min), is skipped during that period, and is retried automatically afterward. Profiles whose context window cannot fit the current request are skipped. Agents and tasks with an explicitly selected model are excluded by default.")}</div>
             </>
           )}
         </div>
@@ -481,8 +470,7 @@ function ProfileSheet({
             {isNew ? "New model profile" : `Edit: ${profile?.name}`}
             {profile?.is_default && (
               <Badge variant="outline" className="border-amber-400/50 text-amber-500">
-                Active
-              </Badge>
+                {tt("Active")}</Badge>
             )}
           </SheetTitle>
           <SheetDescription>
@@ -495,36 +483,36 @@ function ProfileSheet({
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
-              <Label htmlFor="p-name">Name</Label>
+              <Label htmlFor="p-name">{tt("Name")}</Label>
               <Input
                 id="p-name"
-                placeholder="e.g. OpenAI production"
+                placeholder={tt("e.g. OpenAI production")}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
             <div className="grid gap-2">
-              <Label>Format</Label>
+              <Label>{tt("Format")}</Label>
               <Select value={format} onValueChange={(v) => setFormat(v as "anthropic" | "openai" | "openai-responses")}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a format" />
+                  <SelectValue placeholder={tt("Select a format")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="anthropic">Anthropic</SelectItem>
-                  <SelectItem value="openai">OpenAI (Chat Completions)</SelectItem>
-                  <SelectItem value="openai-responses">OpenAI (Responses API)</SelectItem>
+                  <SelectItem value="anthropic">{tt("Anthropic")}</SelectItem>
+                  <SelectItem value="openai">{tt("OpenAI (Chat Completions)")}</SelectItem>
+                  <SelectItem value="openai-responses">{tt("OpenAI (Responses API)")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="p-model">Model</Label>
+            <Label htmlFor="p-model">{tt("Model")}</Label>
             <div className="flex gap-2">
               <Input
                 id="p-model"
                 className="font-mono"
-                placeholder="claude-opus-4-8"
+                placeholder={tt("claude-opus-4-8")}
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
               />
@@ -540,7 +528,7 @@ function ProfileSheet({
                     className="shrink-0"
                     disabled={loadingModels}
                     onClick={loadModels}
-                    title="Load available models from API"
+                    title={tt("Load available models from API")}
                   >
                     {loadingModels ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
                   </Button>
@@ -567,49 +555,44 @@ function ProfileSheet({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="p-base-url">Base URL (optional)</Label>
+            <Label htmlFor="p-base-url">{tt("Base URL (optional)")}</Label>
             <Input
               id="p-base-url"
               className="font-mono"
-              placeholder="https://api.openai.com/v1"
+              placeholder={tt("https://api.openai.com/v1")}
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
             />
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="p-proxy">Proxy (optional)</Label>
+            <Label htmlFor="p-proxy">{tt("Proxy (optional)")}</Label>
             <Input
               id="p-proxy"
               className="font-mono"
-              placeholder="socks5://user:pass@127.0.0.1:1080 · http://127.0.0.1:8080"
+              placeholder={tt("socks5://user:pass@127.0.0.1:1080 · http://127.0.0.1:8080")}
               value={proxy}
               onChange={(e) => setProxy(e.target.value)}
             />
             <p className="text-muted-foreground text-xs">
-              Only outbound LLM requests use this proxy. Supports http/https/socks5 and optional credentials (for example,
-              ******host:port; URL-encode special characters in the password. Leave blank to connect directly without a proxy.
-            </p>
+              {tt("Only outbound LLM requests use this proxy. Supports http/https/socks5 and optional credentials (for example, ******host:port; URL-encode special characters in the password. Leave blank to connect directly without a proxy.")}</p>
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="p-session-header">Custom session header (optional)</Label>
+            <Label htmlFor="p-session-header">{tt("Custom session header (optional)")}</Label>
             <Input
               id="p-session-header"
               className="font-mono"
-              placeholder="e.g. x-session-id (blank = do not send)"
+              placeholder={tt("e.g. x-session-id (blank = do not send)")}
               value={sessionHeaderKey}
               onChange={(e) => setSessionHeaderKey(e.target.value)}
             />
             <p className="text-muted-foreground text-xs">
-              When set, this HTTP header is included with every request, and its value is automatically set to the <b>current session ID</b> (for example,
-              chat sessions like conv-12 or workers like exp3-worker-i87). Useful for gateways that use session IDs for prompt caching /
-              sticky routing; the value stays consistent across turns in one session and differs between sessions. Leave blank to omit it.
-            </p>
+              {tt("When set, this HTTP header is included with every request, and its value is automatically set to the")}<b>{tt("current session ID")}</b> {tt("(for example, chat sessions like conv-12 or workers like exp3-worker-i87). Useful for gateways that use session IDs for prompt caching / sticky routing; the value stays consistent across turns in one session and differs between sessions. Leave blank to omit it.")}</p>
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="p-api-key">API Key</Label>
+            <Label htmlFor="p-api-key">{tt("API Key")}</Label>
             <Input
               id="p-api-key"
               type="password"
@@ -621,32 +604,30 @@ function ProfileSheet({
 
           {!isNew && keyHint && (
             <div className="grid gap-2">
-              <Label htmlFor="p-stepup-password">Current password</Label>
+              <Label htmlFor="p-stepup-password">{tt("Current password")}</Label>
               <Input
                 id="p-stepup-password"
                 type="password"
-                placeholder="Required only when changing the Base URL while keeping the stored API key"
+                placeholder={tt("Required only when changing the Base URL while keeping the stored API key")}
                 value={stepUpPassword}
                 onChange={(e) => setStepUpPassword(e.target.value)}
               />
               <p className="text-muted-foreground text-xs">
-                Changing the Base URL would send the stored API key to the new endpoint, so your current password is
-                required. Leave the API Key blank above and provide any new key to skip this step.
-              </p>
+                {tt("Changing the Base URL would send the stored API key to the new endpoint, so your current password is required. Leave the API Key blank above and provide any new key to skip this step.")}</p>
             </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="grid gap-2">
-              <Label htmlFor="p-rps">Requests per second</Label>
+              <Label htmlFor="p-rps">{tt("Requests per second")}</Label>
               <Input id="p-rps" type="number" min={0} value={rps} onChange={(e) => setRps(e.target.value)} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="p-rpm">Requests per minute</Label>
+              <Label htmlFor="p-rpm">{tt("Requests per minute")}</Label>
               <Input id="p-rpm" type="number" min={0} value={rpm} onChange={(e) => setRpm(e.target.value)} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="p-cw">Context window (K)</Label>
+              <Label htmlFor="p-cw">{tt("Context window (K)")}</Label>
               <Input
                 id="p-cw"
                 type="number"
@@ -659,19 +640,15 @@ function ProfileSheet({
             </div>
           </div>
           <p className="-mt-2 text-muted-foreground text-xs">
-            Rate limit 0 = unlimited, shared by all agents. Context window is in K tokens; 0 = default 200K, maximum 1000 (that is,
-            1M). Setting it too high may prevent compaction from triggering.
-          </p>
+            {tt("Rate limit 0 = unlimited, shared by all agents. Context window is in K tokens; 0 = default 200K, maximum 1000 (that is, 1M). Setting it too high may prevent compaction from triggering.")}</p>
 
           <div className="grid gap-3 rounded-lg border p-3">
             <div className="flex items-center justify-between gap-4">
               <div className="grid gap-0.5">
                 <Label htmlFor="p-priority" className="text-sm">
-                  Pool priority
-                </Label>
+                  {tt("Pool priority")}</Label>
                 <p className="text-muted-foreground text-xs">
-                  Higher numbers are selected first; the active profile always has first priority regardless of this value. Profiles with the same priority take turns at the front to distribute usage.
-                </p>
+                  {tt("Higher numbers are selected first; the active profile always has first priority regardless of this value. Profiles with the same priority take turns at the front to distribute usage.")}</p>
               </div>
               <Input
                 id="p-priority"
@@ -683,23 +660,19 @@ function ProfileSheet({
             </div>
             <div className="flex items-center justify-between gap-4 border-t pt-3">
               <div className="grid gap-0.5">
-                <Label className="text-sm">Exclude from pool</Label>
+                <Label className="text-sm">{tt("Exclude from pool")}</Label>
                 <p className="text-muted-foreground text-xs">
-                  When enabled, this profile will not be used for failover (agents/tasks can still select it explicitly). Useful for expensive profiles reserved for a specific agent rather than used as a fallback for others.
-                </p>
+                  {tt("When enabled, this profile will not be used for failover (agents/tasks can still select it explicitly). Useful for expensive profiles reserved for a specific agent rather than used as a fallback for others.")}</p>
               </div>
-              <Switch checked={poolExclude} onCheckedChange={setPoolExclude} aria-label="Exclude from pool" />
+              <Switch checked={poolExclude} onCheckedChange={setPoolExclude} aria-label={tt("Exclude from pool")} />
             </div>
             <div className="flex items-center justify-between gap-4 border-t pt-3">
               <div className="grid gap-0.5">
-                <Label className="text-sm">Streaming output</Label>
+                <Label className="text-sm">{tt("Streaming output")}</Label>
                 <p className="text-muted-foreground text-xs">
-                  Enabled (default) uses streaming SSE, with live progress and token counts. Disabled uses non-streaming mode (stream:false,
-                  returns the complete response at once), which can work around poor SSE implementations in some gateways (empty frames / missing reasoning fields),
-                  at the cost of live progress.
-                </p>
+                  {tt("Enabled (default) uses streaming SSE, with live progress and token counts. Disabled uses non-streaming mode (stream:false, returns the complete response at once), which can work around poor SSE implementations in some gateways (empty frames / missing reasoning fields), at the cost of live progress.")}</p>
               </div>
-              <Switch checked={streaming} onCheckedChange={setStreaming} aria-label="Streaming output" />
+              <Switch checked={streaming} onCheckedChange={setStreaming} aria-label={tt("Streaming output")} />
             </div>
           </div>
 
@@ -707,13 +680,9 @@ function ProfileSheet({
             <div className="flex items-center justify-between gap-4">
               <div className="grid gap-0.5">
                 <Label htmlFor="p-max-tokens" className="text-sm">
-                  Output limit · max tokens
-                </Label>
+                  {tt("Output limit · max tokens")}</Label>
                 <p className="text-muted-foreground text-xs">
-                  Maximum number of tokens generated in a single response; sent with every request. 0 (default) = omit the field and use the server default.
-                  This is different from the “Context window” above, which is the model’s total capacity and is used locally to calculate the compaction threshold.
-                  If set too low, reasoning models may be cut off while thinking before producing an answer.
-                </p>
+                  {tt("Maximum number of tokens generated in a single response; sent with every request. 0 (default) = omit the field and use the server default. This is different from the “Context window” above, which is the model’s total capacity and is used locally to calculate the compaction threshold. If set too low, reasoning models may be cut off while thinking before producing an answer.")}</p>
               </div>
               <Input
                 id="p-max-tokens"
@@ -727,7 +696,7 @@ function ProfileSheet({
             </div>
             <div className="flex items-center justify-between gap-4 border-t pt-3">
               <div className="grid gap-0.5">
-                <Label className="text-sm">Limit field name</Label>
+                <Label className="text-sm">{tt("Limit field name")}</Label>
                 <p className="text-muted-foreground text-xs">{MAX_TOKENS_FIELD_HINTS[format]}</p>
               </div>
               <Select
@@ -752,11 +721,9 @@ function ProfileSheet({
           <div className="grid gap-3 rounded-lg border p-3">
             <div className="flex items-center justify-between gap-4">
               <div className="grid gap-0.5">
-                <Label className="text-sm">Thinking toggle · thinking.type</Label>
+                <Label className="text-sm">{tt("Thinking toggle · thinking.type")}</Label>
                 <p className="text-muted-foreground text-xs">
-                  Controls whether to send the thinking field. Do not send = omit the field (for compatibility with models such as MiniMax that do not support it); disabled = send
-                  disabled; enabled = send enabled. Independent of the reasoning effort below.
-                </p>
+                  {tt("Controls whether to send the thinking field. Do not send = omit the field (for compatibility with models such as MiniMax that do not support it); disabled = send disabled; enabled = send enabled. Independent of the reasoning effort below.")}</p>
               </div>
               <Select value={thinkingType} onValueChange={setThinkingType}>
                 <SelectTrigger className="w-32 shrink-0">
@@ -773,11 +740,9 @@ function ProfileSheet({
             </div>
             <div className="flex items-center justify-between gap-4 border-t pt-3">
               <div className="grid gap-0.5">
-                <Label className="text-sm">Reasoning effort · reasoning_effort</Label>
+                <Label className="text-sm">{tt("Reasoning effort · reasoning_effort")}</Label>
                 <p className="text-muted-foreground text-xs">
-                  Independent effort level (OpenAI reasoning_effort / Anthropic output_config.effort). Some APIs have no thinking
-                  field and enable reasoning through effort alone, so this can be set independently without sending the thinking toggle.
-                </p>
+                  {tt("Independent effort level (OpenAI reasoning_effort / Anthropic output_config.effort). Some APIs have no thinking field and enable reasoning through effort alone, so this can be set independently without sending the thinking toggle.")}</p>
               </div>
               <Select value={effort} onValueChange={setEffort}>
                 <SelectTrigger className="w-32 shrink-0">
@@ -887,30 +852,26 @@ export default function LLMPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-semibold text-xl tracking-tight">LLM</h1>
+          <h1 className="font-semibold text-xl tracking-tight">{tt("LLM")}</h1>
           <p className="text-muted-foreground text-sm">
-            Format, model, and rate-limit settings shared by all agents. Click a card to edit; the starred profile is active.
-          </p>
+            {tt("Format, model, and rate-limit settings shared by all agents. Click a card to edit; the starred profile is active.")}</p>
         </div>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" onClick={() => setPoolOpen(true)}>
-            <ZapIcon /> Pool settings
-            {poolOn && (
+            <ZapIcon /> {tt("Pool settings")}{poolOn && (
               <Badge variant="outline" className="ml-1 border-emerald-500/50 text-emerald-600 dark:text-emerald-400">
-                Enabled
-              </Badge>
+                {tt("Enabled")}</Badge>
             )}
           </Button>
           <Button size="sm" variant="outline" onClick={() => openEditor(null)}>
-            <PlusIcon /> New profile
-          </Button>
+            <PlusIcon /> {tt("New profile")}</Button>
         </div>
       </div>
 
       <Tabs defaultValue="profiles" className="flex-1">
         <TabsList>
-          <TabsTrigger value="profiles">Model profiles</TabsTrigger>
-          <TabsTrigger value="retry">Retries and backoff</TabsTrigger>
+          <TabsTrigger value="profiles">{tt("Model profiles")}</TabsTrigger>
+          <TabsTrigger value="retry">{tt("Retries and backoff")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profiles" className="mt-4">
@@ -960,16 +921,15 @@ export default function LLMPage() {
                     <div className="flex flex-wrap gap-x-3 gap-y-0.5 pl-6 text-muted-foreground text-xs">
                       {p.api_key_hint && <span>{p.api_key_hint}</span>}
                       <span>
-                        {p.rate_per_second}/s · {p.rate_per_minute}/min
-                      </span>
-                      {p.proxy && <span className="truncate">Proxy {p.proxy}</span>}
+                        {p.rate_per_second}{tt("/s ·")}{p.rate_per_minute}{tt("/min")}</span>
+                      {p.proxy && <span className="truncate">{tt("Proxy")}{p.proxy}</span>}
                       {p.reasoning_effort && (
-                        <span>Reasoning {p.reasoning_effort === "off" ? "Off" : p.reasoning_effort}</span>
+                        <span>{tt("Reasoning")}{p.reasoning_effort === "off" ? "Off" : p.reasoning_effort}</span>
                       )}
                       {/* Show the two pool-related fields only while pooling is enabled. */}
                       {poolOn &&
                         !p.is_default &&
-                        (p.pool_exclude ? <span>Excluded from pool</span> : <span>Priority {p.priority ?? 0}</span>)}
+                        (p.pool_exclude ? <span>{tt("Excluded from pool")}</span> : <span>{tt("Priority")}{p.priority ?? 0}</span>)}
                     </div>
 
                     <div className="mt-1 flex gap-2">
@@ -988,7 +948,7 @@ export default function LLMPage() {
                       <Button
                         size="icon"
                         variant="outline"
-                        aria-label="Delete profile"
+                        aria-label={tt("Delete profile")}
                         onClick={(e) => {
                           e.stopPropagation();
                           void remove(p);
@@ -1003,8 +963,7 @@ export default function LLMPage() {
             })}
             {profiles.length === 0 && (
               <div className="col-span-full rounded-lg border border-dashed p-10 text-center text-muted-foreground text-sm">
-                No model profiles yet. Click “New profile” in the upper-right to create one.
-              </div>
+                {tt("No model profiles yet. Click “New profile” in the upper-right to create one.")}</div>
             )}
           </div>
         </TabsContent>

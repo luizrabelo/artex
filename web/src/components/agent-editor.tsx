@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 import { toast } from "sonner";
 import { EyeIcon, GitCompareIcon, InfoIcon, PencilIcon, RotateCcwIcon, SaveIcon, Trash2Icon, XIcon } from "lucide-react";
@@ -253,7 +254,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   }
 
   if (loaded && !detail) {
-    return <div className="text-muted-foreground p-6 text-center text-sm">Agent not found: {agentKey}</div>;
+    return <div className="text-muted-foreground p-6 text-center text-sm">{tt("Agent not found:")}{agentKey}</div>;
   }
   // config is meaningless for the conversational main agent and the fixed-budget
   // goals decomposer; every other agent (workers, custom assistants) honors it.
@@ -273,12 +274,12 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   return (
     <Tabs defaultValue="prompt" className="flex min-h-0 flex-1 flex-col">
       <TabsList className="mx-4 mt-2 w-fit">
-        <TabsTrigger value="prompt">Settings and prompt</TabsTrigger>
-        <TabsTrigger value="wrapup">Wrap-up prompt</TabsTrigger>
-        <TabsTrigger value="mcp">MCP</TabsTrigger>
-        <TabsTrigger value="skill">Skill</TabsTrigger>
-        <TabsTrigger value="tools">Tools</TabsTrigger>
-        {isCustom && <TabsTrigger value="triggers">Triggers</TabsTrigger>}
+        <TabsTrigger value="prompt">{tt("Settings and prompt")}</TabsTrigger>
+        <TabsTrigger value="wrapup">{tt("Wrap-up prompt")}</TabsTrigger>
+        <TabsTrigger value="mcp">{tt("MCP")}</TabsTrigger>
+        <TabsTrigger value="skill">{tt("Skill")}</TabsTrigger>
+        <TabsTrigger value="tools">{tt("Tools")}</TabsTrigger>
+        {isCustom && <TabsTrigger value="triggers">{tt("Triggers")}</TabsTrigger>}
       </TabsList>
 
       {/* Configuration + prompt */}
@@ -288,14 +289,14 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
             <div className="grid gap-3 rounded-md border p-3">
               {showLLM && (
                 <div className="grid gap-1.5">
-                  <Label htmlFor="llm-profile" className="text-xs">Default model (LLM profile)</Label>
+                  <Label htmlFor="llm-profile" className="text-xs">{tt("Default model (LLM profile)")}</Label>
                   <div className="flex flex-wrap items-center gap-3">
                     <Select value={llmProfileId || "__follow__"} onValueChange={(v) => setLlmProfileId(v === "__follow__" ? "" : v)}>
                       <SelectTrigger id="llm-profile" className="h-8 w-72">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__follow__">Use task / globally active profile</SelectItem>
+                        <SelectItem value="__follow__">{tt("Use task / globally active profile")}</SelectItem>
                         {llmProfiles.map((p) => (
                           <SelectItem key={p.id} value={String(p.id)}>
                             {p.name} ({p.model}){p.is_default ? " · Default" : ""}
@@ -313,20 +314,19 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                 {showConfig && (
                   <>
                     <div className="grid gap-1.5">
-                      <Label htmlFor="max-turns" className="text-xs">Maximum turns (0 = unlimited)</Label>
+                      <Label htmlFor="max-turns" className="text-xs">{tt("Maximum turns (0 = unlimited)")}</Label>
                       <Input id="max-turns" type="number" min={0} className="h-8 w-32"
                         value={maxTurns} onChange={(e) => setMaxTurns(e.target.value)} />
                     </div>
                     <div className="grid gap-1.5">
-                      <Label htmlFor="run-seconds" className="text-xs">Run duration (seconds, 0 = unlimited)</Label>
+                      <Label htmlFor="run-seconds" className="text-xs">{tt("Run duration (seconds, 0 = unlimited)")}</Label>
                       <Input id="run-seconds" type="number" min={0} className="h-8 w-32"
                         value={runSecs} onChange={(e) => setRunSecs(e.target.value)} />
                     </div>
                   </>
                 )}
                 <Button size="sm" variant="outline" onClick={saveConfig}>
-                  <SaveIcon /> Save settings
-                </Button>
+                  <SaveIcon /> {tt("Save settings")}</Button>
               </div>
               {showWebSearch && (
                 <div className="flex items-center gap-3 border-t pt-3">
@@ -337,7 +337,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                     onCheckedChange={setWebSearch}
                   />
                   <div className="grid gap-0.5">
-                    <Label htmlFor="web-search" className="text-sm">Web search</Label>
+                    <Label htmlFor="web-search" className="text-sm">{tt("Web search")}</Label>
                     <span className="text-muted-foreground text-xs">
                       {webSearchGlobalOn
                         ? "Enable web search for this agent (click Save settings above to apply). The web_search tool will be available."
@@ -354,10 +354,9 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                     onCheckedChange={setInteractiveShell}
                   />
                   <div className="grid gap-0.5">
-                    <Label htmlFor="interactive-shell" className="text-sm">Interactive shell</Label>
+                    <Label htmlFor="interactive-shell" className="text-sm">{tt("Interactive shell")}</Label>
                     <span className="text-muted-foreground text-xs">
-                      Enable persistent PTY session tools (shell_open/send/read/close/list) for interactive programs such as msfconsole/ssh/REPL (click Save settings above to apply)
-                    </span>
+                      {tt("Enable persistent PTY session tools (shell_open/send/read/close/list) for interactive programs such as msfconsole/ssh/REPL (click Save settings above to apply)")}</span>
                   </div>
                 </div>
               )}
@@ -365,7 +364,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
           )}
 
           <div className="grid gap-2">
-            <Label className="text-muted-foreground text-xs">Variables (click to insert a placeholder; replaced with runtime data when rendered)</Label>
+            <Label className="text-muted-foreground text-xs">{tt("Variables (click to insert a placeholder; replaced with runtime data when rendered)")}</Label>
             <div className="flex flex-wrap gap-2">
               {variables.map((v) => (
                 <Tooltip key={v.name}>
@@ -378,28 +377,27 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                   </TooltipTrigger>
                   <TooltipContent className="max-w-xs">
                     <p className="font-medium">{v.description}</p>
-                    <p className="text-muted-foreground mt-1">Example: {v.example}</p>
+                    <p className="text-muted-foreground mt-1">{tt("Example:")}{v.example}</p>
                   </TooltipContent>
                 </Tooltip>
               ))}
-              {variables.length === 0 && <span className="text-muted-foreground text-xs">(No variables)</span>}
+              {variables.length === 0 && <span className="text-muted-foreground text-xs">{tt("(No variables)")}</span>}
             </div>
           </div>
 
           <Textarea className="font-mono text-xs" rows={16} value={prompt}
-            placeholder="Leave blank to use the built-in default prompt" onChange={(e) => setPrompt(e.target.value)} />
+            placeholder={tt("Leave blank to use the built-in default prompt")} onChange={(e) => setPrompt(e.target.value)} />
 
           <div className="flex flex-wrap gap-2">
             <Dialog>
               <DialogTrigger asChild>
                 <Button variant="outline" size="sm" onClick={doPreview}>
-                  <EyeIcon /> Preview rendering
-                </Button>
+                  <EyeIcon /> {tt("Preview rendering")}</Button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
-                  <DialogTitle>Rendered preview</DialogTitle>
-                  <DialogDescription>All {`{{.Var}}`} placeholders have been replaced with example values by the backend.</DialogDescription>
+                  <DialogTitle>{tt("Rendered preview")}</DialogTitle>
+                  <DialogDescription>{tt("All")}{`{{.Var}}`} {tt("placeholders have been replaced with example values by the backend.")}</DialogDescription>
                 </DialogHeader>
                 <div className="max-h-[60vh] overflow-auto rounded-md border bg-muted/30 p-3">
                   <Markdown text={preview} />
@@ -407,22 +405,20 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
               </DialogContent>
             </Dialog>
             <Button size="sm" onClick={savePrompt}>
-              <SaveIcon /> Save as new version
-            </Button>
+              <SaveIcon /> {tt("Save as new version")}</Button>
             <Button variant="outline" size="sm" onClick={resetPrompt}>
-              <RotateCcwIcon /> Restore default
-            </Button>
+              <RotateCcwIcon /> {tt("Restore default")}</Button>
           </div>
 
 
           <Separator />
           <div className="grid gap-2">
-            <Label className="text-muted-foreground text-xs">Version history</Label>
+            <Label className="text-muted-foreground text-xs">{tt("Version history")}</Label>
             <ul className="grid gap-1">
               {versions.map((ver, i) => (
                 <li key={ver.version} className="flex items-center gap-2 rounded-md px-1 py-0.5 text-xs hover:bg-muted/50">
                   <span className="font-mono shrink-0">v{ver.version}</span>
-                  {i === 0 && <Badge variant="secondary" className="px-1.5 py-0 shrink-0">Current</Badge>}
+                  {i === 0 && <Badge variant="secondary" className="px-1.5 py-0 shrink-0">{tt("Current")}</Badge>}
                   <span className="text-muted-foreground truncate flex-1">{ver.note}</span>
                   {ver.ts && (
                     <span className="text-muted-foreground/60 shrink-0 tabular-nums">
@@ -440,7 +436,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                 </li>
               ))}
               {versions.length === 0 && (
-                <li className="text-muted-foreground text-xs">(No saved versions; using built-in default)</li>
+                <li className="text-muted-foreground text-xs">{tt("(No saved versions; using built-in default)")}</li>
               )}
             </ul>
           </div>
@@ -452,7 +448,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                 <DialogTitle>
                   v{viewVer?.version}
                   {viewVer?.version === versions[0]?.version && (
-                    <Badge variant="secondary" className="ml-2 px-1.5 py-0 align-middle">Current</Badge>
+                    <Badge variant="secondary" className="ml-2 px-1.5 py-0 align-middle">{tt("Current")}</Badge>
                   )}
                 </DialogTitle>
                 <DialogDescription>
@@ -472,14 +468,12 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                   <Button variant="outline" size="sm" onClick={() => {
                     if (viewVer) { setDiffVer(viewVer); setViewVer(null); }
                   }}>
-                    <GitCompareIcon className="mr-1 size-3.5" /> Compare with current version
-                  </Button>
+                    <GitCompareIcon className="mr-1 size-3.5" /> {tt("Compare with current version")}</Button>
                 )}
                 <Button size="sm" onClick={() => {
                   if (viewVer) { setPrompt(viewVer.template_text); setViewVer(null); toast.success(`Version v${viewVer.version} loaded into the editor. Review it and select “Save as new version” to confirm.`); }
                 }}>
-                  Load into editor
-                </Button>
+                  {tt("Load into editor")}</Button>
               </div>
             </DialogContent>
           </Dialog>
@@ -488,11 +482,11 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
           <Dialog open={!!diffVer} onOpenChange={(o) => { if (!o) setDiffVer(null); }}>
             <DialogContent className="sm:max-w-3xl">
               <DialogHeader>
-                <DialogTitle>Version comparison: v{diffVer?.version} → v{versions[0]?.version} (current)</DialogTitle>
+                <DialogTitle>{tt("Version comparison: v")}{diffVer?.version} {tt("→ v")}{versions[0]?.version} {tt("(current)")}</DialogTitle>
                 <DialogDescription>
                   <span className="inline-flex items-center gap-3 text-xs">
-                    <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-red-600 dark:text-red-400">- Removed</span>
-                    <span className="rounded bg-green-500/15 px-1.5 py-0.5 text-green-600 dark:text-green-400">+ Added</span>
+                    <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-red-600 dark:text-red-400">{tt("- Removed")}</span>
+                    <span className="rounded bg-green-500/15 px-1.5 py-0.5 text-green-600 dark:text-green-400">{tt("+ Added")}</span>
                   </span>
                 </DialogDescription>
               </DialogHeader>
@@ -506,15 +500,13 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
       <TabsContent value="wrapup" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <div className="grid gap-3">
           <p className="text-muted-foreground text-xs leading-relaxed">
-            When this agent is stopped due to a <b>timeout</b> or <b>turn limit</b>, the system injects this wrap-up prompt for one final run:
-            save any identified but unrecorded findings, then provide a brief summary. Leave blank to use the built-in default.
-          </p>
+            {tt("When this agent is stopped due to a")}<b>{tt("timeout")}</b> {tt("or")}<b>{tt("turn limit")}</b>{tt(", the system injects this wrap-up prompt for one final run: save any identified but unrecorded findings, then provide a brief summary. Leave blank to use the built-in default.")}</p>
           <div className="flex items-center gap-2">
-            <Label className="text-xs">Wrap-up prompt</Label>
+            <Label className="text-xs">{tt("Wrap-up prompt")}</Label>
             {wrapup.trim() ? (
-              <Badge variant="secondary" className="px-1.5 py-0">Custom</Badge>
+              <Badge variant="secondary" className="px-1.5 py-0">{tt("Custom")}</Badge>
             ) : (
-              <Badge variant="outline" className="px-1.5 py-0">Using built-in default</Badge>
+              <Badge variant="outline" className="px-1.5 py-0">{tt("Using built-in default")}</Badge>
             )}
           </div>
           <Textarea
@@ -526,20 +518,20 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
           />
           <div className="grid gap-1.5">
             <Label htmlFor="wrapup-turns" className="text-xs">
-              Wrap-up turns (maximum turns for the wrap-up phase; 0 = use the built-in default of {wrapupTurnsDefault})
+              {tt("Wrap-up turns (maximum turns for the wrap-up phase; 0 = use the built-in default of")}{wrapupTurnsDefault})
             </Label>
             <Input id="wrapup-turns" type="number" min={0} className="h-8 w-32"
               value={wrapupTurns} onChange={(e) => setWrapupTurns(e.target.value)} />
           </div>
           <div className="flex gap-2">
-            <Button size="sm" onClick={saveWrapup}>Save</Button>
-            <Button size="sm" variant="outline" onClick={resetWrapup}>Restore default</Button>
+            <Button size="sm" onClick={saveWrapup}>{tt("Save")}</Button>
+            <Button size="sm" variant="outline" onClick={resetWrapup}>{tt("Restore default")}</Button>
           </div>
           {wrapupDefault && (
             <>
               <Separator />
               <div className="grid gap-1.5">
-                <Label className="text-muted-foreground text-xs">Built-in default (read-only reference)</Label>
+                <Label className="text-muted-foreground text-xs">{tt("Built-in default (read-only reference)")}</Label>
                 <pre className="text-muted-foreground max-h-40 overflow-y-auto rounded-md border bg-muted/30 p-2 text-xs whitespace-pre-wrap">
                   {wrapupDefault}
                 </pre>
@@ -551,15 +543,13 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
             <>
               <Separator className="my-2" />
               <p className="text-muted-foreground text-xs leading-relaxed">
-                <b>Task-timeout wrap-up</b> (separate from the per-run wrap-up above): injected when the <b>entire task</b> reaches its timeout and is about to end.
-                Its meaning is often opposite to the per-run prompt (for example, a planner’s per-run prompt may say “keep planning,” while the task-timeout prompt says “stop and make a final decision”). Leave blank to use the built-in default.
-              </p>
+                <b>{tt("Task-timeout wrap-up")}</b> {tt("(separate from the per-run wrap-up above): injected when the")}<b>{tt("entire task")}</b> {tt("reaches its timeout and is about to end. Its meaning is often opposite to the per-run prompt (for example, a planner’s per-run prompt may say “keep planning,” while the task-timeout prompt says “stop and make a final decision”). Leave blank to use the built-in default.")}</p>
               <div className="flex items-center gap-2">
-                <Label className="text-xs">Task-timeout wrap-up prompt</Label>
+                <Label className="text-xs">{tt("Task-timeout wrap-up prompt")}</Label>
                 {ttWrapup.trim() ? (
-                  <Badge variant="secondary" className="px-1.5 py-0">Custom</Badge>
+                  <Badge variant="secondary" className="px-1.5 py-0">{tt("Custom")}</Badge>
                 ) : (
-                  <Badge variant="outline" className="px-1.5 py-0">Using built-in default</Badge>
+                  <Badge variant="outline" className="px-1.5 py-0">{tt("Using built-in default")}</Badge>
                 )}
               </div>
               <Textarea
@@ -571,18 +561,18 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
               />
               <div className="grid gap-1.5">
                 <Label htmlFor="tt-turns" className="text-xs">
-                  Wrap-up turns (0 = use built-in default of {ttTurnsDefault})
+                  {tt("Wrap-up turns (0 = use built-in default of")}{ttTurnsDefault})
                 </Label>
                 <Input id="tt-turns" type="number" min={0} className="h-8 w-32"
                   value={ttTurns} onChange={(e) => setTtTurns(e.target.value)} />
               </div>
               <div className="flex gap-2">
-                <Button size="sm" onClick={saveTaskTimeoutWrapup}>Save</Button>
-                <Button size="sm" variant="outline" onClick={resetTaskTimeoutWrapup}>Restore default</Button>
+                <Button size="sm" onClick={saveTaskTimeoutWrapup}>{tt("Save")}</Button>
+                <Button size="sm" variant="outline" onClick={resetTaskTimeoutWrapup}>{tt("Restore default")}</Button>
               </div>
               {ttWrapupDefault && (
                 <div className="grid gap-1.5">
-                  <Label className="text-muted-foreground text-xs">Built-in default (read-only reference)</Label>
+                  <Label className="text-muted-foreground text-xs">{tt("Built-in default (read-only reference)")}</Label>
                   <pre className="text-muted-foreground max-h-40 overflow-y-auto rounded-md border bg-muted/30 p-2 text-xs whitespace-pre-wrap">
                     {ttWrapupDefault}
                   </pre>
@@ -595,7 +585,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
 
       {/* MCP visibility */}
       <TabsContent value="mcp" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <p className="text-muted-foreground mb-3 text-xs">Select the MCP servers this agent can see.</p>
+        <p className="text-muted-foreground mb-3 text-xs">{tt("Select the MCP servers this agent can see.")}</p>
         <div className="grid gap-2">
           {mcp.map((m) => (
             <label key={m.id} className="flex items-center gap-2 rounded-md border p-2 text-sm">
@@ -604,13 +594,13 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
               <span className="text-muted-foreground ml-auto text-xs">{m.transport}</span>
             </label>
           ))}
-          {mcp.length === 0 && <span className="text-muted-foreground text-xs">(No MCP servers)</span>}
+          {mcp.length === 0 && <span className="text-muted-foreground text-xs">{tt("(No MCP servers)")}</span>}
         </div>
       </TabsContent>
 
       {/* Skill visibility */}
       <TabsContent value="skill" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <p className="text-muted-foreground mb-3 text-xs">Select the skills this agent can see.</p>
+        <p className="text-muted-foreground mb-3 text-xs">{tt("Select the skills this agent can see.")}</p>
         <div className="grid gap-2">
           {skills.map((s) => (
             <label key={s.name} className="flex items-center gap-2 rounded-md border p-2 text-sm">
@@ -619,13 +609,13 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
               {s.description && <span className="text-muted-foreground ml-auto truncate text-xs">{s.description}</span>}
             </label>
           ))}
-          {skills.length === 0 && <span className="text-muted-foreground text-xs">(No skills)</span>}
+          {skills.length === 0 && <span className="text-muted-foreground text-xs">{tt("(No skills)")}</span>}
         </div>
       </TabsContent>
 
       {/* Tool bindings */}
       <TabsContent value="tools" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <p className="text-muted-foreground mb-3 text-xs">Select built-in tools to bind to this agent.</p>
+        <p className="text-muted-foreground mb-3 text-xs">{tt("Select built-in tools to bind to this agent.")}</p>
         <div className="grid gap-2">
           {tools.map((t) => {
             const isTraffic = TRAFFIC_TOOL_KEYS.has(t.key);
@@ -645,13 +635,13 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                 />
                 <span className="font-mono text-xs">{t.key}</span>
                 {isTraffic && (
-                  <Badge variant="secondary" className="px-1 py-0 text-[9px]">Traffic</Badge>
+                  <Badge variant="secondary" className="px-1 py-0 text-[9px]">{tt("Traffic")}</Badge>
                 )}
                 {!t.enabled && (
-                  <Badge variant="outline" className="text-destructive px-1 py-0 text-[9px]">Disabled</Badge>
+                  <Badge variant="outline" className="text-destructive px-1 py-0 text-[9px]">{tt("Disabled")}</Badge>
                 )}
                 {gated ? (
-                  <span className="text-muted-foreground ml-auto text-xs">Enable traffic capture to use</span>
+                  <span className="text-muted-foreground ml-auto text-xs">{tt("Enable traffic capture to use")}</span>
                 ) : (
                   t.description && (
                     <span className="text-muted-foreground ml-auto line-clamp-1 max-w-[55%] text-xs">
@@ -662,7 +652,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
               </label>
             );
           })}
-          {tools.length === 0 && <span className="text-muted-foreground text-xs">(No tools)</span>}
+          {tools.length === 0 && <span className="text-muted-foreground text-xs">{tt("(No tools)")}</span>}
         </div>
       </TabsContent>
 
@@ -920,16 +910,14 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
   return (
     <div className="grid gap-4">
       <p className="text-muted-foreground text-xs">
-        Triggers run this custom agent automatically. Each trigger <b>starts a new conversation</b> (visible on the Chat page).
-        Select multiple trigger conditions; the system appends the reason for triggering and related task/finding/goal details to your base message.
-      </p>
+        {tt("Triggers run this custom agent automatically. Each trigger")}<b>{tt("starts a new conversation")}</b> {tt("(visible on the Chat page). Select multiple trigger conditions; the system appends the reason for triggering and related task/finding/goal details to your base message.")}</p>
 
       {/* Post-trigger strategy */}
       <div className="grid gap-3 rounded-md border p-3">
-        <Label className="text-muted-foreground text-xs">Post-trigger handling (controls queueing and run merging)</Label>
+        <Label className="text-muted-foreground text-xs">{tt("Post-trigger handling (controls queueing and run merging)")}</Label>
         <div className="flex flex-wrap items-center gap-4">
           <div className="grid gap-1">
-            <Label className="text-xs">Run mode</Label>
+            <Label className="text-xs">{tt("Run mode")}</Label>
             <Select
               value={runMode}
               onValueChange={(v) => {
@@ -942,14 +930,14 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position="popper">
-                <SelectItem value="serial">Sequential (queued, one at a time)</SelectItem>
-                <SelectItem value="parallel">Parallel (separate concurrent conversations)</SelectItem>
+                <SelectItem value="serial">{tt("Sequential (queued, one at a time)")}</SelectItem>
+                <SelectItem value="parallel">{tt("Parallel (separate concurrent conversations)")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           <div className="grid gap-1">
-            <Label className="text-xs">Merge mode</Label>
+            <Label className="text-xs">{tt("Merge mode")}</Label>
             <Select
               value={mergeMode}
               disabled={runMode === "parallel"}
@@ -963,16 +951,16 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position="popper">
-                <SelectItem value="by_task">Merge by task</SelectItem>
-                <SelectItem value="all">Merge all into one</SelectItem>
-                <SelectItem value="none">Do not merge</SelectItem>
+                <SelectItem value="by_task">{tt("Merge by task")}</SelectItem>
+                <SelectItem value="all">{tt("Merge all into one")}</SelectItem>
+                <SelectItem value="none">{tt("Do not merge")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           {runMode === "parallel" && (
             <div className="grid gap-1">
-              <Label htmlFor="tr-maxpar" className="text-xs">Maximum concurrency (0 = unlimited)</Label>
+              <Label htmlFor="tr-maxpar" className="text-xs">{tt("Maximum concurrency (0 = unlimited)")}</Label>
               <Input
                 id="tr-maxpar"
                 type="number"
@@ -1011,18 +999,17 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
         {/* Schedule */}
         <div className="grid gap-1.5">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onInterval} onCheckedChange={(v) => setOnInterval(!!v)} /> Scheduled
-          </label>
+            <Checkbox checked={onInterval} onCheckedChange={(v) => setOnInterval(!!v)} /> {tt("Scheduled")}</label>
           {onInterval && (
             <div className="grid gap-1.5">
               <div className="flex items-center gap-2">
-                <Label htmlFor="tr-interval" className="text-xs">Every</Label>
+                <Label htmlFor="tr-interval" className="text-xs">{tt("Every")}</Label>
                 <Input id="tr-interval" type="number" min={1} className="h-8 w-24"
                   value={intervalSec} onChange={(e) => setIntervalSec(e.target.value)} />
-                <span className="text-muted-foreground text-xs">seconds</span>
+                <span className="text-muted-foreground text-xs">{tt("seconds")}</span>
               </div>
               <Textarea className="text-xs" rows={2} value={intervalMsg}
-                placeholder="Message to send to the agent on schedule, e.g. review all tasks" onChange={(e) => setIntervalMsg(e.target.value)} />
+                placeholder={tt("Message to send to the agent on schedule, e.g. review all tasks")} onChange={(e) => setIntervalMsg(e.target.value)} />
             </div>
           )}
         </div>
@@ -1030,48 +1017,43 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
         {/* finding */}
         <div className="grid gap-1.5">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onFinding} onCheckedChange={(v) => setOnFinding(!!v)} /> When a finding is discovered
-          </label>
+            <Checkbox checked={onFinding} onCheckedChange={(v) => setOnFinding(!!v)} /> {tt("When a finding is discovered")}</label>
           {onFinding && (
             <Textarea className="text-xs" rows={2} value={findingMsg}
-              placeholder="Message to send when a finding is discovered (task and finding details are included)" onChange={(e) => setFindingMsg(e.target.value)} />
+              placeholder={tt("Message to send when a finding is discovered (task and finding details are included)")} onChange={(e) => setFindingMsg(e.target.value)} />
           )}
         </div>
 
         {/* Goal met */}
         <div className="grid gap-1.5">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onGoalMet} onCheckedChange={(v) => setOnGoalMet(!!v)} /> When a goal is met
-          </label>
+            <Checkbox checked={onGoalMet} onCheckedChange={(v) => setOnGoalMet(!!v)} /> {tt("When a goal is met")}</label>
           {onGoalMet && (
             <Textarea className="text-xs" rows={2} value={goalMsg}
-              placeholder="Message to send when a goal is met (task and goal details are included)" onChange={(e) => setGoalMsg(e.target.value)} />
+              placeholder={tt("Message to send when a goal is met (task and goal details are included)")} onChange={(e) => setGoalMsg(e.target.value)} />
           )}
         </div>
 
         {/* Task timeout */}
         <div className="grid gap-1.5">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onTaskTimeout} onCheckedChange={(v) => setOnTaskTimeout(!!v)} /> On task timeout
-          </label>
+            <Checkbox checked={onTaskTimeout} onCheckedChange={(v) => setOnTaskTimeout(!!v)} /> {tt("On task timeout")}</label>
           {onTaskTimeout && (
             <Textarea className="text-xs" rows={2} value={taskTimeoutMsg}
-              placeholder="Message to send on task timeout (task ID and goal are included)" onChange={(e) => setTaskTimeoutMsg(e.target.value)} />
+              placeholder={tt("Message to send on task timeout (task ID and goal are included)")} onChange={(e) => setTaskTimeoutMsg(e.target.value)} />
           )}
         </div>
 
         {/* Tool call */}
         <div className="grid gap-1.5">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onToolCall} onCheckedChange={(v) => setOnToolCall(!!v)} /> On tool call
-          </label>
+            <Checkbox checked={onToolCall} onCheckedChange={(v) => setOnToolCall(!!v)} /> {tt("On tool call")}</label>
           {onToolCall && (
             <div className="grid gap-1.5">
               <div className="text-muted-foreground text-xs">
-                Select the tools to monitor (at least one). Each selected tool triggers this when a <b>call completes</b> during task execution. {toolNames.length} selected.
-              </div>
+                {tt("Select the tools to monitor (at least one). Each selected tool triggers this when a")}<b>{tt("call completes")}</b> {tt("during task execution.")}{toolNames.length} {tt("selected.")}</div>
               <div className="max-h-40 overflow-y-auto rounded-md border p-2">
-                {tools.length === 0 && <span className="text-muted-foreground text-xs">(No tools available)</span>}
+                {tools.length === 0 && <span className="text-muted-foreground text-xs">{tt("(No tools available)")}</span>}
                 <div className="grid gap-1">
                   {tools.map((tool) => (
                     <label key={tool.key} className="flex items-start gap-2 text-xs">
@@ -1086,7 +1068,7 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
                 </div>
               </div>
               <Textarea className="text-xs" rows={2} value={toolCallMsg}
-                placeholder="Message to send when a tool is called (task details, tool arguments, and result are included)" onChange={(e) => setToolCallMsg(e.target.value)} />
+                placeholder={tt("Message to send when a tool is called (task details, tool arguments, and result are included)")} onChange={(e) => setToolCallMsg(e.target.value)} />
             </div>
           )}
         </div>
@@ -1094,11 +1076,10 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
         {/* Task created */}
         <div className="grid gap-1.5">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onTaskCreate} onCheckedChange={(v) => setOnTaskCreate(!!v)} /> On task creation
-          </label>
+            <Checkbox checked={onTaskCreate} onCheckedChange={(v) => setOnTaskCreate(!!v)} /> {tt("On task creation")}</label>
           {onTaskCreate && (
             <Textarea className="text-xs" rows={2} value={taskCreateMsg}
-              placeholder="Message to send when a task is created (task ID and goal are included)" onChange={(e) => setTaskCreateMsg(e.target.value)} />
+              placeholder={tt("Message to send when a task is created (task ID and goal are included)")} onChange={(e) => setTaskCreateMsg(e.target.value)} />
           )}
         </div>
 
@@ -1108,16 +1089,15 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
           </Button>
           {editingId != null && (
             <Button size="sm" variant="ghost" onClick={resetForm} disabled={saving}>
-              <XIcon /> Cancel edit
-            </Button>
+              <XIcon /> {tt("Cancel edit")}</Button>
           )}
         </div>
       </div>
 
       {/* Existing triggers */}
       <div className="grid gap-2">
-        <Label className="text-muted-foreground text-xs">Existing triggers</Label>
-        {triggers.length === 0 && <span className="text-muted-foreground text-xs">(None)</span>}
+        <Label className="text-muted-foreground text-xs">{tt("Existing triggers")}</Label>
+        {triggers.length === 0 && <span className="text-muted-foreground text-xs">{tt("(None)")}</span>}
         {triggers.map((t) => (
           <div
             key={t.id}
@@ -1131,29 +1111,29 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-medium">{condLabel(t)}</span>
                 {!t.enabled && (
-                  <Badge variant="outline" className="text-destructive px-1 py-0 text-[9px]">Disabled</Badge>
+                  <Badge variant="outline" className="text-destructive px-1 py-0 text-[9px]">{tt("Disabled")}</Badge>
                 )}
               </div>
               <div className="text-muted-foreground grid gap-0.5 text-xs">
-                {t.interval_sec > 0 && t.interval_message && <div className="line-clamp-1">Schedule: {t.interval_message}</div>}
-                {t.on_finding && t.finding_message && <div className="line-clamp-1">Finding: {t.finding_message}</div>}
-                {t.on_goal_met && t.goal_message && <div className="line-clamp-1">Goal: {t.goal_message}</div>}
-                {t.on_task_timeout && t.task_timeout_message && <div className="line-clamp-1">Timeout: {t.task_timeout_message}</div>}
-                {t.on_task_create && t.task_create_message && <div className="line-clamp-1">Task created: {t.task_create_message}</div>}
+                {t.interval_sec > 0 && t.interval_message && <div className="line-clamp-1">{tt("Schedule:")}{t.interval_message}</div>}
+                {t.on_finding && t.finding_message && <div className="line-clamp-1">{tt("Finding:")}{t.finding_message}</div>}
+                {t.on_goal_met && t.goal_message && <div className="line-clamp-1">{tt("Goal:")}{t.goal_message}</div>}
+                {t.on_task_timeout && t.task_timeout_message && <div className="line-clamp-1">{tt("Timeout:")}{t.task_timeout_message}</div>}
+                {t.on_task_create && t.task_create_message && <div className="line-clamp-1">{tt("Task created:")}{t.task_create_message}</div>}
                 {t.on_tool_call && (
                   <>
-                    <div className="line-clamp-1">Tools: {t.tool_names.join(", ") || "(none selected)"}</div>
-                    {t.tool_call_message && <div className="line-clamp-1">Message: {t.tool_call_message}</div>}
+                    <div className="line-clamp-1">{tt("Tools:")}{t.tool_names.join(", ") || "(none selected)"}</div>
+                    {t.tool_call_message && <div className="line-clamp-1">{tt("Message:")}{t.tool_call_message}</div>}
                   </>
                 )}
               </div>
             </div>
             <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground"
-              onClick={() => startEdit(t)} title="Edit">
+              onClick={() => startEdit(t)} title={tt("Edit")}>
               <PencilIcon className="size-3.5" />
             </Button>
             <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-destructive"
-              onClick={() => del(t.id)} title="Delete">
+              onClick={() => del(t.id)} title={tt("Delete")}>
               <Trash2Icon className="size-3.5" />
             </Button>
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tt } from "@/i18n";
 import * as React from "react";
 
 import { AlertCircleIcon, CheckCircle2Icon, DownloadIcon, PlugZapIcon, RefreshCwIcon, SearchIcon } from "lucide-react";
@@ -37,12 +38,12 @@ export default function AssetSyncPage() {
   return (
     <div className="p-4 md:p-6">
       <div className="mb-4">
-        <h1 className="font-semibold text-xl">Asset sync</h1>
-        <p className="text-muted-foreground text-sm">Sync assets from an external data source</p>
+        <h1 className="font-semibold text-xl">{tt("Asset sync")}</h1>
+        <p className="text-muted-foreground text-sm">{tt("Sync assets from an external data source")}</p>
       </div>
       <Tabs defaultValue="scopesentry">
         <TabsList>
-          <TabsTrigger value="scopesentry">ScopeSentry</TabsTrigger>
+          <TabsTrigger value="scopesentry">{tt("ScopeSentry")}</TabsTrigger>
         </TabsList>
         <TabsContent value="scopesentry" className="mt-4">
           <ScopeSentryPanel />
@@ -79,8 +80,7 @@ function ScopeSentryPanel() {
       ) : (
         <Card>
           <CardContent className="py-8 text-center text-muted-foreground text-sm">
-            Once the data source is ready, select projects or tasks to sync.
-          </CardContent>
+            {tt("Once the data source is ready, select projects or tasks to sync.")}</CardContent>
         </Card>
       )}
     </div>
@@ -138,43 +138,38 @@ function DataSourceCard({
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2 text-base">
-          <PlugZapIcon className="size-4" /> Data source status
-          <StatusBadge status={status} loading={loading} />
+          <PlugZapIcon className="size-4" /> {tt("Data source status")}<StatusBadge status={status} loading={loading} />
         </CardTitle>
         <Button variant="ghost" size="sm" onClick={onChanged} disabled={loading}>
-          <RefreshCwIcon className={loading ? "size-4 animate-spin" : "size-4"} /> Refresh
-        </Button>
+          <RefreshCwIcon className={loading ? "size-4 animate-spin" : "size-4"} /> {tt("Refresh")}</Button>
       </CardHeader>
       <CardContent className="space-y-3">
         {!status?.exists ? (
           <div className="flex items-center justify-between gap-4">
             <p className="text-muted-foreground text-sm">
-              ScopeSentry data source has not been created. Creating it adds a placeholder MCP (URL/key empty, disabled).
-            </p>
+              {tt("ScopeSentry data source has not been created. Creating it adds a placeholder MCP (URL/key empty, disabled).")}</p>
             <Button onClick={create} disabled={busy}>
-              Create data source
-            </Button>
+              {tt("Create data source")}</Button>
           </div>
         ) : (
           <>
             {!status.configured && (
               <p className="text-amber-600 text-sm dark:text-amber-500">
-                Data source created but not configured. Enter the MCP URL and API key to enable it.
-              </p>
+                {tt("Data source created but not configured. Enter the MCP URL and API key to enable it.")}</p>
             )}
             {status.configured && !status.enabled && (
-              <p className="text-amber-600 text-sm dark:text-amber-500">Data source is configured but disabled. It will be enabled when saved.</p>
+              <p className="text-amber-600 text-sm dark:text-amber-500">{tt("Data source is configured but disabled. It will be enabled when saved.")}</p>
             )}
             <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>MCP URL</Label>
-                <Input placeholder="http://<host>:8082/mcp" value={url} onChange={(e) => setUrl(e.target.value)} />
+                <Label>{tt("MCP URL")}</Label>
+                <Input placeholder={tt("http://<host>:8082/mcp")} value={url} onChange={(e) => setUrl(e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>API key (X-API-Key; leave blank to keep the current value)</Label>
+                <Label>{tt("API key (X-API-Key; leave blank to keep the current value)")}</Label>
                 <Input
                   type="password"
-                  placeholder="ssk_..."
+                  placeholder={tt("ssk_...")}
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
                 />
@@ -182,10 +177,9 @@ function DataSourceCard({
             </div>
             <div className="flex items-center gap-2">
               <Button onClick={save} disabled={busy}>
-                Save and enable
-              </Button>
+                {tt("Save and enable")}</Button>
               {status.enabled && status.tools.length > 0 && (
-                <span className="text-muted-foreground text-xs">{status.tools.length} tools discovered</span>
+                <span className="text-muted-foreground text-xs">{status.tools.length} {tt("tools discovered")}</span>
               )}
             </div>
           </>
@@ -196,20 +190,18 @@ function DataSourceCard({
 }
 
 function StatusBadge({ status, loading }: { status: SSStatus | null; loading: boolean }) {
-  if (loading || !status) return <Badge variant="secondary">Checking…</Badge>;
-  if (!status.exists) return <Badge variant="destructive">Not created</Badge>;
-  if (!status.configured) return <Badge variant="outline">Not configured</Badge>;
-  if (!status.enabled) return <Badge variant="outline">Disabled</Badge>;
+  if (loading || !status) return <Badge variant="secondary">{tt("Checking…")}</Badge>;
+  if (!status.exists) return <Badge variant="destructive">{tt("Not created")}</Badge>;
+  if (!status.configured) return <Badge variant="outline">{tt("Not configured")}</Badge>;
+  if (!status.enabled) return <Badge variant="outline">{tt("Disabled")}</Badge>;
   if (status.reachable)
     return (
       <Badge className="bg-emerald-600 hover:bg-emerald-600">
-        <CheckCircle2Icon className="mr-1 size-3" /> Connected
-      </Badge>
+        <CheckCircle2Icon className="mr-1 size-3" /> {tt("Connected")}</Badge>
     );
   return (
     <Badge variant="destructive">
-      <AlertCircleIcon className="mr-1 size-3" /> Unreachable
-    </Badge>
+      <AlertCircleIcon className="mr-1 size-3" /> {tt("Unreachable")}</Badge>
   );
 }
 
@@ -292,8 +284,7 @@ function SyncWorkbench() {
       return (
         <TableRow>
           <TableCell colSpan={4} className="py-8 text-center text-muted-foreground text-sm">
-            Loading…
-          </TableCell>
+            {tt("Loading…")}</TableCell>
         </TableRow>
       );
     }
@@ -301,8 +292,7 @@ function SyncWorkbench() {
       return (
         <TableRow>
           <TableCell colSpan={4} className="py-8 text-center text-muted-foreground text-sm">
-            No data
-          </TableCell>
+            {tt("No data")}</TableCell>
         </TableRow>
       );
     }
@@ -337,7 +327,7 @@ function SyncWorkbench() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Select data to sync</CardTitle>
+        <CardTitle className="text-base">{tt("Select data to sync")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Scope selector */}
@@ -349,14 +339,14 @@ function SyncWorkbench() {
           }}
         >
           <TabsList>
-            <TabsTrigger value="project">Projects</TabsTrigger>
-            <TabsTrigger value="task">Tasks</TabsTrigger>
+            <TabsTrigger value="project">{tt("Projects")}</TabsTrigger>
+            <TabsTrigger value="task">{tt("Tasks")}</TabsTrigger>
           </TabsList>
         </Tabs>
 
         {/* Asset type + options */}
         <div className="flex flex-wrap items-center gap-4">
-          <span className="font-medium text-sm">Asset types to sync:</span>
+          <span className="font-medium text-sm">{tt("Asset types to sync:")}</span>
           {ASSET_TYPES.map((t) => (
             <label key={t.key} htmlFor={`at-${t.key}`} className="flex items-center gap-1.5 text-sm">
               <Checkbox
@@ -370,8 +360,7 @@ function SyncWorkbench() {
           {dimension === "project" && (
             <label htmlFor="create-company" className="flex items-center gap-1.5 text-sm">
               <Checkbox id="create-company" checked={createCompany} onCheckedChange={(c) => setCreateCompany(!!c)} />
-              Create a company for each project and add assets to its scope
-            </label>
+              {tt("Create a company for each project and add assets to its scope")}</label>
           )}
         </div>
 
@@ -396,10 +385,9 @@ function SyncWorkbench() {
             <RefreshCwIcon className={loading ? "size-4 animate-spin" : "size-4"} />
           </Button>
           <div className="flex-1" />
-          <span className="text-muted-foreground text-xs">{selected.size} selected</span>
+          <span className="text-muted-foreground text-xs">{selected.size} {tt("selected")}</span>
           <Button onClick={runSync} disabled={syncing || selected.size === 0}>
-            <DownloadIcon className={syncing ? "size-4 animate-pulse" : "size-4"} /> Sync selected
-          </Button>
+            <DownloadIcon className={syncing ? "size-4 animate-pulse" : "size-4"} /> {tt("Sync selected")}</Button>
         </div>
 
         {/* List */}
@@ -413,13 +401,13 @@ function SyncWorkbench() {
                 <TableHead>{dimension === "project" ? "Project" : "Task"}</TableHead>
                 {dimension === "project" ? (
                   <>
-                    <TableHead>Tags</TableHead>
-                    <TableHead className="text-right">Assets</TableHead>
+                    <TableHead>{tt("Tags")}</TableHead>
+                    <TableHead className="text-right">{tt("Assets")}</TableHead>
                   </>
                 ) : (
                   <>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Time</TableHead>
+                    <TableHead>{tt("Status")}</TableHead>
+                    <TableHead>{tt("Time")}</TableHead>
                   </>
                 )}
               </TableRow>
@@ -431,17 +419,15 @@ function SyncWorkbench() {
         {/* Pagination */}
         <div className="flex items-center justify-end gap-2">
           <Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>
-            Previous
-          </Button>
-          <span className="text-muted-foreground text-xs">Page {page}</span>
+            {tt("Previous")}</Button>
+          <span className="text-muted-foreground text-xs">{tt("Page")}{page}</span>
           <Button
             variant="outline"
             size="sm"
             disabled={rows.length < 50 || loading}
             onClick={() => setPage((p) => p + 1)}
           >
-            Next
-          </Button>
+            {tt("Next")}</Button>
         </div>
 
         {/* Results */}
@@ -464,7 +450,7 @@ function SyncResult({ result }: { result: Awaited<ReturnType<typeof api.ssSync>>
         ))}
       </div>
       {result.companies && result.companies.length > 0 && (
-        <p className="text-muted-foreground">Companies created/updated: {result.companies.join(", ")}</p>
+        <p className="text-muted-foreground">{tt("Companies created/updated:")}{result.companies.join(", ")}</p>
       )}
       {result.warnings && result.warnings.length > 0 && (
         <ul className="list-inside list-disc text-amber-600 dark:text-amber-500">
@@ -478,7 +464,7 @@ function SyncResult({ result }: { result: Awaited<ReturnType<typeof api.ssSync>>
           {result.errors.slice(0, 20).map((em) => (
             <li key={em}>{em}</li>
           ))}
-          {result.errors.length > 20 && <li>…{result.errors.length} errors total</li>}
+          {result.errors.length > 20 && <li>…{result.errors.length} {tt("errors total")}</li>}
         </ul>
       )}
     </div>
