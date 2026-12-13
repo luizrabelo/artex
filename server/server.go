@@ -247,7 +247,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			}
 			return a.TaskTimeoutWrapupMaxTurns, true
 		}
-		wireAgentAugment(m.pg, s.skillDir, s.hostTools) // Add visible skills/MCP and traffic/orchestration host tools to each agent's tool set.
+		wireAgentAugment(m.pg, s.skillDir, s.hostTools, m.Traffic()) // Add visible skills/MCP and traffic/orchestration host tools to each agent's tool set.
 		domainReg := buildDomainReg(m.Assets())
 		wireTools(m.pg, domainReg) // Built-in tool table: filter by agent, override descriptions/schema, and inject defaults.
 		seedPrompts(m.pg)          // Seed default prompt text for built-in agents into agent_prompts (only when empty).

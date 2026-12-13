@@ -11,7 +11,6 @@ import (
 	"io"
 	"io/fs"
 	"log"
-	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -176,50 +175,11 @@ func (s *Store) StageFindingsExport(ctx context.Context, findings []*db.DBFindin
 // scope check is the authorization edge that stops an agent from copying
 // another task's captured request/response pair into its own finding by ID
 // (audit finding h-trev-evidence-bind-any-traffic-id-cross-task-durable-copy).
+// hostInTaskScope delegates to the shared predicate in db: traffic-tool
+// scoping applies the identical semantics so evidence binding and traffic
+// disclosure can never disagree about which hosts a task may touch.
 func hostInTaskScope(host string, scopes []db.TaskScope) bool {
-	h := normalizeScopeHost(host)
-	if h == "" {
-		return false
-	}
-	ip := net.ParseIP(h)
-	for _, sc := range scopes {
-		switch sc.Kind {
-		case "root_domain", "domain":
-			d := normalizeScopeHost(sc.Domain)
-			if d != "" && (h == d || strings.HasSuffix(h, "."+d)) {
-				return true
-			}
-		case "subdomain":
-			if d := normalizeScopeHost(sc.Domain); d != "" && h == d {
-				return true
-			}
-		case "ip", "cidr":
-			if ip == nil {
-				continue
-			}
-			netv := sc.Net
-			if !strings.Contains(netv, "/") {
-				if ip.To4() != nil {
-					netv += "/32"
-				} else {
-					netv += "/128"
-				}
-			}
-			if _, n, err := net.ParseCIDR(strings.TrimSpace(netv)); err == nil && n.Contains(ip) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// normalizeScopeHost lowercases, drops a trailing port and root dot.
-func normalizeScopeHost(v string) string {
-	v = strings.TrimSpace(v)
-	if host, _, err := net.SplitHostPort(v); err == nil {
-		v = host
-	}
-	return strings.TrimSuffix(strings.ToLower(v), ".")
+	return db.HostInTaskScope(host, scopes)
 }
 
 // taskScopes loads a task's scope rows for evidence binding authorization.

@@ -1045,6 +1045,50 @@ FROM exchange_bodies b JOIN exchanges e ON e.id=b.id WHERE b.id=?`, id).
 	return string(rb), string(pb), nil
 }
 
+// NormalizeSearchHost is the exported form of normalizeSearchHost, used by the
+// server's task-scoped traffic-tool wrapper to test a requested host against
+// the session task's authorized scope before delegating (audit finding
+// h-trev-traffic-tools-global-plaintext-cross-task-model-disclosure).
+func NormalizeSearchHost(raw string) (host, port string, err error) {
+	return normalizeSearchHost(raw)
+}
+
+// HostOf returns the recorded host of one exchange. found=false (with nil
+// error) means no such exchange exists — callers enforcing task scope must
+// treat both identically so existence outside the scope is never confirmed.
+func (t *Traffic) HostOf(id string) (host string, found bool, err error) {
+	err = t.db.QueryRow(`SELECT host FROM exchanges WHERE id=?`, id).Scan(&host)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return host, true, nil
+}
+
+// BlobHosts returns the distinct hosts of every exchange referencing a
+// content-addressed blob. Blobs are shared across hosts by content, so the
+// task-scoping predicate is: at least one referencing exchange sits inside
+// the session task's scope (the content itself is identical by hash).
+func (t *Traffic) BlobHosts(hash string) ([]string, error) {
+	rows, err := t.db.Query(`SELECT DISTINCT e.host FROM blob_refs b
+JOIN exchanges e ON e.id = b.exchange_id WHERE b.hash=? ORDER BY e.host`, hash)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var h string
+		if err := rows.Scan(&h); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
 // assembleRaw rebuilds one side's raw HTTP text: head, blank line, body. A body
 // that spilled to the blob store shows its inline preview followed by the blob
 // pointer, so the reader can see what it is and fetch the rest by hash.
