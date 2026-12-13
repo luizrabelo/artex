@@ -51,9 +51,9 @@ VALUES(?,?,?,?,?)`, id, requestHead, []byte("payload"), responseHead, []byte(`{"
 	if _, _, err := tr.Get(id); err == nil {
 		t.Fatal("deleted exchange remained readable")
 	}
-	imported, err := tr.ImportArchive(archiveDir)
-	if err != nil || imported != 1 {
-		t.Fatalf("ImportArchive imported=%d err=%v", imported, err)
+	inserted, err := tr.ImportArchive(archiveDir)
+	if err != nil || len(inserted) != 1 || inserted[0] != id {
+		t.Fatalf("ImportArchive inserted=%v err=%v", inserted, err)
 	}
 	req, resp, err := tr.Get(id)
 	if err != nil || !strings.Contains(req, "payload") || !strings.Contains(resp, `{"ok":true}`) {
@@ -62,13 +62,65 @@ VALUES(?,?,?,?,?)`, id, requestHead, []byte("payload"), responseHead, []byte(`{"
 	if _, err := tr.DB().Exec(`UPDATE exchange_bodies SET resp_body=? WHERE id=?`, []byte(`{"current":true}`), id); err != nil {
 		t.Fatal(err)
 	}
-	imported, err = tr.ImportArchive(archiveDir)
-	if err != nil || imported != 0 {
-		t.Fatalf("idempotent import imported=%d err=%v", imported, err)
+	inserted, err = tr.ImportArchive(archiveDir)
+	if err != nil || len(inserted) != 0 {
+		t.Fatalf("idempotent import inserted=%v err=%v", inserted, err)
 	}
 	_, resp, err = tr.Get(id)
 	if err != nil || !strings.Contains(resp, `{"current":true}`) || strings.Contains(resp, `{"ok":true}`) {
 		t.Fatalf("archive overwrote current exchange resp=%q err=%v", resp, err)
+	}
+}
+
+// Regression: a restore whose database population fails must not leave the
+// imported traffic resolvable. ImportArchive reports exactly the IDs it
+// inserted, and RemoveExchanges deletes only those (pre-existing rows the
+// import skipped stay).
+func TestImportArchiveRemoveExchangesRollsBackOnlyInserted(t *testing.T) {
+	trafficDir := t.TempDir()
+	tr, err := Open(trafficDir, "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tr.Close()
+	const (
+		id     = "rollback-exchange-1"
+		keepID = "keep-exchange-1"
+		host   = "rollback-archive.example"
+	)
+	insert := func(xid string) {
+		if _, err := tr.DB().Exec(`INSERT INTO exchanges(id,ts,host,method,url_template,url,status,content_type,req_len,resp_len,path)
+VALUES(?,?,?,?,?,?,?,?,?,?,?)`, xid, 1, host, "GET", "/", "https://"+host+"/", 200, "text/plain", 0, 0, ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tr.DB().Exec(`INSERT INTO exchange_bodies(id,req_head,req_body,resp_head,resp_body)
+VALUES(?,?,?,?,?)`, xid, "GET / HTTP/1.1", nil, "HTTP/1.1 200 OK", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert(id)
+	insert(keepID)
+	archiveDir := filepath.Join(t.TempDir(), "traffic")
+	if _, err := tr.ExportHosts([]string{host}, archiveDir); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a fresh install that has only the pre-existing row.
+	if err := tr.RemoveExchanges([]string{id}); err != nil {
+		t.Fatal(err)
+	}
+	inserted, err := tr.ImportArchive(archiveDir)
+	if err != nil || len(inserted) != 1 || inserted[0] != id {
+		t.Fatalf("inserted=%v err=%v, want only [%s]", inserted, err, id)
+	}
+	// Rollback of the failed restore removes exactly what it inserted.
+	if err := tr.RemoveExchanges(inserted); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := tr.Get(id); err == nil {
+		t.Fatal("rolled-back exchange remained resolvable")
+	}
+	if _, _, err := tr.Get(keepID); err != nil {
+		t.Fatalf("pre-existing exchange must survive rollback: %v", err)
 	}
 }
 
