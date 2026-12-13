@@ -135,7 +135,14 @@ install_local(){
       DB_USER="$(ask 'Username' artex)"
       DB_PASS="$(ask_secret 'Password' '')"
       DB_NAME="$(ask 'Database name' artex)"
-      DB_SSL="$(ask 'sslmode (disable/require)' disable)" ;;
+      # Plaintext defaults are acceptable only for a loopback database. For a
+      # remote host, require TLS so the generated config passes startup checks.
+      local ssl_default=disable
+      case "$DB_HOST" in
+        127.*|localhost|::1) ;;
+        *) ssl_default=require ;;
+      esac
+      DB_SSL="$(ask 'sslmode (disable/require)' "$ssl_default")" ;;
   esac
 
   # Generate config.json. Values are JSON-escaped (see json_escape); the port
