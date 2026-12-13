@@ -80,10 +80,15 @@ func (p *Pool) Head() *Member { return p.members[0] }
 // credit, 401 bad key, 429, 5xx) all surface during request establishment,
 // before the body is read, so they always land in the safe window.
 func (p *Pool) Stream(ctx context.Context, req llm.CompletionRequest) iter.Seq2[llm.StreamEvent, error] {
+	ctx = WithAttemptBudget(ctx, DefaultAttemptBudget)
 	order := p.order(req)
 	return func(yield func(llm.StreamEvent, error) bool) {
 		var lastErr error
 		for i, m := range order {
+			if i > 0 && !ConsumeAttempt(ctx) {
+				log.Printf("[llmpool] attempt budget exhausted (%d) for this logical request; stopping failover after %d profiles", DefaultAttemptBudget, i)
+				break
+			}
 			emitted := false
 			var failed error
 			for ev, err := range m.Prov.Stream(ctx, req) {
@@ -128,9 +133,14 @@ func (p *Pool) Stream(ctx context.Context, req llm.CompletionRequest) iter.Seq2[
 // tried without risk of duplicated output. Mirrors Stream's health-tripping and
 // chain-exhaustion behavior.
 func (p *Pool) Complete(ctx context.Context, req llm.CompletionRequest) (llm.Message, string, llm.Usage, error) {
+	ctx = WithAttemptBudget(ctx, DefaultAttemptBudget)
 	order := p.order(req)
 	var lastErr error
 	for i, m := range order {
+		if i > 0 && !ConsumeAttempt(ctx) {
+			log.Printf("[llmpool] attempt budget exhausted (%d) for this logical request; stopping failover after %d profiles", DefaultAttemptBudget, i)
+			break
+		}
 		msg, sr, usage, err := m.Prov.Complete(ctx, req)
 		if err == nil {
 			p.health.Pass(m.ID)
