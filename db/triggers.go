@@ -149,17 +149,27 @@ ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, key, value)
 // TaskEvent is a finding/goal event carrying the owning task's info, used to
 // compose the trigger message context.
 type TaskEvent struct {
-	NodeID     int64  `json:"node_id"`
-	TaskID     int64  `json:"task_id"`
-	TaskDesc   string `json:"task_description"`
-	TaskGoal   string `json:"task_goal"`
-	Summary    string `json:"summary"`     // finding summary / goal text
-	VulnClass  string `json:"vulnclass"`   // finding only
-	Severity   string `json:"severity"`    // finding only
-	Tool       string `json:"tool"`        // tool-call only: tool name
-	ToolInput  string `json:"tool_input"`  // tool-call only: arguments (JSON text)
-	ToolOutput string `json:"tool_output"` // tool-call only: returned content
-	ToolIsErr  bool   `json:"tool_is_err"` // tool-call only: whether the tool returned an error
+	NodeID     int64     `json:"node_id"`
+	TaskID     int64     `json:"task_id"`
+	TaskDesc   string    `json:"task_description"`
+	TaskGoal   string    `json:"task_goal"`
+	Summary    string    `json:"summary"`     // finding summary / goal text
+	VulnClass  string    `json:"vulnclass"`   // finding only
+	Severity   string    `json:"severity"`    // finding only
+	Tool       string    `json:"tool"`        // tool-call only: tool name
+	ToolInput  string    `json:"tool_input"`  // tool-call only: arguments (JSON text)
+	ToolOutput string    `json:"tool_output"` // tool-call only: returned content
+	ToolIsErr  bool      `json:"tool_is_err"` // tool-call only: whether the tool returned an error
+	OccurredAt time.Time `json:"occurred_at"` // event time (task timeouts: completed_at, else updated_at)
+}
+
+// TaskEventCursor is a (event time, id) watermark. The id is only the
+// tie-breaker for events sharing a timestamp; ordering/expiry is by time, so
+// a low-id task that times out late is never skipped behind a high-id task
+// that timed out earlier.
+type TaskEventCursor struct {
+	At time.Time
+	ID int64
 }
 
 // NewFindingsSince returns findings with node id > lastID across all live tasks,
@@ -189,13 +199,19 @@ ORDER BY n.id`, lastID)
 	return out, rows.Err()
 }
 
-// TimedOutTasksSince returns tasks that reached status='timeout' with id > lastID,
-// ordered by id (monotonic watermark → no double-fire across restarts).
-func (d *DB) TimedOutTasksSince(lastID int64) ([]TaskEvent, error) {
+// TimedOutTasksSinceCursor returns tasks that reached status='timeout' after
+// the (event time, task id) cursor, ordered by event time then id. The event
+// time is completed_at (stamped once on entering the terminal timeout state),
+// falling back to updated_at for legacy rows. A zero cursor returns all
+// timed-out tasks. This replaces the old id-only watermark, which skipped a
+// low-id task that timed out after a high-id task had already advanced it.
+func (d *DB) TimedOutTasksSinceCursor(cursor TaskEventCursor) ([]TaskEvent, error) {
 	rows, err := d.Query(`
-SELECT id, description, goal FROM tasks
-WHERE status='timeout' AND deleted_at IS NULL AND id > $1
-ORDER BY id`, lastID)
+SELECT id, description, goal, COALESCE(completed_at, updated_at) AS event_at FROM tasks
+WHERE status='timeout' AND deleted_at IS NULL
+  AND (COALESCE(completed_at, updated_at) > $1
+       OR (COALESCE(completed_at, updated_at) = $1 AND id > $2))
+ORDER BY event_at ASC, id ASC`, cursor.At, cursor.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -203,10 +219,10 @@ ORDER BY id`, lastID)
 	out := []TaskEvent{}
 	for rows.Next() {
 		var e TaskEvent
-		if err := rows.Scan(&e.NodeID, &e.TaskDesc, &e.TaskGoal); err != nil {
+		if err := rows.Scan(&e.NodeID, &e.TaskDesc, &e.TaskGoal, &e.OccurredAt); err != nil {
 			return nil, err
 		}
-		e.TaskID = e.NodeID // task id doubles as NodeID for the watermark
+		e.TaskID = e.NodeID
 		e.Summary = e.TaskGoal
 		out = append(out, e)
 	}
