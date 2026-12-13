@@ -25,6 +25,15 @@ json_escape(){
   s=${s//$'\t'/\\t}
   printf '%s' "$s"
 }
+# Pinned SHA-256 of https://get.docker.com (audit: install-docker-script).
+# Verification fails closed on mismatch; bump deliberately after reviewing
+# upstream changes.
+DOCKER_SCRIPT_SHA256="c9e2607b313b7a208027fa225b9d0454e72c9ff4cd0e2c5f7a9edd8eb6a890e4"
+verify_docker_script(){
+  local actual
+  actual="$(sha256sum "$1" | cut -d' ' -f1)"
+  [ "$actual" = "$DOCKER_SCRIPT_SHA256" ]
+}
 rand(){ head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24; }
 
 # ── Docker detection / automatic installation ────
@@ -37,12 +46,17 @@ ensure_docker(){
     Linux)
       if [ "$(ask 'Install Docker automatically? (y/n)' y)" = y ]; then
         # Download first and confirm before executing (audit S1): never pipe a
-        # remote script straight into sh. The temp file path and SHA-256 are
-        # shown so the script can be inspected (less) before consenting.
+        # remote script straight into sh. The download must match the pinned
+        # SHA-256 (fail closed on mismatch); the temp file path is shown so
+        # the script can be inspected (less) before consenting.
         local docker_script; docker_script="$(mktemp)"
         curl -fsSL https://get.docker.com -o "$docker_script" || { rm -f "$docker_script"; die "Failed to download the Docker install script"; }
         info "Downloaded Docker install script to $docker_script"
         info "SHA-256: $(sha256sum "$docker_script" | cut -d' ' -f1)"
+        if ! verify_docker_script "$docker_script"; then
+          rm -f "$docker_script"
+          die "SHA-256 mismatch for get.docker.com (expected pin $DOCKER_SCRIPT_SHA256); refusing to execute. If Docker rotated the script, review it manually and update the pin in install.sh."
+        fi
         if [ "$(ask 'Execute the downloaded Docker install script? (y/n)' n)" != y ]; then
           rm -f "$docker_script"
           die "Skipped. Install Docker manually and re-run ./install.sh"
