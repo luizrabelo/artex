@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Autumn-27/artex/db"
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -104,34 +105,17 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 	return buf, nil
 }
 
-// rotateJWTKey replaces the HS256 signing key with a fresh random one and
-// persists it (0600, via temp-file rename). Every JWT issued under the old
-// key stops verifying immediately — invoked after a password change so a
-// stolen token cannot outlive the credential it was minted from (audit A2).
-func (s *Server) rotateJWTKey() error {
-	newKey, err := generateJWTKey()
-	if err != nil {
-		return err
-	}
-	tmp := s.jwtKeyPath + ".tmp"
-	if err := os.WriteFile(tmp, newKey, 0o600); err != nil {
-		return fmt.Errorf("write rotated jwt key: %w", err)
-	}
-	if err := os.Rename(tmp, s.jwtKeyPath); err != nil {
-		_ = os.Remove(tmp)
-		return fmt.Errorf("install rotated jwt key: %w", err)
-	}
-	s.jwtKey = newKey
-	log.Printf("[auth] JWT signing key rotated after password change; all previous sessions revoked")
-	return nil
-}
-
 const revokedTokenSettingPrefix = "auth.revoked_tokens."
 
-// signJWT issues a 24-hour HS256 token for user ARTEX. Each token carries a
-// random jti so logout can revoke that one session server-side without
-// disturbing the operator's other sessions.
+// signJWT issues a 24-hour HS256 token for the fixed ARTEX account. Each
+// token carries a random jti so logout can revoke that one session
+// server-side without disturbing the operator's other sessions.
 func signJWT(key []byte) (string, error) {
+	return signJWTForUser(key, "ARTEX")
+}
+
+// signJWTForUser issues a 24-hour HS256 token with Subject=username.
+func signJWTForUser(key []byte, username string) (string, error) {
 	var jti [16]byte
 	if _, err := rand.Read(jti[:]); err != nil {
 		return "", fmt.Errorf("generate token id: %w", err)
@@ -139,7 +123,7 @@ func signJWT(key []byte) (string, error) {
 	now := time.Now()
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
 		ID:        hex.EncodeToString(jti[:]),
-		Subject:   "ARTEX",
+		Subject:   username,
 		Issuer:    jwtIssuer,
 		Audience:  jwt.ClaimStrings{jwtAudience},
 		ExpiresAt: jwt.NewNumericDate(now.Add(jwtTTL)),
@@ -345,6 +329,150 @@ func isSSETokenPath(p string) bool {
 	return false
 }
 
+// dummyBcryptHash is a throwaway bcrypt hash compared against on
+// unknown/disabled-account logins so response timing does not reveal
+// whether an account exists. Computed lazily (once) to keep package init
+// fast in tests that never log in.
+var dummyBcryptHash = sync.OnceValue(func() []byte {
+	h, _ := bcrypt.GenerateFromPassword([]byte("dummy-password-for-timing-equalization"), bcrypt.DefaultCost)
+	return h
+})
+
+// sessionValid reports whether a parsed token may authenticate right now.
+//
+// Post-upgrade tokens carry a sessions row keyed by jti: the row must
+// exist, be unrevoked and unexpired, and belong to an enabled user — this
+// is what makes logout / password-change / disable actually revoke.
+// Pre-upgrade tokens have no row; while the account has NO session rows
+// at all they fall back to the legacy persisted denylist (bounded by the
+// 24h TTL anyway). The first real login creates a row, after which
+// row-less tokens for that account are rejected outright.
+func (s *Server) sessionValid(token string, claims *jwt.RegisteredClaims) (bool, error) {
+	if s.m == nil || s.m.pg == nil {
+		revoked, err := s.isRevokedToken(token, claims)
+		return !revoked, err
+	}
+	pg := s.m.pg
+	if claims != nil && strings.TrimSpace(claims.ID) != "" {
+		sess, err := pg.GetSession(claims.ID)
+		if err != nil {
+			return false, err
+		}
+		if sess != nil {
+			if sess.RevokedAt != nil || time.Now().After(sess.ExpiresAt) {
+				return false, nil
+			}
+			user, err := pg.GetUserByUsername(claims.Subject)
+			if err != nil {
+				return false, err
+			}
+			if user == nil || !user.Enabled {
+				return false, nil
+			}
+			return true, nil
+		}
+		any, err := pg.UserHasAnySession(claims.Subject)
+		if err != nil {
+			return false, err
+		}
+		if any {
+			return false, nil
+		}
+	}
+	revoked, err := s.isRevokedToken(token, claims)
+	return !revoked, err
+}
+
+// issueSession signs a token for user, persists its session row (jti-keyed,
+// revocable), sets the auth cookie, and returns the token. Callers have
+// already verified credentials and hold a non-nil pg (via s.pg).
+func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, user *db.User) (string, error) {
+	tok, err := signJWTForUser(s.jwtKey, user.Username)
+	if err != nil {
+		return "", err
+	}
+	if s.m != nil && s.m.pg != nil {
+		claims, err := parseJWT(tok, s.jwtKey)
+		if err != nil {
+			return "", err
+		}
+		var exp time.Time
+		if claims.ExpiresAt != nil {
+			exp = claims.ExpiresAt.Time
+		}
+		if err := s.m.pg.CreateSession(&db.Session{
+			JTI:       claims.ID,
+			UserID:    user.ID,
+			Username:  user.Username,
+			ExpiresAt: exp,
+			UserAgent: r.UserAgent(),
+			IP:        loginClientIP(r),
+		}); err != nil {
+			return "", err
+		}
+	}
+	setAuthCookie(w, r, tok)
+	return tok, nil
+}
+
+// resolveAccountHash returns the bcrypt hash authenticate against for
+// username: the users-table row when present, else the legacy settings
+// hash (pre-migration deployments and direct-Server test doubles). The
+// returned user is nil on the legacy path; hash is "" when neither exists.
+func (s *Server) resolveAccountHash(pg *db.DB, username string) (string, *db.User, error) {
+	user, err := pg.GetUserByUsername(username)
+	if err != nil {
+		return "", nil, err
+	}
+	if user != nil {
+		return user.PasswordHash, user, nil
+	}
+	v, ok, err := pg.GetSetting(authPassKey)
+	if err != nil {
+		return "", nil, err
+	}
+	if !ok {
+		return "", nil, nil
+	}
+	return v, nil, nil
+}
+
+// requireSessionUser validates the caller's session (the /api/auth/*
+// routes are exempt from requireAuth, so handlers validate here) and
+// returns the authenticated enabled user plus claims. Every failure path
+// has already written the response.
+func (s *Server) requireSessionUser(w http.ResponseWriter, r *http.Request) (*db.User, *jwt.RegisteredClaims, bool) {
+	pg := s.pg(w)
+	if pg == nil {
+		return nil, nil, false
+	}
+	tok := extractToken(r)
+	claims, err := parseJWT(tok, s.jwtKey)
+	if err != nil {
+		writeErr(w, 401, "Unauthorized")
+		return nil, nil, false
+	}
+	valid, err := s.sessionValid(tok, claims)
+	if err != nil {
+		writeErr(w, 503, errDataSourceUnavailable)
+		return nil, nil, false
+	}
+	if !valid {
+		writeErr(w, 401, "Unauthorized")
+		return nil, nil, false
+	}
+	user, err := pg.GetUserByUsername(claims.Subject)
+	if err != nil {
+		writeErr(w, 503, errDataSourceUnavailable)
+		return nil, nil, false
+	}
+	if user == nil || !user.Enabled {
+		writeErr(w, 401, "Unauthorized")
+		return nil, nil, false
+	}
+	return user, claims, true
+}
+
 // requireAuth wraps h with JWT validation.
 // /api/auth/* and /api/health are exempt.
 func (s *Server) requireAuth(h http.Handler) http.Handler {
@@ -368,12 +496,12 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 			writeErr(w, 401, "Token is invalid or expired")
 			return
 		}
-		revoked, err := s.isRevokedToken(tok, claims)
+		valid, err := s.sessionValid(tok, claims)
 		if err != nil {
 			writeErr(w, 503, errDataSourceUnavailable)
 			return
 		}
-		if revoked {
+		if !valid {
 			clearAuthCookie(w, r)
 			writeErr(w, 401, "Token is invalid or expired")
 			return
@@ -394,7 +522,12 @@ func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
 	if pg == nil {
 		return
 	}
-	hash, _, err := pg.GetSetting(authPassKey)
+	count, err := pg.CountUsers()
+	if err != nil {
+		writeErr(w, 503, errDataSourceUnavailable)
+		return
+	}
+	legacyHash, _, err := pg.GetSetting(authPassKey)
 	if err != nil {
 		writeErr(w, 503, errDataSourceUnavailable)
 		return
@@ -402,21 +535,30 @@ func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
 	authenticated := false
 	if tok := extractToken(r); tok != "" {
 		if claims, err := parseJWT(tok, s.jwtKey); err == nil {
-			revoked, err := s.isRevokedToken(tok, claims)
+			valid, err := s.sessionValid(tok, claims)
 			if err != nil {
 				writeErr(w, 503, errDataSourceUnavailable)
 				return
 			}
-			authenticated = !revoked
+			authenticated = valid
 		}
 	}
-	writeJSON(w, 200, map[string]any{"initialized": hash != "", "authenticated": authenticated})
+	writeJSON(w, 200, map[string]any{"initialized": count > 0 || legacyHash != "", "authenticated": authenticated})
 }
 
 // POST /api/auth/init — sets the password for the first time; rejected if already set.
 func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
+		return
+	}
+	count, err := pg.CountUsers()
+	if err != nil {
+		writeErr(w, 503, errDataSourceUnavailable)
+		return
+	}
+	if count > 0 {
+		writeErr(w, 403, "Password has already been set")
 		return
 	}
 	existing, _, err := pg.GetSetting(authPassKey)
@@ -444,25 +586,26 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "Failed to hash password")
 		return
 	}
-	// Use INSERT ... ON CONFLICT DO NOTHING rather than upsert. The GetSetting above
-	// is only a fast-failure path; the primary-key constraint guarantees first-time
-	// initialization. bcrypt takes tens of milliseconds, during which another request
-	// could set the password first, and the read check itself may fail.
-	inserted, err := pg.InsertSettingIfAbsent(authPassKey, string(hash))
+	// CreateUser is INSERT ... ON CONFLICT DO NOTHING on the username
+	// unique constraint: the checks above are only a fast-failure path and
+	// the constraint guarantees first-time initialization even when two
+	// setups race through the bcrypt hash. The fixed ARTEX account is the
+	// initial user; further accounts are added via POST /api/auth/users.
+	user, created, err := pg.CreateUser("ARTEX", string(hash))
 	if err != nil {
 		writeErr(w, 500, "Failed to save: "+err.Error())
 		return
 	}
-	if !inserted {
+	if !created {
 		writeErr(w, 403, "Password has already been set")
 		return
 	}
-	tok, err := signJWT(s.jwtKey)
+	tok, err := s.issueSession(w, r, user)
 	if err != nil {
+		log.Printf("[auth] session issue failed: %v", err)
 		writeErr(w, 500, "Failed to generate token")
 		return
 	}
-	setAuthCookie(w, r, tok)
 	writeJSON(w, 200, map[string]any{"token": tok})
 }
 
@@ -481,6 +624,26 @@ func (s *Server) authLogout(w http.ResponseWriter, r *http.Request) {
 		clearAuthCookie(w, r)
 		writeErr(w, 401, "Unauthorized")
 		return
+	}
+	// Session-row revocation for post-upgrade tokens; pre-upgrade tokens
+	// (no row) fall through to the legacy persisted denylist below.
+	if s.m != nil && s.m.pg != nil && strings.TrimSpace(claims.ID) != "" {
+		sess, err := s.m.pg.GetSession(claims.ID)
+		if err != nil {
+			writeErr(w, 503, errDataSourceUnavailable)
+			return
+		}
+		if sess != nil {
+			if err := s.m.pg.RevokeSession(claims.ID); err != nil {
+				log.Printf("[auth] logout session revocation failed: %v", err)
+				clearAuthCookie(w, r)
+				writeErr(w, 500, "Logout failed on the server; the session could not be revoked")
+				return
+			}
+			clearAuthCookie(w, r)
+			writeJSON(w, 200, map[string]any{"ok": true})
+			return
+		}
 	}
 	revoked, err := s.isRevokedToken(token, claims)
 	if err != nil {
@@ -540,21 +703,21 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 429, "Too many failed password confirmation attempts; try again later")
 		return
 	}
-	revoked, err := s.isRevokedToken(token, claims)
+	valid, err := s.sessionValid(token, claims)
 	if err != nil {
 		writeErr(w, 503, errDataSourceUnavailable)
 		return
 	}
-	if revoked {
+	if !valid {
 		writeErr(w, 401, "Unauthorized")
 		return
 	}
-	hash, ok, err := pg.GetSetting(authPassKey)
+	hash, user, err := s.resolveAccountHash(pg, claims.Subject)
 	if err != nil {
 		writeErr(w, 503, errDataSourceUnavailable)
 		return
 	}
-	if !ok || hash == "" {
+	if hash == "" {
 		writeErr(w, 403, "Password has not been initialized; set a password first")
 		return
 	}
@@ -569,14 +732,34 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "Failed to hash password")
 		return
 	}
+	if user != nil {
+		if err := pg.SetUserPasswordHash(user.ID, string(newHash)); err != nil {
+			writeErr(w, 500, "Failed to save: "+err.Error())
+			return
+		}
+		// Keep the legacy setting in sync so a stale hash can never be
+		// resurrected into an account by the boot-time migration.
+		_ = pg.SetSetting(authPassKey, string(newHash))
+		// Revoke every OTHER session (audit A2): tokens minted before this
+		// change — including a stolen one — stop working; the session that
+		// proved the old password stays valid.
+		if err := pg.RevokeAllUserSessions(user.ID, claims.ID); err != nil {
+			log.Printf("[auth] session revocation after password change failed: %v", err)
+			writeErr(w, 500, "Password changed, but session revocation failed; sign in again on other devices to force re-authentication")
+			return
+		}
+		setAuthCookie(w, r, token)
+		writeJSON(w, 200, map[string]any{"ok": true, "token": token})
+		return
+	}
+	// Legacy path (password still only in settings): persist, denylist the
+	// presented token, and issue its replacement.
 	if err := pg.SetSetting(authPassKey, string(newHash)); err != nil {
 		writeErr(w, 500, "Failed to save: "+err.Error())
 		return
 	}
-	// Revoke every outstanding token (audit A2): rotate the signing key so
-	// JWTs minted before this change — including a stolen one — stop working.
-	if err := s.rotateJWTKey(); err != nil {
-		log.Printf("[auth] JWT key rotation after password change failed: %v", err)
+	if err := s.revokeToken(token, claims); err != nil {
+		log.Printf("[auth] token revocation after password change failed: %v", err)
 		writeErr(w, 500, "Password changed, but session revocation failed; restart the server to revoke existing sessions")
 		return
 	}
@@ -722,12 +905,19 @@ func (s *Server) requirePasswordStepUp(w http.ResponseWriter, r *http.Request, s
 		writeErr(w, 429, "Too many failed password confirmation attempts; try again later")
 		return false
 	}
-	hash, ok, err := pg.GetSetting(authPassKey)
+	// Authenticate against the CALLER's account (token subject), falling
+	// back to the fixed ARTEX legacy hash when the token carries no
+	// resolvable subject — preserving the pre-users behavior exactly.
+	username := "ARTEX"
+	if claims, err := parseJWT(token, s.jwtKey); err == nil && claims.Subject != "" {
+		username = claims.Subject
+	}
+	hash, _, err := s.resolveAccountHash(pg, username)
 	if err != nil {
 		writeErr(w, 503, errDataSourceUnavailable)
 		return false
 	}
-	if !ok || hash == "" {
+	if hash == "" {
 		writeErr(w, 403, "Password has not been initialized; set a password first")
 		return false
 	}
@@ -768,31 +958,63 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 429, "Too many failed login attempts; try again later")
 		return
 	}
-	if req.Username != "ARTEX" {
-		loginThrottle.recordFailure(clientIP)
-		writeErr(w, 401, "Username or password is incorrect")
-		return
-	}
-	hash, ok, err := pg.GetSetting(authPassKey)
+	user, err := pg.GetUserByUsername(req.Username)
 	if err != nil {
 		writeErr(w, 503, errDataSourceUnavailable)
 		return
 	}
-	if !ok || hash == "" {
-		writeErr(w, 403, "Password has not been initialized; set a password first")
+	if user == nil || !user.Enabled {
+		// Legacy fixed-account fallback: deployments whose password still
+		// lives only in settings (boot seeding normally folds it into the
+		// ARTEX user; this keeps direct-Server setups working unchanged).
+		if user == nil && req.Username == "ARTEX" {
+			lh, ok, lerr := pg.GetSetting(authPassKey)
+			if lerr != nil {
+				writeErr(w, 503, errDataSourceUnavailable)
+				return
+			}
+			if !ok || lh == "" {
+				writeErr(w, 403, "Password has not been initialized; set a password first")
+				return
+			}
+			if err := bcrypt.CompareHashAndPassword([]byte(lh), []byte(req.Password)); err != nil {
+				loginThrottle.recordFailure(clientIP)
+				writeErr(w, 401, "Username or password is incorrect")
+				return
+			}
+			loginThrottle.recordSuccess(clientIP)
+			tok, err := signJWT(s.jwtKey)
+			if err != nil {
+				writeErr(w, 500, "Failed to generate token")
+				return
+			}
+			setAuthCookie(w, r, tok)
+			writeJSON(w, 200, map[string]any{"token": tok})
+			return
+		}
+		// Unknown or disabled account: burn one bcrypt comparison so the
+		// timing does not reveal whether the account exists. A disabled
+		// account never falls back to the legacy hash above.
+		_ = bcrypt.CompareHashAndPassword(dummyBcryptHash(), []byte(req.Password))
+		loginThrottle.recordFailure(clientIP)
+		writeErr(w, 401, "Username or password is incorrect")
 		return
 	}
-	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)); err != nil {
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
 		loginThrottle.recordFailure(clientIP)
 		writeErr(w, 401, "Username or password is incorrect")
 		return
 	}
 	loginThrottle.recordSuccess(clientIP)
-	tok, err := signJWT(s.jwtKey)
+	// Opportunistic pruning of expired session rows.
+	if _, err := pg.DeleteExpiredSessions(time.Now().Add(-jwtTTL)); err != nil {
+		log.Printf("[auth] expired session cleanup: %v", err)
+	}
+	tok, err := s.issueSession(w, r, user)
 	if err != nil {
+		log.Printf("[auth] session issue failed: %v", err)
 		writeErr(w, 500, "Failed to generate token")
 		return
 	}
-	setAuthCookie(w, r, tok)
 	writeJSON(w, 200, map[string]any{"token": tok})
 }

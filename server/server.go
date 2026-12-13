@@ -707,6 +707,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", s.authLogin)
 	mux.HandleFunc("POST /api/auth/logout", s.authLogout)
 	mux.HandleFunc("POST /api/auth/change-password", s.authChangePassword)
+	mux.HandleFunc("GET /api/auth/sessions", s.authListSessions)
+	mux.HandleFunc("DELETE /api/auth/sessions/{jti}", s.authRevokeSession)
+	mux.HandleFunc("GET /api/auth/users", s.authListUsers)
+	mux.HandleFunc("POST /api/auth/users", s.authCreateUser)
+	mux.HandleFunc("POST /api/auth/users/{id}/enabled", s.authSetUserEnabled)
 
 	mux.HandleFunc("GET /api/health", s.health)
 	mux.HandleFunc("GET /api/stats", s.stats)

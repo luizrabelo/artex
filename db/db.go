@@ -205,6 +205,10 @@ var builtinAgents = []builtinAgent{
 
 // seedBuiltins inserts the fixed built-in agents and their variable catalog (idempotent).
 func (d *DB) seedBuiltins() error {
+	// Fold the legacy single-password setting into the users table (once).
+	if err := d.migrateLegacyAuthUser(); err != nil {
+		return err
+	}
 	for _, a := range builtinAgents {
 		var agentID int64
 		err := d.QueryRow(`
