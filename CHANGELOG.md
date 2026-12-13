@@ -4,6 +4,14 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.14] - 2026-12-13
+
+### Native Gemini protocol provider
+
+- **New `gemini` profile format speaking Google's native `generateContent` REST API** (`agent/gemini.go`, migration `0006_gemini_format.sql` widening the `llm_profiles.format` CHECK). The provider translates the internal content-block model to/from Gemini `contents`/`parts`/`functionDeclarations`: system instruction, text, thinking parts with `thoughtSignature` caching per call ID (Gemini thinking models reject replays missing the signature), function calls/responses (name-matched, `output`/`error` payloads), and tool schemas sanitized into Gemini's OpenAPI-3.0 subset (nullable unions collapsed, empty objects omitted, unsupported formats dropped, required filtered to declared properties).
+- **Streaming and non-streaming** (`:streamGenerateContent?alt=sse` / `:generateContent`) with the house retry semantics: connection retries with exponential/fixed backoff on 408/429/5xx and transport errors, empty-response retries, blocked-prompt and malformed-function-call errors, usage folding (prompt/candidate/thought/cache tokens), and finish-reason mapping. Thinking controls map per model generation: Gemini 2.5 effort → `thinkingBudget`, Gemini 3 effort → `thinkingLevel`, `includeThoughts` on `enabled`, and per-request `disabled` (compaction/judge calls) omits the config entirely. Synthetic call IDs are minted when the API omits them and never sent on the wire for v1 (which rejects unknown ids).
+- **Wiring**: `agent.ConfigFrom` and `FromEnv` accept `gemini` (env inference: `GEMINI_API_KEY` or `GOOGLE_API_KEY` when no Anthropic/OpenAI key is present; explicit `ARTEX_LLM_PROVIDER=gemini` supported), base URLs are normalized (pasted endpoint URLs stripped back to the API base, `/v1beta` appended when no version segment is present, default model `gemini-2.5-pro`), the provider name surfaces as `gemini`, and `POST /api/llm/models` gained a `provider: "gemini"` branch (native `GET {base}/models` with `x-goog-api-key`). Rate limits apply through the shared limiter decorator. The web UI provider picker does not offer Gemini yet — profiles are created via the API.
+
 ## [0.4.13] - 2026-12-13
 
 ### Server-side pagination for the remaining unbounded lists
