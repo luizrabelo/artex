@@ -3,6 +3,7 @@ package server
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"log"
 	"time"
 
@@ -97,6 +98,41 @@ func newLLMHealthRegistry(pg *db.DB) *llmpool.Registry {
 		}
 	}
 	return reg
+}
+
+// errLLMCircuitOpen is returned by the bare (non-pool) provider paths when
+// the shared breaker for their profile is open: the destination is known to
+// be failing, so the call fails fast instead of hammering it.
+var errLLMCircuitOpen = errors.New("LLM provider is cooling off after recent failures (circuit breaker open); try again shortly")
+
+// llmBreakerOpen reports whether the shared circuit breaker for profileID is
+// currently open. The bare provider paths (intercept judge, side questions)
+// consult it before calling: they hold a concrete provider from the
+// per-profile cache, outside the failover Pool, and without this check they
+// would keep hitting an endpoint the pool has already marked broken.
+// Read-only by design — learning (Trip/Pass with hard-vs-transient
+// classification) stays with the pool; these paths only respect the verdict.
+// profileID 0 (no profile — e.g. a legacy env-only config) is never gated.
+func (s *Server) llmBreakerOpen(profileID int64) bool {
+	return s.llmHealth != nil && profileID != 0 && s.llmHealth.IsOpen(profileID)
+}
+
+// activeProfileIDForConfig returns the active profile's id when cfg is
+// exactly that profile's config. The side-question llmDirect fallback carries
+// no profile id of its own; without an exact match there is no breaker key
+// to consult and the call proceeds unguarded, as before.
+func (s *Server) activeProfileIDForConfig(cfg agent.Config) int64 {
+	if s.m == nil || s.m.pg == nil {
+		return 0
+	}
+	active, err := s.m.pg.ActiveProfile()
+	if err != nil || active == nil {
+		return 0
+	}
+	if activeCfg, ok := s.loadProfileConfig(active.ID); ok && activeCfg == cfg {
+		return active.ID
+	}
+	return 0
 }
 
 // poolMember builds one chain member from a profile, reusing the per-profile
