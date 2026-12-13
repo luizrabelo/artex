@@ -383,6 +383,98 @@ func (s *CompanyStore) AddScopeInputsChecked(companyID int64, inputs []ScopeInpu
 	return added, skipped, invalid, errors, nil
 }
 
+// AddScopeForAgent inserts agent-declared company scope lines under an
+// attribution guard. Company attribution is global and definitive: inserting
+// a rule triggers a recompute that reassigns scope-derived ownership across
+// the whole asset base, so an agent must never use this path to claim assets
+// that today belong to another company (derived ownership) or to seize
+// currently-unowned assets by assertion (audit finding
+// h-scope-agent-company-scope-global-recompute-reattribution). Rules that
+// would do so are rejected per line; keyword hints (which never attribute)
+// and rules matching only this company's own assets (or nothing) proceed to
+// the normal insert+recompute path. Operator/sync callers use AddScope /
+// AddScopeInputsChecked directly and are intentionally not guarded here.
+func (s *CompanyStore) AddScopeForAgent(companyID int64, lines []string, reason string) (added, skipped, invalid int, errors []string) {
+	var kept []ScopeInput
+	for _, line := range lines {
+		input := ScopeInput{Value: line}
+		rule, err := ParseScopeInput(input)
+		if err != nil {
+			invalid++
+			errors = append(errors, fmt.Sprintf("%s: %v", line, err))
+			continue
+		}
+		if rule.Kind != "keyword" {
+			conflict, err := s.agentScopeLineConflicts(companyID, rule)
+			if err != nil {
+				// Fail closed: insert nothing rather than risk claiming
+				// third-party assets on an unchecked rule.
+				return 0, 0, invalid, append(errors, err.Error())
+			}
+			if conflict {
+				errors = append(errors, fmt.Sprintf("%s: rule would claim existing assets owned by another company or currently unowned; an operator must declare it", line))
+				continue
+			}
+		}
+		kept = append(kept, input)
+	}
+	a, sk, inv, validationErrors, err := s.AddScopeInputsChecked(companyID, kept, reason)
+	added, skipped, invalid = a, sk, invalid+inv
+	errors = append(errors, validationErrors...)
+	if err != nil {
+		errors = append(errors, err.Error())
+	}
+	return added, skipped, invalid, errors
+}
+
+// agentScopeLineConflicts reports whether inserting rule for companyID would,
+// under the global recompute, hand it any existing asset that is currently
+// owned by another company through scope-derived attribution or is unowned.
+// Explicitly-linked assets are never touched by the recompute and therefore
+// never conflict; assets already derived-owned by companyID do not conflict
+// either. The match predicates mirror recomputeAttributionTx exactly
+// (domain equality on root_domain, network containment on ip, normalized
+// exact ICP), restricted to the asset types each step can attribute.
+func (s *CompanyStore) agentScopeLineConflicts(companyID int64, rule ParsedScope) (bool, error) {
+	const conflictTail = `(a.company_id IS NULL OR (a.company_source = 'scope' AND a.company_id <> $2))`
+	var query string
+	switch rule.Kind {
+	case "domain":
+		query = `SELECT EXISTS(SELECT 1 FROM assets a
+			WHERE a.root_domain = $1
+			  AND a.type IN ('root_domain','subdomain','service','endpoint')
+			  AND ` + conflictTail + `)`
+	case "ip", "cidr":
+		query = `SELECT EXISTS(SELECT 1 FROM assets a
+			WHERE $1::cidr >>= try_inet(a.ip)
+			  AND a.type IN ('ip','subdomain','service','endpoint')
+			  AND a.ip IS NOT NULL
+			  AND ` + conflictTail + `)`
+	case "icp":
+		query = `SELECT EXISTS(SELECT 1 FROM assets a
+			WHERE (lower(regexp_replace(COALESCE(a.icp,''), '[[:space:]]+', '', 'g')) = $1
+			    OR lower(regexp_replace(COALESCE(a.app_icp,''), '[[:space:]]+', '', 'g')) = $1)
+			  AND (COALESCE(a.icp,'') <> '' OR COALESCE(a.app_icp,'') <> '')
+			  AND ` + conflictTail + `)`
+	default: // keyword and anything non-attributing
+		return false, nil
+	}
+	var value any
+	switch rule.Kind {
+	case "domain":
+		value = rule.Domain
+	case "ip", "cidr":
+		value = rule.Net
+	case "icp":
+		value = rule.Value
+	}
+	var exists bool
+	if err := s.db.QueryRow(query, value, companyID).Scan(&exists); err != nil {
+		return false, err
+	}
+	return exists, nil
+}
+
 func parseScopeInputs(inputs []ScopeInput) (rules []ParsedScope, invalid int, validationErrors []string) {
 	rules = make([]ParsedScope, 0, len(inputs))
 	for _, input := range inputs {

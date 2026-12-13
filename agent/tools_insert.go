@@ -383,15 +383,14 @@ func (t *ToolSet) addCompanyScope() actool.CoreTool {
 	return writeTool(
 		"add_company_scope",
 		"Add domains/IPs/CIDRs/ICP registrations/company keywords to a company's **asset scope**. Domains, networks, and ICP registrations automatically claim matching assets; keywords are provided to the agent as scope hints only.\n"+
-			"Company names are unique: create the company if it does not exist, otherwise reuse it (only merge in the scope).\n"+
+			"The company must already exist (created by an operator): this tool never creates companies. Only merge in the scope.\n"+
 			"Provide one scope per line. The system classifies each as a root domain / URL / single IP / CIDR range / ICP registration / company keyword.\n"+
 			"Always provide reason with the basis for attribution (WHOIS/certificate/ASN, etc.).\n"+
-			"Guardrails: bare TLDs and overly broad networks are rejected (IPv4 prefix must be /16–/32; IPv6 prefix /32–/128). Invalid lines are skipped and reported in errors.",
+			"Guardrails: bare TLDs and overly broad networks are rejected (IPv4 prefix must be /16–/32; IPv6 prefix /32–/128). Rules that would claim assets owned by another company (or currently unowned assets) are rejected and must be declared by an operator in the UI. Invalid lines are skipped and reported in errors.",
 		obj(map[string]any{
-			"company": str("Company name (created if missing, reused if it exists; names are unique)"),
+			"company": str("Existing company name (must already exist; created by an operator)"),
 			"scope":   str("Asset scope, one per line: domain / URL / IP / CIDR / ICP registration / company keyword"),
 			"reason":  str("Attribution basis (evidence/source); required"),
-			"logo":    str("Company logo URL (optional; applies only when creating a company)"),
 		}, "company", "scope"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			if t.cs == nil {
@@ -401,7 +400,6 @@ func (t *ToolSet) addCompanyScope() actool.CoreTool {
 				Company string `json:"company"`
 				Scope   string `json:"scope"`
 				Reason  string `json:"reason"`
-				Logo    string `json:"logo"`
 			}
 			if err := json.Unmarshal(in, &a); err != nil {
 				return actool.Errorf(err.Error()), nil
@@ -409,12 +407,22 @@ func (t *ToolSet) addCompanyScope() actool.CoreTool {
 			if strings.TrimSpace(a.Company) == "" {
 				return actool.Errorf("company cannot be empty"), nil
 			}
-			companyID, _, err := t.cs.UpsertCompany(a.Company, a.Logo)
+			// Agent calls never create companies and never claim third-party
+			// assets: resolve read-only, then insert under the attribution
+			// guard (audit finding
+			// h-scope-agent-company-scope-global-recompute-reattribution).
+			// Creating companies and declaring contested rules are operator
+			// actions (UI/API), which keep the unguarded paths.
+			comp, err := t.cs.GetCompanyByName(a.Company)
 			if err != nil {
-				return actool.Errorf("failed to create/retrieve company: " + err.Error()), nil
+				return actool.Errorf("failed to look up company: " + err.Error()), nil
 			}
+			if comp == nil {
+				return actool.Errorf("company " + strconv.Quote(a.Company) + " does not exist; an operator must create it before scope can be added"), nil
+			}
+			companyID := comp.ID
 			lines := splitLines(a.Scope)
-			added, skipped, invalid, errMsgs := t.cs.AddScope(companyID, lines, a.Reason)
+			added, skipped, invalid, errMsgs := t.cs.AddScopeForAgent(companyID, lines, a.Reason)
 			out := map[string]any{
 				"company_id": companyID,
 				"added":      added,
