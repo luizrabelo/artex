@@ -490,11 +490,11 @@ func (s *Server) seedOrchestrationTools() {
 	}
 	for _, t := range s.platformTools() {
 		schema, _ := json.Marshal(t.InputSchema())
-		// Custom-tool creation persists executable code: seed it bound to
-		// NOBODY (opt-in by the authenticated operator), never to Auto by
-		// default. See platformToolKeys.
+		// Tools that persist executable capability (custom-tool code, MCP
+		// stdio commands) are seeded bound to NOBODY (opt-in by the
+		// authenticated operator), never to Auto by default.
 		bindings := autoAgents
-		if t.Name() == "create_custom_tool" || t.Name() == "update_custom_tool" {
+		if contains(operatorOnlyPlatformTools, t.Name()) {
 			bindings = json.RawMessage(`[]`)
 		}
 		_ = s.m.PG().SeedTool(t.Name(), t.Description(), schema, bindings)
@@ -502,6 +502,7 @@ func (s *Server) seedOrchestrationTools() {
 	s.refreshBuiltinToolSchemas()
 	s.seedAutoDefaultBindings()
 	s.unbindAutoCustomToolCreation() // One-time: strip create/update_custom_tool from Auto defaults (audit).
+	s.unbindAutoMCPDefaultBindings() // One-time: strip create/update_mcp from Auto defaults (audit).
 	s.seedPlannerDefaultBindings()
 	s.seedPlannerListAssetsBinding()
 	s.seedCompanyScopeRebind()
@@ -959,6 +960,35 @@ func (s *Server) unbindAutoCustomToolCreation() {
 		}
 	}
 	log.Printf("[auto] removed default Auto bindings for %v (persisting executable custom tools is an authenticated-operator action now)", autoUnbindCustomToolKeys)
+	_ = s.m.pg.SetSetting(flag, "true")
+}
+
+// autoUnbindMCPKeys are the MCP-admin platform tools removed from Auto's
+// default bindings (see operatorOnlyPlatformTools).
+var autoUnbindMCPKeys = []string{"create_mcp", "update_mcp"}
+
+// unbindAutoMCPDefaultBindings removes create/update_mcp from the Auto
+// agent's bindings ONCE (settings-flag guarded): older databases seeded
+// them as Auto defaults, letting a ModeBypass agent persist an MCP stdio
+// command that discovery then spawns at the next startup — arbitrary
+// execution outside any agent session, with no operator approval. Seeding
+// no longer binds them and platformToolKeys no longer re-adds them.
+// One-shot by design, like unbindAutoCustomToolCreation: an operator who
+// deliberately rebinds them afterwards is not overridden later. Note this
+// only closes agent-driven CREATION; MCP stdio rows the operator configured
+// directly keep being discovered at startup as before (intended).
+func (s *Server) unbindAutoMCPDefaultBindings() {
+	const flag = "auto_mcp_create_unbind_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	for _, k := range autoUnbindMCPKeys {
+		if err := s.m.pg.RemoveAgentFromTool("auto", k); err != nil {
+			log.Printf("[auto] failed to unbind %s from auto: %v", k, err)
+			return // Leave the flag unset on error so the next startup retries.
+		}
+	}
+	log.Printf("[auto] removed default Auto bindings for %v (persisting MCP servers — incl. stdio commands spawned at startup — is an authenticated-operator action now)", autoUnbindMCPKeys)
 	_ = s.m.pg.SetSetting(flag, "true")
 }
 

@@ -9,27 +9,29 @@ import (
 	"testing"
 )
 
-// Regression: create/update_custom_tool must not be Auto-default bindings —
-// they persist executable code, and Auto runs ModeBypass over
+// Regression: tools that persist executable capability (create/update
+// custom-tool code; create/update MCP stdio commands spawned at discovery)
+// must not be Auto-default bindings — Auto runs ModeBypass over
 // influenceable content. They stay available to the authenticated operator
-// (API/UI or an explicit binding), and existing DBs get the one-time unbind.
+// (API/UI or an explicit binding), and existing DBs get one-time unbinds.
 func TestAutoDefaultBindingsExcludeCustomToolCreation(t *testing.T) {
-	for _, k := range autoUnbindCustomToolKeys {
+	for _, k := range operatorOnlyPlatformTools {
 		for _, def := range platformToolKeys {
 			if def == k {
 				t.Errorf("%s must not be an Auto-default platform tool", k)
 			}
 		}
 	}
-	for _, want := range []string{"create_custom_tool", "update_custom_tool"} {
+	unbound := append(append([]string{}, autoUnbindCustomToolKeys...), autoUnbindMCPKeys...)
+	for _, want := range operatorOnlyPlatformTools {
 		found := false
-		for _, k := range autoUnbindCustomToolKeys {
+		for _, k := range unbound {
 			if k == want {
 				found = true
 			}
 		}
 		if !found {
-			t.Errorf("%s missing from the one-time Auto unbind list", want)
+			t.Errorf("%s missing from the one-time Auto unbind lists", want)
 		}
 	}
 }
