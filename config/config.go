@@ -5,6 +5,7 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -153,14 +154,27 @@ func SkillDir() string {
 // DSN came from (for startup logging).
 func PostgresDSN() (dsn, source string, err error) {
 	if v := strings.TrimSpace(os.Getenv("ARTEX_PG_DSN")); v != "" {
-		return v, "environment variable ARTEX_PG_DSN", nil
+		source = "environment variable ARTEX_PG_DSN"
+		if err := validatePostgresDSN(v, source); err != nil {
+			return "", "", err
+		}
+		return v, source, nil
 	}
 	db := Load().Database
 	if d := strings.TrimSpace(db.DSN); d != "" {
-		return d, "config file " + Path() + " (database.dsn)", nil
+		source = "config file " + Path() + " (database.dsn)"
+		if err := validatePostgresDSN(d, source); err != nil {
+			return "", "", err
+		}
+		return d, source, nil
 	}
 	if db.Host != "" || db.DBName != "" || db.User != "" {
-		return db.buildDSN(), "config file " + Path() + " (database field)", nil
+		dsn = db.buildDSN()
+		source = "config file " + Path() + " (database field)"
+		if err := validatePostgresDSN(dsn, source); err != nil {
+			return "", "", err
+		}
+		return dsn, source, nil
 	}
 	return "", "", fmt.Errorf("database configuration not found: ARTEX_PG_DSN is unset and config file %s does not provide database settings (dsn or host/user/dbname). Create the config file or set the environment variable and try again", Path())
 }
@@ -174,9 +188,17 @@ func (d Database) buildDSN() string {
 	if port == 0 {
 		port = 5432
 	}
-	ssl := d.SSLMode
+	ssl := strings.TrimSpace(d.SSLMode)
 	if ssl == "" {
-		ssl = "disable"
+		// Secure by default: plaintext is only the loopback/dev default. A
+		// remote host must opt into TLS explicitly (or acknowledge a trusted
+		// private network with ARTEX_PG_ALLOW_PLAINTEXT=1, which
+		// validatePostgresDSN enforces for explicit plaintext modes).
+		if isLocalPostgresTarget([]string{host}) {
+			ssl = "disable"
+		} else {
+			ssl = "require"
+		}
 	}
 	u := url.URL{
 		Scheme: "postgres",
@@ -192,6 +214,171 @@ func (d Database) buildDSN() string {
 	}
 	u.RawQuery = url.Values{"sslmode": {ssl}}.Encode()
 	return u.String()
+}
+
+// validatePostgresDSN fails closed when a non-loopback PostgreSQL target would
+// be contacted without a TLS mode that requires encryption. It understands
+// both pgx URL DSNs and libpq keyword/value DSNs. The only escape hatch is the
+// explicit operator acknowledgement ARTEX_PG_ALLOW_PLAINTEXT=1, intended for a
+// trusted private network (for example the unpublished PostgreSQL service on
+// the Docker Compose network); it is never inferred from the DSN itself.
+//
+// Error messages deliberately contain neither the DSN nor its password.
+func validatePostgresDSN(dsn, source string) error {
+	hosts, sslmode, err := postgresDSNTLSInfo(dsn)
+	if err != nil {
+		return fmt.Errorf("invalid PostgreSQL DSN from %s: %w", source, err)
+	}
+	if isLocalPostgresTarget(hosts) {
+		return nil
+	}
+	switch strings.ToLower(strings.TrimSpace(sslmode)) {
+	case "require", "verify-ca", "verify-full":
+		return nil
+	}
+	if strings.TrimSpace(os.Getenv("ARTEX_PG_ALLOW_PLAINTEXT")) == "1" {
+		return nil
+	}
+	effective := strings.TrimSpace(sslmode)
+	if effective == "" {
+		effective = "unset (driver default may fall back to plaintext)"
+	}
+	return fmt.Errorf("insecure PostgreSQL TLS configuration from %s: the target host is not loopback and sslmode is %q. Set sslmode=require or sslmode=verify-full, or set ARTEX_PG_ALLOW_PLAINTEXT=1 only when the database is reachable exclusively over a trusted private network", source, effective)
+}
+
+func postgresDSNTLSInfo(dsn string) (hosts []string, sslmode string, err error) {
+	dsn = strings.TrimSpace(dsn)
+	if strings.Contains(dsn, "://") {
+		u, parseErr := url.Parse(dsn)
+		if parseErr != nil {
+			return nil, "", fmt.Errorf("could not parse connection URL")
+		}
+		if scheme := strings.ToLower(u.Scheme); scheme != "postgres" && scheme != "postgresql" {
+			return nil, "", fmt.Errorf("unsupported URL scheme %q", u.Scheme)
+		}
+		q := u.Query()
+		host := u.Hostname()
+		if q.Has("host") {
+			host = q.Get("host")
+		}
+		return splitPostgresHosts(host), q.Get("sslmode"), nil
+	}
+	params, parseErr := parsePostgresKeywordDSN(dsn)
+	if parseErr != nil {
+		return nil, "", parseErr
+	}
+	return splitPostgresHosts(params["host"]), params["sslmode"], nil
+}
+
+func parsePostgresKeywordDSN(dsn string) (map[string]string, error) {
+	params := make(map[string]string)
+	i := 0
+	for i < len(dsn) {
+		for i < len(dsn) && (dsn[i] == ' ' || dsn[i] == '\t' || dsn[i] == '\n' || dsn[i] == '\r') {
+			i++
+		}
+		if i >= len(dsn) {
+			break
+		}
+		keyStart := i
+		for i < len(dsn) && dsn[i] != '=' && dsn[i] != ' ' && dsn[i] != '\t' {
+			i++
+		}
+		if i == keyStart {
+			return nil, fmt.Errorf("malformed keyword/value DSN")
+		}
+		key := strings.ToLower(dsn[keyStart:i])
+		for i < len(dsn) && (dsn[i] == ' ' || dsn[i] == '\t') {
+			i++
+		}
+		if i >= len(dsn) || dsn[i] != '=' {
+			return nil, fmt.Errorf("malformed keyword/value DSN")
+		}
+		i++
+		for i < len(dsn) && (dsn[i] == ' ' || dsn[i] == '\t') {
+			i++
+		}
+		var value strings.Builder
+		if i < len(dsn) && dsn[i] == '\'' {
+			i++
+			closed := false
+			for i < len(dsn) {
+				if dsn[i] == '\\' && i+1 < len(dsn) {
+					value.WriteByte(dsn[i+1])
+					i += 2
+					continue
+				}
+				if dsn[i] == '\'' {
+					closed = true
+					i++
+					break
+				}
+				value.WriteByte(dsn[i])
+				i++
+			}
+			if !closed {
+				return nil, fmt.Errorf("unterminated quoted value in keyword/value DSN")
+			}
+		} else {
+			for i < len(dsn) && dsn[i] != ' ' && dsn[i] != '\t' && dsn[i] != '\n' && dsn[i] != '\r' {
+				if dsn[i] == '\\' && i+1 < len(dsn) {
+					value.WriteByte(dsn[i+1])
+					i += 2
+					continue
+				}
+				value.WriteByte(dsn[i])
+				i++
+			}
+		}
+		params[key] = value.String()
+	}
+	if len(params) == 0 {
+		return nil, fmt.Errorf("empty keyword/value DSN")
+	}
+	return params, nil
+}
+
+func splitPostgresHosts(host string) []string {
+	if strings.TrimSpace(host) == "" {
+		return nil
+	}
+	parts := strings.Split(host, ",")
+	hosts := make([]string, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if len(part) >= 2 && part[0] == '[' && part[len(part)-1] == ']' {
+			part = part[1 : len(part)-1]
+		}
+		if part != "" {
+			hosts = append(hosts, part)
+		}
+	}
+	return hosts
+}
+
+func isLocalPostgresTarget(hosts []string) bool {
+	for _, host := range hosts {
+		if !isLocalPostgresHost(host) {
+			return false
+		}
+	}
+	return true
+}
+
+func isLocalPostgresHost(host string) bool {
+	host = strings.TrimSpace(host)
+	if host == "" || strings.HasPrefix(host, "/") {
+		// No TCP host (driver default) or an absolute Unix-socket directory.
+		return true
+	}
+	lower := strings.ToLower(host)
+	if lower == "localhost" || strings.HasSuffix(lower, ".localhost") {
+		return true
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
+	}
+	return false
 }
 
 // String is a redacted view of the resolved DSN (password masked) for logging.
