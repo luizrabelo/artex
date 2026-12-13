@@ -1812,6 +1812,15 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	p := body.LLMProfile
 	p.APIKey = body.APIKey
 	p.Streaming = body.Streaming == nil || *body.Streaming
+	// Read DTOs never expose the proxy password. When an edit round-trips a
+	// password-less proxy URL for the same endpoint as the stored one, restore
+	// the stored password so unrelated profile edits do not silently strip
+	// proxy authentication.
+	if p.ID != 0 && p.Proxy != "" {
+		if stored, err := pg.ProfileByID(p.ID); err == nil && stored != nil {
+			p.Proxy = withStoredProxyPassword(p.Proxy, stored.Proxy)
+		}
+	}
 	// Output limits: negative values are meaningless, so normalize them to zero
 	// (do not send the field). The field-name switch is only used by Chat Completions;
 	// Anthropic and OpenAI Responses use fixed field names, so clear it for non-OpenAI
