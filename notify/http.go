@@ -84,15 +84,19 @@ func blockInternalDial(_, address string, _ syscall.RawConn) error {
 	return nil
 }
 
-// notifyTransport adds only a dial guard to the default Transport. Clone preserves
-// all default tuning (connection pools, HTTP/2, timeouts, proxies, etc.) and avoids
-// changing unrelated behavior.
+// notifyTransport adds a dial guard to the default Transport. Clone preserves
+// the default tuning (connection pools, HTTP/2, timeouts, etc.), but the
+// environment proxy is dropped (Proxy=nil): with a proxy, DialContext would
+// only see the proxy address — never the webhook destination — silently
+// bypassing blockInternalDial. Notifications go direct; the project global
+// outbound proxy serves pentest target traffic, not IM delivery.
 var notifyTransport = func() *http.Transport {
 	t, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
 		return &http.Transport{}
 	}
 	clone := t.Clone()
+	clone.Proxy = nil
 	clone.DialContext = (&net.Dialer{Timeout: 10 * time.Second, Control: blockInternalDial}).DialContext
 	return clone
 }()
