@@ -104,19 +104,33 @@ func (s *AssetStore) upsertTaskScope(ts TaskScope) error {
 // AddAutoScope records the conservative task scope implied by ONE explicitly-inserted
 // asset item (source='auto'). MUST be called only from insertAssets' top-level loop —
 // never from a db-layer side effect (linkHostAssets), so derived assets do not blindly expand scope.
-// Rule: scope granularity follows the asset's own type. taskID<=0 → no-op.
+// Rule: scope granularity follows the asset's own type, EXCEPT that a root_domain
+// item degrades to an exact-host (subdomain) scope: a worker's mere assertion of a
+// root domain must never widen the task's authorized edge to the whole root — every
+// subdomain/service under it would become listable/testable without any ownership
+// check or operator confirmation (audit finding
+// h-scope-worker-insert-assets-auto-scope-expands-to-root-domain). An operator or
+// planner who has actually authorized the root declares it explicitly via
+// AddAgentScope (kind=root_domain), which is unchanged. taskID<=0 → no-op.
 func (s *AssetStore) AddAutoScope(taskID int64, assetType, domain, rawURL, ip string) error {
 	if taskID <= 0 {
 		return nil
 	}
+	ts, ok := autoScopeRow(taskID, assetType, domain, rawURL, ip)
+	if !ok {
+		return nil
+	}
+	return s.upsertTaskScope(ts)
+}
+
+// autoScopeRow maps one explicitly-inserted asset item to its conservative
+// auto-scope row. The second result is false when the item implies no scope.
+func autoScopeRow(taskID int64, assetType, domain, rawURL, ip string) (TaskScope, bool) {
 	switch assetType {
-	case "root_domain":
+	case "root_domain", "subdomain":
+		// root_domain deliberately degrades to the exact host: see AddAutoScope.
 		if d := DomainKey(domain); d != "" {
-			return s.upsertTaskScope(TaskScope{TaskID: taskID, Kind: "root_domain", Domain: d})
-		}
-	case "subdomain":
-		if d := DomainKey(domain); d != "" {
-			return s.upsertTaskScope(TaskScope{TaskID: taskID, Kind: "subdomain", Domain: d})
+			return TaskScope{TaskID: taskID, Kind: "subdomain", Domain: d}, true
 		}
 	case "service", "endpoint":
 		host := domain
@@ -125,18 +139,18 @@ func (s *AssetStore) AddAutoScope(taskID int64, assetType, domain, rawURL, ip st
 		}
 		host = DomainKey(host)
 		if host != "" && net.ParseIP(host) == nil {
-			return s.upsertTaskScope(TaskScope{TaskID: taskID, Kind: "subdomain", Domain: host})
+			return TaskScope{TaskID: taskID, Kind: "subdomain", Domain: host}, true
 		}
 		// IP-literal host or no host → fall back to ip scope if we have one.
 		if c := ipToHostCIDR(ip); c != "" {
-			return s.upsertTaskScope(TaskScope{TaskID: taskID, Kind: "ip", Net: c})
+			return TaskScope{TaskID: taskID, Kind: "ip", Net: c}, true
 		}
 	case "ip":
 		if c := ipToHostCIDR(ip); c != "" {
-			return s.upsertTaskScope(TaskScope{TaskID: taskID, Kind: "ip", Net: c})
+			return TaskScope{TaskID: taskID, Kind: "ip", Net: c}, true
 		}
 	}
-	return nil
+	return TaskScope{}, false
 }
 
 // AddAgentScope parses a (kind,value) pair and records it as task scope.
