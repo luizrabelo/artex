@@ -22,7 +22,12 @@ import (
 // hostTools, if set, returns runtime host tools (currently the traffic tools when
 // capture is on) to add to EVERY agent's base list — the DB tools table then
 // filters them per-agent binding. Empty/nil → no host tools this run (capture off).
-func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.CoreTool, map[string][]string)) {
+// trafficStore, when set, confines the traffic tools in task sessions to the
+// session task's authorized scope (see scopeTrafficTools); nil leaves them
+// global (used by tests). Non-task sessions (chat) keep the global tools:
+// they run under the operator's own session, and there is no task scope to
+// confine them by.
+func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.CoreTool, map[string][]string), trafficStore *traffic.Traffic) {
 	agent.ToolAugment = func(ctx context.Context, agentKey string) ([]actool.CoreTool, agent.DeferredInfo, func()) {
 		a, err := pg.GetAgentByKey(agentKey)
 		if err != nil || a == nil {
@@ -166,6 +171,22 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 				if unlock != nil {
 					unlock.Add(name) // global deferred → callable from the start
 				}
+			}
+		}
+
+		// Task-scoped traffic disclosure (audit finding
+		// h-trev-traffic-tools-global-plaintext-cross-task-model-disclosure):
+		// in a task session the traffic tools only see hosts inside the
+		// task's authorized scope. The scope rows are snapshotted here,
+		// once per run; a read failure fails closed (no host authorized).
+		if trafficStore != nil {
+			if ri := agent.RunInfoFrom(ctx); ri.TaskID > 0 {
+				scopes, err := pg.Assets().ListTaskScope(ri.TaskID)
+				if err != nil {
+					log.Printf("[traffic] failed to load task scope for task %d; traffic tools will see no hosts: %v", ri.TaskID, err)
+					scopes = nil
+				}
+				extra = scopeTrafficTools(extra, trafficStore, scopes)
 			}
 		}
 

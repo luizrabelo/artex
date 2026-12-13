@@ -362,6 +362,62 @@ WHERE ts.task_id=$1 ORDER BY ts.id`, taskID)
 	return out, rows.Err()
 }
 
+// HostInTaskScope reports whether a bare host falls inside any of the given
+// task scope rows: a root_domain/domain row covers the domain and every
+// subdomain, a subdomain row covers only the exact host, and an ip/cidr row
+// covers contained IP literals. Company/icp/keyword rows never match a host
+// here (they carry no host predicate of their own). This is the single
+// host-under-scope predicate shared by evidence binding (which refuses to
+// copy out-of-scope traffic into a finding) and traffic-tool scoping (which
+// refuses to disclose out-of-scope exchanges to a task session) — audit
+// findings h-trev-evidence-bind-any-traffic-id-cross-task-durable-copy and
+// h-trev-traffic-tools-global-plaintext-cross-task-model-disclosure.
+func HostInTaskScope(host string, scopes []TaskScope) bool {
+	h := normalizeScopeHost(host)
+	if h == "" {
+		return false
+	}
+	ip := net.ParseIP(h)
+	for _, sc := range scopes {
+		switch sc.Kind {
+		case "root_domain", "domain":
+			d := normalizeScopeHost(sc.Domain)
+			if d != "" && (h == d || strings.HasSuffix(h, "."+d)) {
+				return true
+			}
+		case "subdomain":
+			if d := normalizeScopeHost(sc.Domain); d != "" && h == d {
+				return true
+			}
+		case "ip", "cidr":
+			if ip == nil {
+				continue
+			}
+			netv := sc.Net
+			if !strings.Contains(netv, "/") {
+				if ip.To4() != nil {
+					netv += "/32"
+				} else {
+					netv += "/128"
+				}
+			}
+			if _, n, err := net.ParseCIDR(strings.TrimSpace(netv)); err == nil && n.Contains(ip) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// normalizeScopeHost lowercases, drops a trailing port and root dot.
+func normalizeScopeHost(v string) string {
+	v = strings.TrimSpace(v)
+	if host, _, err := net.SplitHostPort(v); err == nil {
+		v = host
+	}
+	return strings.TrimSuffix(strings.ToLower(v), ".")
+}
+
 // CoverageAsset is one in-scope asset (used for the untested backlog sample).
 type CoverageAsset struct {
 	ID    int64  `json:"id"`
