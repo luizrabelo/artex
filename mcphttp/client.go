@@ -19,6 +19,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -80,6 +81,40 @@ type Client struct {
 	protocol     string
 }
 
+// credentialHeaderNames are headers that carry credentials by convention.
+// With insecure=true (InsecureSkipVerify) every configured header is sent
+// over a connection that accepts ANY certificate, so a network MITM could
+// both harvest these values and inject forged responses. Refusing the
+// combination up front is the fail-closed answer: the operator keeps strict
+// verification, uses a properly trusted CA for self-signed servers, or drops
+// the credential headers — silently sending them unverified is not offered.
+var credentialHeaderNames = []string{
+	"Authorization", "Proxy-Authorization", "Cookie",
+	"X-API-Key", "Api-Key", "X-Auth-Token",
+}
+
+// insecureCredentialHeaders returns the credential-carrying header names in
+// headers (case-insensitive), sorted for stable error messages.
+func insecureCredentialHeaders(headers map[string]string) []string {
+	var bad []string
+	for k := range headers {
+		for _, name := range credentialHeaderNames {
+			if strings.EqualFold(k, name) {
+				bad = append(bad, name)
+				break
+			}
+		}
+	}
+	sort.Strings(bad)
+	return bad
+}
+
+// errInsecureCredentials is returned when insecure=true would send credential
+// headers over unverified TLS.
+func errInsecureCredentials(names []string) error {
+	return fmt.Errorf("refusing to send credential headers [%s] with insecure=true (TLS certificate verification disabled would expose them to MITM): fix the certificate chain or remove the credential headers", strings.Join(names, ", "))
+}
+
 func normalizeHeaders(headers map[string]string) (map[string]string, error) {
 	out := make(map[string]string, len(headers))
 	for key, value := range headers {
@@ -100,6 +135,11 @@ func New(ctx context.Context, server, url string, headers map[string]string, ins
 	cleanHeaders, err := normalizeHeaders(headers)
 	if err != nil {
 		return nil, err
+	}
+	if insecure {
+		if bad := insecureCredentialHeaders(cleanHeaders); len(bad) > 0 {
+			return nil, errInsecureCredentials(bad)
+		}
 	}
 	hc := &http.Client{Timeout: 120 * time.Second}
 	if insecure {
@@ -125,6 +165,11 @@ func NewSSE(ctx context.Context, server, sseURL string, headers map[string]strin
 	cleanHeaders, err := normalizeHeaders(headers)
 	if err != nil {
 		return nil, err
+	}
+	if insecure {
+		if bad := insecureCredentialHeaders(cleanHeaders); len(bad) > 0 {
+			return nil, errInsecureCredentials(bad)
+		}
 	}
 	hc := &http.Client{} // the SSE stream is intentionally long-lived.
 	if insecure {
