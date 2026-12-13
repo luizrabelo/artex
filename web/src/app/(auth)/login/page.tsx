@@ -12,7 +12,6 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
-import { auth } from "@/lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -42,21 +41,16 @@ export default function LoginPage() {
   }, [termsOpen]);
 
   useEffect(() => {
-    // Redirect authenticated users directly to the main app (static exports have no
-    // middleware to perform this redirect).
-    const token = auth.getToken();
-    if (token) {
-      // Credentials may remain in localStorage after the cookie is lost. Sync first,
-      // then make a fresh request so the server guard or route cache does not send the
-      // redirect back to a login page that is still in the checking state.
-      auth.setToken(token);
-      window.location.replace("/function/tasks");
-      return;
-    }
+    // Redirect already-authenticated users to the main app. The session is an
+    // HttpOnly cookie, so the server status endpoint is the source of truth.
     api
       .authStatus()
-      .then(({ initialized }) => {
-        if (!initialized) router.replace("/setup");
+      .then(({ initialized, authenticated }) => {
+        if (authenticated) {
+          window.location.replace("/function/tasks");
+        } else if (!initialized) {
+          router.replace("/setup");
+        }
       })
       .catch(() => setError("Could not connect to the backend"))
       .finally(() => setChecking(false));
@@ -71,8 +65,7 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
     try {
-      const { token } = await api.login("ARTEX", password);
-      auth.setToken(token);
+      await api.login("ARTEX", password);
       window.location.replace("/function/tasks");
     } catch {
       setError("Incorrect username or password");

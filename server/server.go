@@ -3957,10 +3957,13 @@ func securityHeaders(next http.Handler) http.Handler {
 func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Reflect only allowlisted cross-origin callers (audit A4); other
-		// origins get no ACAO header and the browser blocks them. No
-		// Allow-Credentials: auth remains Bearer/cookie based, same-origin.
+		// origins get no ACAO header and the browser blocks them. Credentials
+		// are allowed only for those allowlisted dev origins so the HttpOnly
+		// session cookie works for cross-origin SSE in local development;
+		// production is same-origin and does not depend on CORS.
 		if origin := r.Header.Get("Origin"); origin != "" && corsOrigins[origin] {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
 			w.Header().Add("Vary", "Origin")
 		}
 		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")

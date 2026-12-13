@@ -5,6 +5,7 @@ import * as React from "react";
 
 import { AppSidebar } from "@/app/(main)/_components/sidebar/app-sidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { api } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { getClientCookie } from "@/lib/cookie.client";
 import {
@@ -34,16 +35,26 @@ export default function Layout({ children }: Readonly<{ children: ReactNode }>) 
   // protected UI (or its API calls) flashes for a logged-out visitor.
   const [authed, setAuthed] = React.useState(false);
   React.useEffect(() => {
-    if (auth.getToken()) {
-      setAuthed(true);
-    } else {
-      // When the client guard considers the user unauthenticated, clear the cookie
-      // too. Otherwise proxy.ts sees that a cookie exists and redirects /login back
-      // to the main app, creating an infinite redirect loop and blank page when the
-      // cookie and localStorage disagree.
-      auth.clearToken();
+    void (async () => {
+      if (process.env.NEXT_PUBLIC_MOCK === "1") {
+        setAuthed(true);
+        return;
+      }
+      try {
+        const { authenticated } = await api.authStatus();
+        if (authenticated) {
+          setAuthed(true);
+          return;
+        }
+      } catch {
+        // Fall through to logout/redirect below.
+      }
+      // No valid session: revoke/clear any stale HttpOnly cookie server-side.
+      // Otherwise proxy.ts sees a cookie and redirects /login back to the main
+      // app, creating an infinite redirect loop.
+      await auth.logout();
       window.location.href = "/login";
-    }
+    })();
   }, []);
 
   const defaultOpen = typeof document === "undefined" ? true : getClientCookie("sidebar_state") !== "false";
