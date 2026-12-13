@@ -12,6 +12,19 @@ ask(){  local p="$1" d="${2:-}" a; read -rp "$p${d:+ [$d]}: " a; echo "${a:-$d}"
 ask_secret(){  local p="$1" d="${2:-}" a=""; read -rsp "$p: " a || true; echo >&2; echo "${a:-$d}"; }
 # Escape &, | and \ for use in the replacement side of sed s|...|...| (audit S4).
 sed_escape(){  printf '%s' "$1" | sed 's/[&|\]/\\&/g'; }
+# Escape a string for safe inclusion in a JSON string literal (config.json
+# heredoc below): replies typed at the prompts may contain quotes or
+# backslashes that would otherwise corrupt the JSON — or break out of the
+# string entirely (audit: install heredoc).
+json_escape(){
+  local s=$1
+  s=${s//\\/\\\\}
+  s=${s//\"/\\\"}
+  s=${s//$'\n'/\\n}
+  s=${s//$'\r'/\\r}
+  s=${s//$'\t'/\\t}
+  printf '%s' "$s"
+}
 rand(){ head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24; }
 
 # ── Docker detection / automatic installation ────
@@ -91,16 +104,20 @@ install_local(){
       DB_SSL="$(ask 'sslmode (disable/require)' disable)" ;;
   esac
 
-  # Generate config.json.
+  # Generate config.json. Values are JSON-escaped (see json_escape); the port
+  # must stay a bare JSON number, so non-numeric input falls back to 5432.
+  case "$DB_PORT" in
+    ''|*[!0-9]*) warn "Invalid port '$DB_PORT'; using 5432"; DB_PORT=5432 ;;
+  esac
   cat > config.json <<JSON
 {
   "database": {
-    "host": "${DB_HOST}",
+    "host": "$(json_escape "$DB_HOST")",
     "port": ${DB_PORT},
-    "user": "${DB_USER}",
-    "password": "${DB_PASS}",
-    "dbname": "${DB_NAME}",
-    "sslmode": "${DB_SSL}"
+    "user": "$(json_escape "$DB_USER")",
+    "password": "$(json_escape "$DB_PASS")",
+    "dbname": "$(json_escape "$DB_NAME")",
+    "sslmode": "$(json_escape "$DB_SSL")"
   }
 }
 JSON
