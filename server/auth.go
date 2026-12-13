@@ -2,6 +2,8 @@ package server
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"math/big"
@@ -249,7 +251,8 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 	if pg == nil {
 		return
 	}
-	if !verifyJWT(extractToken(r), s.jwtKey) {
+	token := extractToken(r)
+	if !verifyJWT(token, s.jwtKey) {
 		writeErr(w, 401, "Unauthorized")
 		return
 	}
@@ -269,6 +272,17 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, msg)
 		return
 	}
+	// The current-password check is a password oracle just like login: apply
+	// the same per-IP budget before touching the stored hash or bcrypt, plus a
+	// second bucket keyed by a hash of the presented token so rotating source
+	// IPs cannot reset the budget for one stolen/valid session.
+	clientIP := loginClientIP(r)
+	throttleKeys := []string{clientIP, passwordConfirmationThrottleKey(token)}
+	if wait := loginThrottle.retryAfterAny(throttleKeys...); wait > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+		writeErr(w, 429, "Too many failed password confirmation attempts; try again later")
+		return
+	}
 	hash, ok, err := pg.GetSetting(authPassKey)
 	if err != nil {
 		writeErr(w, 503, errDataSourceUnavailable)
@@ -279,9 +293,11 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.OldPassword)); err != nil {
+		loginThrottle.recordFailureKeys(throttleKeys...)
 		writeErr(w, 401, "Current password is incorrect")
 		return
 	}
+	loginThrottle.recordSuccessKeys(throttleKeys...)
 	newHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
 	if err != nil {
 		writeErr(w, 500, "Failed to hash password")
@@ -376,6 +392,35 @@ func (t *loginThrottler) recordSuccess(ip string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	delete(t.byIP, ip)
+}
+
+func (t *loginThrottler) retryAfterAny(keys ...string) time.Duration {
+	var wait time.Duration
+	for _, key := range keys {
+		if d := t.retryAfter(key); d > wait {
+			wait = d
+		}
+	}
+	return wait
+}
+
+func (t *loginThrottler) recordFailureKeys(keys ...string) {
+	for _, key := range keys {
+		t.recordFailure(key)
+	}
+}
+
+func (t *loginThrottler) recordSuccessKeys(keys ...string) {
+	for _, key := range keys {
+		t.recordSuccess(key)
+	}
+}
+
+// passwordConfirmationThrottleKey derives a stable, non-reversible bucket for a
+// verified bearer token without retaining the token itself as a map key.
+func passwordConfirmationThrottleKey(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return "change-password:" + hex.EncodeToString(sum[:])
 }
 
 // loginClientIP extracts the source IP from RemoteAddr (never X-Forwarded-For).
