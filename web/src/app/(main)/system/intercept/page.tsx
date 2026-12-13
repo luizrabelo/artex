@@ -937,7 +937,7 @@ export default function InterceptPage() {
               Interception scope
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Only tools with interception enabled are checked against rules; all other tools are allowed automatically.
+              With no saved scope, every tool except read-only ones is checked against rules and the judge. Saving a scope replaces that default: only the checked tools below are evaluated, and all other tools are allowed automatically.
             </DialogDescription>
           </DialogHeader>
 
