@@ -92,11 +92,28 @@ jobs:
       - name: Generate checksums
         working-directory: dist
         run: sha256sum *.zip > SHA256SUMS
+      # Sign the manifest with the maintainer Ed25519 release key (detached
+      # signature over the exact SHA256SUMS bytes). Active only when the
+      # ARTEX_RELEASE_ED25519_KEY secret (PEM private key) is configured;
+      # the matching public key is pinned in selfupdate/signature.go, and
+      # once pinned, binaries refuse releases without a valid signature.
+      # The private key must exist ONLY here (CI secret), never in the repo.
+      - name: Sign checksums (maintainer release key)
+        if: ${{ secrets.ARTEX_RELEASE_ED25519_KEY != '' }}
+        working-directory: dist
+        env:
+          ARTEX_RELEASE_ED25519_KEY: ${{ secrets.ARTEX_RELEASE_ED25519_KEY }}
+        run: |
+          umask 077
+          keyfile="$(mktemp)"
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s\n' "$ARTEX_RELEASE_ED25519_KEY" > "$keyfile"
+          openssl pkeyutl -sign -rawin -inkey "$keyfile" -in SHA256SUMS -out SHA256SUMS.sig
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/*.zip
-            dist/SHA256SUMS
+            dist/SHA256SUMS*
           generate_release_notes: true
 
   # 4) Publish a multi-architecture image to Docker Hub using the Linux binaries built above.

@@ -154,6 +154,11 @@ func fetchSums(ctx context.Context, c *http.Client, rel *Release) (map[string]st
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", sumsAsset, err)
 	}
+	// Authenticate the manifest BEFORE trusting any hash in it (once a
+	// signing key is pinned this fails closed; see signature.go).
+	if err := verifySumsSignature(ctx, c, rel, raw); err != nil {
+		return nil, err
+	}
 	out := parseSums(string(raw))
 	if len(out) == 0 {
 		return nil, fmt.Errorf("%s is empty or has an unrecognized format", sumsAsset)
