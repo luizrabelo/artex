@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -167,7 +168,66 @@ func (s *Store) StageFindingsExport(ctx context.Context, findings []*db.DBFindin
 	})
 }
 
-func (s *Store) prepare(ctx context.Context, refs []db.TrafficRef) ([]db.PreparedTrafficEvidence, error) {
+// hostInTaskScope reports whether a captured traffic host falls inside a
+// task's declared scope: root_domain/domain rows cover the domain and its
+// subdomains, subdomain rows cover exactly that host, and ip/cidr rows cover
+// literal-IP hosts inside the network. Company/ICP/keyword rows do not match
+// by host. Traffic capture is global and records no owning task, so this
+// scope check is the authorization edge that stops an agent from copying
+// another task's captured request/response pair into its own finding by ID
+// (audit finding h-trev-evidence-bind-any-traffic-id-cross-task-durable-copy).
+func hostInTaskScope(host string, scopes []db.TaskScope) bool {
+	h := normalizeScopeHost(host)
+	if h == "" {
+		return false
+	}
+	ip := net.ParseIP(h)
+	for _, sc := range scopes {
+		switch sc.Kind {
+		case "root_domain", "domain":
+			d := normalizeScopeHost(sc.Domain)
+			if d != "" && (h == d || strings.HasSuffix(h, "."+d)) {
+				return true
+			}
+		case "subdomain":
+			if d := normalizeScopeHost(sc.Domain); d != "" && h == d {
+				return true
+			}
+		case "ip", "cidr":
+			if ip == nil {
+				continue
+			}
+			netv := sc.Net
+			if !strings.Contains(netv, "/") {
+				if ip.To4() != nil {
+					netv += "/32"
+				} else {
+					netv += "/128"
+				}
+			}
+			if _, n, err := net.ParseCIDR(strings.TrimSpace(netv)); err == nil && n.Contains(ip) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// normalizeScopeHost lowercases, drops a trailing port and root dot.
+func normalizeScopeHost(v string) string {
+	v = strings.TrimSpace(v)
+	if host, _, err := net.SplitHostPort(v); err == nil {
+		v = host
+	}
+	return strings.TrimSuffix(strings.ToLower(v), ".")
+}
+
+// taskScopes loads a task's scope rows for evidence binding authorization.
+func (s *Store) taskScopes(taskID int64) ([]db.TaskScope, error) {
+	return s.DB.Assets().ListTaskScope(taskID)
+}
+
+func (s *Store) prepare(ctx context.Context, refs []db.TrafficRef, scopes []db.TaskScope) ([]db.PreparedTrafficEvidence, error) {
 	refs, err := db.NormalizeTrafficRefs(refs)
 	if err != nil {
 		return nil, err
@@ -183,6 +243,9 @@ func (s *Store) prepare(ctx context.Context, refs []db.TrafficRef) ([]db.Prepare
 		byID[ref.TrafficID] = ref
 	}
 	err = s.Traffic.ReadEvidence(ctx, ids, func(e traffic.EvidenceExchange) error {
+		if !hostInTaskScope(e.Host, scopes) {
+			return fmt.Errorf("traffic %s (host %q) is outside this task's scope; refusing to bind cross-scope evidence", e.ID, e.Host)
+		}
 		rh, err := s.writeBody(e.Request, e.ReqLen, e.ReqHash)
 		if err != nil {
 			return err
@@ -209,7 +272,13 @@ func (s *Store) Record(ctx context.Context, in db.RecordFindingInput, refs []db.
 	// blobs become visible only after a durable write, so holding the task
 	// lock during potentially large body copies would only serialize
 	// unrelated evidence work. Failed commits leave unreferenced blobs for GC.
-	prepared, err := s.prepare(ctx, refs)
+	// Evidence may only come from traffic whose host is inside this task's
+	// scope (see hostInTaskScope).
+	scopes, err := s.taskScopes(in.TaskID)
+	if err != nil {
+		return nil, err
+	}
+	prepared, err := s.prepare(ctx, refs, scopes)
 	if err != nil {
 		return nil, err
 	}
@@ -224,10 +293,27 @@ func (s *Store) Record(ctx context.Context, in db.RecordFindingInput, refs []db.
 }
 
 func (s *Store) Bind(ctx context.Context, findingID int64, refs []db.TrafficRef) (out *db.FindingTraffic, err error) {
+	// AuthZ edge: the finding's task scope decides which captured traffic
+	// may be copied into it (see hostInTaskScope). Load it before preparing
+	// any bodies so a cross-scope reference fails without copying anything.
+	f, err := s.DB.GetFinding(findingID)
+	if err != nil {
+		return nil, err
+	}
+	if f == nil {
+		return nil, db.ErrFindingNotFound
+	}
+	if f.TaskID == nil {
+		return nil, fmt.Errorf("finding %d has no owning task; refusing to bind traffic evidence", findingID)
+	}
+	scopes, err := s.taskScopes(*f.TaskID)
+	if err != nil {
+		return nil, err
+	}
 	// Prepare bodies before the finding lock (see Record): blob writes are
 	// content-addressed and idempotent; the lock still serializes the
 	// version/binding update inside the transaction.
-	prepared, err := s.prepare(ctx, refs)
+	prepared, err := s.prepare(ctx, refs, scopes)
 	if err != nil {
 		return nil, err
 	}
