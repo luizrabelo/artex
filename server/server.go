@@ -815,6 +815,17 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/assets/ingest", s.ingestAssets)
 	mux.HandleFunc("DELETE /api/assets", s.deleteAssets)
 
+	// MCP server administration (tokens, settings, audit). The /mcp
+	// endpoint itself is registered on the root mux below: it carries its
+	// own bearer-token auth and never accepts the admin JWT.
+	mux.HandleFunc("GET /api/mcp-server/settings", s.getMCPServerSettings)
+	mux.HandleFunc("PUT /api/mcp-server/settings", s.putMCPServerSettings)
+	mux.HandleFunc("GET /api/mcp-server/tokens", s.listMCPServerTokens)
+	mux.HandleFunc("POST /api/mcp-server/tokens", s.createMCPServerToken)
+	mux.HandleFunc("POST /api/mcp-server/tokens/{id}/revoke", s.revokeMCPServerToken)
+	mux.HandleFunc("DELETE /api/mcp-server/tokens/{id}", s.deleteMCPServerToken)
+	mux.HandleFunc("GET /api/mcp-server/audit", s.listMCPServerAudit)
+
 	// company system
 	mux.HandleFunc("GET /api/companies", s.listCompanies)
 	mux.HandleFunc("POST /api/companies", s.createCompany)
@@ -1012,6 +1023,7 @@ func (s *Server) Handler() http.Handler {
 	api := cors(s.requireAuth(mux))
 	root := http.NewServeMux()
 	root.Handle("/api/", api)
+	root.Handle(mcpEndpointPath, http.HandlerFunc(s.serveMCP))
 	root.Handle("/", s.webuiHandler())
 	return securityHeaders(root)
 }
