@@ -4,6 +4,12 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+### Dependencies
+
+- **Bumped the Go toolchain directive to 1.26.11 and the agent runtime dependency (`github.com/Autumn-27/norma`) from v0.4.3 to v0.4.4**: picks up the latest upstream runtime fixes at the time of this release. `go build ./...` and `go vet ./...` pass; the test suite shows no new failures (the four pre-existing `sidequestion` bounded-compaction failures documented in `docs/DECISIONS.md` are unchanged).
+
 ## [0.3.15] - 2026-10-07
 
 ### Interception
