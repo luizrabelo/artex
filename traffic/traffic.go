@@ -354,6 +354,50 @@ func (t *Traffic) SetUpstreamProxy(raw string) error {
 	return nil
 }
 
+// GateFunc decides whether the proxy may dial a destination. It is consulted
+// through go-mitmproxy's auth hook, which runs before the intercept decision
+// and before any dial — for CONNECT tunnels and plain proxy requests alike —
+// so a denial prevents the connection entirely, not just the forwarding.
+type GateFunc func(host string, port int) (allow bool, reason string)
+
+// SetGateFunc installs the target gate (see the egress package / server
+// wiring). Denials are answered with 403 and the gate's reason; the
+// underlying library then also attempts its own 407, which the already-
+// written header supersedes. A nil func (or no proxy) leaves dialing open.
+func (t *Traffic) SetGateFunc(gf GateFunc) {
+	if gf == nil || t == nil || t.proxy == nil {
+		return
+	}
+	t.proxy.SetAuthProxy(func(res http.ResponseWriter, req *http.Request) (bool, error) {
+		hostport := req.Host
+		if hostport == "" && req.URL != nil {
+			hostport = req.URL.Host
+		}
+		host, port := hostOnly(hostport), 0
+		if _, ps, err := net.SplitHostPort(hostport); err == nil {
+			port, _ = strconv.Atoi(ps)
+		}
+		if port == 0 {
+			if req.Method == http.MethodConnect || req.TLS != nil {
+				port = 443
+			} else {
+				port = 80
+			}
+		}
+		allow, reason := gf(host, port)
+		if allow {
+			return true, nil
+		}
+		if reason == "" {
+			reason = "target gate: destination not approved"
+		}
+		res.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		res.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(res, reason+"\n")
+		return false, errors.New(reason)
+	})
+}
+
 // ValidateProxyURL parses and checks a proxy URL (http/https/socks5, optional
 // user:pass), returning the parsed URL. Exposed so callers can validate a global
 // proxy before persisting it even when the traffic proxy itself is disabled.
