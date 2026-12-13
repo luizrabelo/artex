@@ -26,11 +26,12 @@ type Scheduler struct {
 }
 
 const (
-	schedKeyLastFinding    = "last_finding_id"    // watermark: max finding node id fired for
-	schedKeyFiredGoals     = "fired_goals"        // JSON array of goal node ids already fired
-	schedKeyLastTimeout    = "last_timeout_id"    // watermark: max task id fired for task timeout
-	schedKeyLastToolCall   = "last_toolcall_id"   // watermark: max activity id fired for tool call
-	schedKeyLastTaskCreate = "last_taskcreate_id" // watermark: max task id fired for task create
+	schedKeyLastFinding    = "last_finding_id"     // watermark: max finding node id fired for
+	schedKeyFiredGoals     = "fired_goals"         // JSON array of goal node ids already fired
+	schedKeyLastTimeout    = "last_timeout_id"     // legacy watermark: max task id fired for task timeout (migration source only)
+	schedKeyTimeoutCursor  = "last_timeout_cursor" // watermark: "<unixnano>:<taskID>" of the last fired task timeout by (event time, id)
+	schedKeyLastToolCall   = "last_toolcall_id"    // watermark: max activity id fired for tool call
+	schedKeyLastTaskCreate = "last_taskcreate_id"  // watermark: max task id fired for task create
 )
 
 func newScheduler(s *Server) *Scheduler {
@@ -79,17 +80,10 @@ func (sc *Scheduler) init() {
 		}
 		sc.saveFiredGoalSet(set)
 	}
-	if sc.mustState(schedKeyLastTimeout) == "" {
-		var maxID int64
-		if evs, err := sc.pg.TimedOutTasksSince(0); err == nil {
-			for _, e := range evs {
-				if e.NodeID > maxID {
-					maxID = e.NodeID
-				}
-			}
-		}
-		_ = sc.pg.SetSchedState(schedKeyLastTimeout, strconv.FormatInt(maxID, 10))
-	}
+	// Task-timeout watermark is a (time, id) cursor. timeoutCursor migrates
+	// the legacy id-only watermark once and seeds the cursor at the last
+	// already-timed-out task so a fresh install does not replay history.
+	_ = sc.timeoutCursor()
 	if sc.mustState(schedKeyLastToolCall) == "" {
 		var maxID int64
 		if evs, err := sc.pg.NewToolCallsSince(0); err == nil {
@@ -217,7 +211,10 @@ func (sc *Scheduler) fireGoals(triggers []*db.AgentTrigger) {
 }
 
 // fireTaskTimeouts fires on_task_timeout triggers for tasks that newly reached
-// status='timeout' above the persisted watermark (task id → no double-fire).
+// status='timeout' after the persisted (event time, task id) cursor. Ordering
+// and expiry are decided by each task's own timeout time (completed_at); the
+// task id only breaks same-timestamp ties, so a low-id task timing out late
+// fires even after a high-id task timed out earlier.
 func (sc *Scheduler) fireTaskTimeouts(triggers []*db.AgentTrigger) {
 	var want []*db.AgentTrigger
 	for _, tr := range triggers {
@@ -225,17 +222,13 @@ func (sc *Scheduler) fireTaskTimeouts(triggers []*db.AgentTrigger) {
 			want = append(want, tr)
 		}
 	}
-	last, _ := strconv.ParseInt(sc.mustState(schedKeyLastTimeout), 10, 64)
-	events, err := sc.pg.TimedOutTasksSince(last)
+	cursor := sc.timeoutCursor()
+	events, err := sc.pg.TimedOutTasksSinceCursor(cursor)
 	if err != nil || len(events) == 0 {
 		return
 	}
-	// Advance the watermark even with no active trigger — see fireFindings.
-	maxID := last
+	// Advance the cursor even with no active trigger — see fireFindings.
 	for _, e := range events {
-		if e.NodeID > maxID {
-			maxID = e.NodeID
-		}
 		if len(want) == 0 {
 			continue
 		}
@@ -244,7 +237,85 @@ func (sc *Scheduler) fireTaskTimeouts(triggers []*db.AgentTrigger) {
 			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("Timeout trigger · task#%d", e.TaskID), tr.TaskTimeoutMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
 	}
-	_ = sc.pg.SetSchedState(schedKeyLastTimeout, strconv.FormatInt(maxID, 10))
+	next := timeoutCursorAfter(events, cursor)
+	_ = sc.pg.SetSchedState(schedKeyTimeoutCursor, formatTimeoutCursor(next))
+	// Keep the legacy id watermark monotonic for any older binary reading it.
+	legacy, _ := strconv.ParseInt(sc.mustState(schedKeyLastTimeout), 10, 64)
+	for _, e := range events {
+		if e.TaskID > legacy {
+			legacy = e.TaskID
+		}
+	}
+	_ = sc.pg.SetSchedState(schedKeyLastTimeout, strconv.FormatInt(legacy, 10))
+}
+
+func formatTimeoutCursor(c db.TaskEventCursor) string {
+	return strconv.FormatInt(c.At.UnixNano(), 10) + ":" + strconv.FormatInt(c.ID, 10)
+}
+
+func parseTimeoutCursor(raw string) (db.TaskEventCursor, bool) {
+	at, id, ok := strings.Cut(strings.TrimSpace(raw), ":")
+	if !ok {
+		return db.TaskEventCursor{}, false
+	}
+	nano, err := strconv.ParseInt(at, 10, 64)
+	if err != nil {
+		return db.TaskEventCursor{}, false
+	}
+	taskID, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return db.TaskEventCursor{}, false
+	}
+	return db.TaskEventCursor{At: time.Unix(0, nano).UTC(), ID: taskID}, true
+}
+
+// timeoutCursorAfter returns the greatest (OccurredAt, TaskID) tuple among the
+// events and the current cursor — time first, id only as the tie-breaker.
+func timeoutCursorAfter(events []db.TaskEvent, current db.TaskEventCursor) db.TaskEventCursor {
+	best := current
+	for _, e := range events {
+		if e.OccurredAt.After(best.At) || (e.OccurredAt.Equal(best.At) && e.TaskID > best.ID) {
+			best = db.TaskEventCursor{At: e.OccurredAt, ID: e.TaskID}
+		}
+	}
+	return best
+}
+
+// timeoutCursor loads the persisted task-timeout cursor, migrating the legacy
+// id-only watermark on first use: the cursor is set to the legacy task's own
+// (time, id) tuple when it still exists, so low-id tasks that timed out after
+// it are recovered instead of staying skipped. A fresh install seeds at the
+// newest existing timeout (no historical replay); a legacy id whose task is
+// gone seeds at now.
+func (sc *Scheduler) timeoutCursor() db.TaskEventCursor {
+	if sc.pg == nil {
+		return db.TaskEventCursor{At: time.Now().UTC()}
+	}
+	if cursor, ok := parseTimeoutCursor(sc.mustState(schedKeyTimeoutCursor)); ok {
+		return cursor
+	}
+	events, err := sc.pg.TimedOutTasksSinceCursor(db.TaskEventCursor{})
+	if err != nil {
+		return db.TaskEventCursor{At: time.Now().UTC()}
+	}
+	legacyID, _ := strconv.ParseInt(sc.mustState(schedKeyLastTimeout), 10, 64)
+	cursor := db.TaskEventCursor{At: time.Now().UTC()}
+	if legacyID <= 0 {
+		// Fresh install: consume everything already timed out.
+		cursor = timeoutCursorAfter(events, db.TaskEventCursor{At: time.Time{}.UTC()})
+		if cursor.ID == 0 && cursor.At.IsZero() {
+			cursor = db.TaskEventCursor{At: time.Now().UTC()}
+		}
+	} else {
+		for _, e := range events {
+			if e.TaskID == legacyID {
+				cursor = db.TaskEventCursor{At: e.OccurredAt, ID: e.TaskID}
+				break
+			}
+		}
+	}
+	_ = sc.pg.SetSchedState(schedKeyTimeoutCursor, formatTimeoutCursor(cursor))
+	return cursor
 }
 
 // fireTaskCreates fires on_task_create triggers for tasks newly created above the
