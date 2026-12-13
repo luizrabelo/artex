@@ -4,6 +4,13 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.18] - 2026-12-13
+
+### govulncheck becomes a blocking CI gate
+
+- **Go toolchain patch bump 1.26.11 → 1.26.12** (`go.mod`): the five reachable standard-library findings govulncheck had been reporting against 1.26.11 (`GO-2026-7037`, `GO-2026-7039`, `GO-2026-7049`, `GO-2026-7051`, `GO-2026-7052` — four in `net/http`, one in `mime/multipart`) are fixed in 1.26.12. No third-party module findings affected called code.
+- **CI (`govulncheck` job) is no longer informational**: `continue-on-error` removed, so a reachable vulnerability now fails the workflow instead of only showing as a red-but-ignored check. The job stays on the floating `1.26` setup-go line (new security patches arrive automatically), with the `go.mod` patch floor kept at a level the current vulnerability database covers — bump that floor first when a finding appears.
+
 ## [0.4.17] - 2026-12-13
 
 ### MCP server endpoint for external agents (`/mcp`)

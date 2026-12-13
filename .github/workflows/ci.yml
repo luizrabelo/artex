@@ -39,11 +39,9 @@ jobs:
 
   govulncheck:
     runs-on: ubuntu-latest
-    # Informational for now: reachable stdlib findings depend on the exact
-    # toolchain patch installed on the runner. Module vulnerabilities are
-    # still surfaced in the log; drop continue-on-error once the installed
-    # patch level covers the fixed releases.
-    continue-on-error: true
+    # Blocking gate: the go directive in go.mod is kept at a patch level
+    # whose stdlib is covered by the current vulnerability database, so a
+    # red job here means a real finding to fix (bump the patch first).
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
