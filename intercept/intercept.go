@@ -325,8 +325,14 @@ const (
 
 // Judge default values.
 const (
-	defaultJudgeTimeoutSecs      = 15
-	defaultJudgeFailAction       = "allow"
+	defaultJudgeTimeoutSecs = 15
+	// Fail-closed by default: a judge infrastructure failure (profile
+	// unavailable, provider error, timeout, unparseable verdict) must never
+	// be silently converted into an approval. The previous "allow" default
+	// let exactly the calls the judge exists to review sail through whenever
+	// the reviewer was unreachable. An operator who wants fail-open sets
+	// llm_judge_fail_action=allow explicitly.
+	defaultJudgeFailAction       = "deny"
 	defaultJudgeAskTimeoutSecs   = 300
 	defaultJudgeAskTimeoutAction = "deny"
 )
