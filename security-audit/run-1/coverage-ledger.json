@@ -1,0 +1,4020 @@
+[
+  {
+    "coverage_id": ".github%2Fworkflows%2Frelease.yml%23release%20pipeline::install.sh%23installer::infra::ATTACK-CLASSES.md%23Chained%20vulnerabilities%20and%20trust%20boundaries",
+    "canonical_refs": {
+      "surface": ".github/workflows/release.yml#release pipeline",
+      "boundary": "install.sh#installer",
+      "subsystem": "infra",
+      "attack_class": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries"
+    },
+    "surface": ".github/workflows/release.yml#release pipeline",
+    "boundary": "install.sh#installer",
+    "subsystem": "infra",
+    "attack_class": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries",
+    "starting_paths": [
+      ".github/workflows/release.yml",
+      "Dockerfile",
+      "docker-compose.yml",
+      "install.sh",
+      "update.sh",
+      "build.sh"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries",
+    "selected_companion_blocks": [
+      "SUPPLY-CHAIN-AND-RELEASE.md#CI and automation attack classes",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Dependency and build-input attack classes",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Universal moves",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-infra",
+    "reviewed_paths": [
+      ".github/workflows/release.yml",
+      "build.sh",
+      "Dockerfile",
+      "docker-compose.yml",
+      "install.sh",
+      "update.sh",
+      "start.sh"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          ".github/workflows/release.yml"
+        ],
+        "invariant": "Sem contents:write global; actions imutáveis por SHA",
+        "method": "source",
+        "result": "Falha potencial: permissions global (linha 7), actions por tag, DOCKERHUB_TOKEN no job (candidato).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          ".github/workflows/release.yml",
+          "build.sh"
+        ],
+        "invariant": "npm ci frozen; artefato jusante ligado por digest",
+        "method": "source",
+        "result": "npm ci presente (release.yml:20) mas handoff por nome sem digest (artefato-linux = candidato).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          "Dockerfile",
+          "docker-compose.yml"
+        ],
+        "invariant": "Inputs baixados pinados por versão/digest",
+        "method": "source",
+        "result": "Base por tag (Dockerfile:13) e curl|bash NodeSource (22) antes do pin (23).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          "install.sh",
+          "update.sh"
+        ],
+        "invariant": "Script remoto/valores não viram código/JSON sem digest/escape",
+        "method": "source",
+        "result": "get.docker.com SHA só exibido (install.sh:30-37); heredoc cru (95-101); update.sh:35 sem escape.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          "start.sh"
+        ],
+        "invariant": "Supervisor reinicia com backoff sem loop infinito silencioso",
+        "method": "source",
+        "result": "Backoff presente (start.sh:37-77) sem teto/alerta = hardening.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "release-actions-por-tag-permissao-global",
+      "dockerfile-curl-bash-nodesource-sem-pin",
+      "artefato-linux-sem-binding-digest-docker",
+      "imagem-latest-tag-mutavel-sem-digest",
+      "install-docker-script-remoto-sem-digest",
+      "install-heredoc-json-cru-config",
+      "H2",
+      "H3",
+      "H5",
+      "H6",
+      "H7",
+      "H11"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "agent%2Fprovider.go%23LLM%20profiles%20and%20keys::agent%2Fprovider.go%23ConfigFrom::agent%2Bserver::ATTACK-CLASSES.md%23Cryptography%20and%20secrets::llm-credentials",
+    "canonical_refs": {
+      "surface": "agent/provider.go#LLM profiles and keys",
+      "boundary": "agent/provider.go#ConfigFrom",
+      "subsystem": "agent+server",
+      "attack_class": "ATTACK-CLASSES.md#Cryptography and secrets",
+      "lifecycle": "llm-credentials"
+    },
+    "surface": "agent/provider.go#LLM profiles and keys",
+    "boundary": "agent/provider.go#ConfigFrom",
+    "subsystem": "agent+server",
+    "attack_class": "ATTACK-CLASSES.md#Cryptography and secrets",
+    "starting_paths": [
+      "agent/provider.go",
+      "db/config.go",
+      "server/server_mgmt.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Cryptography and secrets",
+    "selected_companion_blocks": [
+      "AI-AND-LLM.md#Output and disclosure attack classes",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-notifyllm",
+    "reviewed_paths": [
+      "db/config.go",
+      "server/dto.go",
+      "server/server_mgmt.go",
+      "server/server.go",
+      "agent/provider.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-notifyllm",
+        "reviewed_paths": [
+          "db/config.go",
+          "server/dto.go",
+          "server/server_mgmt.go"
+        ],
+        "invariant": "APIKey nunca serializada; só hint",
+        "method": "source",
+        "result": "Válido p/ leitura: json:- (config.go:21), DTO sem chave (dto.go:587-624); candidatos são envio/base_url, proxy DTO e plaintext.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-notifyllm",
+        "reviewed_paths": [
+          "server/server.go",
+          "agent/provider.go"
+        ],
+        "invariant": "Sem mistura silenciosa chave de uma fonte com endpoint de outra",
+        "method": "source",
+        "result": "Candidato: arranque ok, mas testLLM/pgListModels combinam chave do perfil com base_url do request (server.go:1414).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-notifyllm",
+        "reviewed_paths": [
+          "agent/provider.go",
+          "db/config.go"
+        ],
+        "invariant": "SessionHeaderKey só session id corrente",
+        "method": "source",
+        "result": "Coberto: só SessionID do contexto (provider.go:350-357).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "llm-stored-key-arbitrary-base-url",
+      "llm-proxy-credential-dto-leak",
+      "llm-api-key-plaintext-at-rest"
+    ],
+    "unresolved": [],
+    "lifecycle": "llm-credentials"
+  },
+  {
+    "coverage_id": "agent%2Ftools.go%23agent%20context%20assembly::agent%2Ftools.go%23graph%20overview%20blackboard::agent::ATTACK-CLASSES.md%23Chained%20vulnerabilities%20and%20trust%20boundaries",
+    "canonical_refs": {
+      "surface": "agent/tools.go#agent context assembly",
+      "boundary": "agent/tools.go#graph overview blackboard",
+      "subsystem": "agent",
+      "attack_class": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries"
+    },
+    "surface": "agent/tools.go#agent context assembly",
+    "boundary": "agent/tools.go#graph overview blackboard",
+    "subsystem": "agent",
+    "attack_class": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries",
+    "starting_paths": [
+      "agent/tools.go",
+      "agent/capture.go",
+      "server/chat_mentions.go",
+      "server/conversations.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries",
+    "selected_companion_blocks": [
+      "AI-AND-LLM.md#Context, retrieval, and memory attack classes",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-upctx",
+    "reviewed_paths": [
+      "agent/tools.go",
+      "agent/worker.go",
+      "agent/planner.go",
+      "traffic/traffic.go",
+      "agent/capture.go",
+      "server/engine.go",
+      "agent/compaction.go",
+      "server/chat_mentions.go",
+      "server/conversations.go",
+      "agent/chat.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-upctx",
+        "reviewed_paths": [
+          "agent/tools.go",
+          "agent/worker.go",
+          "agent/planner.go"
+        ],
+        "invariant": "Texto de alvo persistido carrega proveniência ao entrar em outro agente",
+        "method": "source",
+        "result": "Violada como hipótese: record_fact/overview verbatim sem rótulo (tools.go:482,1399; planner.go:384; worker.go:338).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-upctx",
+        "reviewed_paths": [
+          "agent/tools.go"
+        ],
+        "invariant": "Blackboard cross-task limita e sinaliza truncamento sem virar confiança",
+        "method": "source",
+        "result": "Caps presentes (48000 runes total, inherited=true) mas sem marca de dado não-confiável (tools.go:560-601).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-upctx",
+        "reviewed_paths": [
+          "traffic/traffic.go",
+          "agent/capture.go",
+          "agent/tools.go"
+        ],
+        "invariant": "Tool result recapturado mantém teto e proveniência",
+        "method": "source",
+        "result": "Parcial: traffic_get clipado, mas get_worker_output/node_detail sem teto equivalente (tools.go:1020,1800-1904).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-upctx",
+        "reviewed_paths": [
+          "agent/planner.go",
+          "agent/tools.go",
+          "server/engine.go"
+        ],
+        "invariant": "Conclusão/steering entre modelos não eleva dado a instrução",
+        "method": "source",
+        "result": "Violada como hipótese: conclusão sob read first (planner.go:207), steer como follow this instruction (engine.go:590-594).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-upctx",
+        "reviewed_paths": [
+          "agent/compaction.go",
+          "agent/tools.go"
+        ],
+        "invariant": "Digest LLM preserva proveniência",
+        "method": "source",
+        "result": "Violada como hipótese: fold persiste body sem rótulo (compaction.go:280,519), volta em cold_digests (tools.go:510).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-upctx",
+        "reviewed_paths": [
+          "server/chat_mentions.go",
+          "server/conversations.go",
+          "agent/chat.go"
+        ],
+        "invariant": "Mention separa registro de instrução estruturalmente",
+        "method": "source",
+        "result": "Mitigação só textual: disclaimer no mesmo papel user (chat_mentions.go:111), caps 384KiB/16000 runes.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-upctx-target-traffic-to-blackboard-to-planner-worker-tools",
+      "h-upctx-compaction-digest-launders-target-text-into-overview",
+      "h-upctx-worker-conclusion-trigger-steer-elevates-tool-output-to-instruction",
+      "h-upctx-mention-snapshot-user-role-disclaimer-only"
+    ],
+    "unresolved": [
+      "Modelos resumirem texto de alvo depende de provedor",
+      "Bindings/guard e relações entre tarefas são implantação",
+      "Compactação da norma fora do repo"
+    ]
+  },
+  {
+    "coverage_id": "agent%2Ftools_insert.go%23add_task_scope%20tool::db%2Ftask_scope.go%23AddAgentScope::agent%2Bdb::ATTACK-CLASSES.md%23Access%20control::task-scope",
+    "canonical_refs": {
+      "surface": "agent/tools_insert.go#add_task_scope tool",
+      "boundary": "db/task_scope.go#AddAgentScope",
+      "subsystem": "agent+db",
+      "attack_class": "ATTACK-CLASSES.md#Access control",
+      "lifecycle": "task-scope"
+    },
+    "surface": "agent/tools_insert.go#add_task_scope tool",
+    "boundary": "db/task_scope.go#AddAgentScope",
+    "subsystem": "agent+db",
+    "attack_class": "ATTACK-CLASSES.md#Access control",
+    "starting_paths": [
+      "agent/tools_insert.go",
+      "db/task_scope.go",
+      "db/task_assets_context.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Tenant and object-isolation attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-scope",
+    "reviewed_paths": [
+      "agent/tools_insert.go",
+      "agent/tools.go",
+      "db/task_scope.go",
+      "db/company_scope.go",
+      "db/task_assets_context.go",
+      "agent/worker.go",
+      "server/server.go",
+      "db/task_assets.go",
+      "db/tasks.go",
+      "server/orchestration.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-scope",
+        "reviewed_paths": [
+          "agent/tools_insert.go",
+          "agent/tools.go",
+          "db/task_scope.go"
+        ],
+        "invariant": "Agente não alarga a própria fronteira de tarefa sem confirmação do operador",
+        "method": "source",
+        "result": "Candidato: writeTool Allowed (tools.go:296), handler só exige taskID>0, reason texto livre (tools_insert.go:436-486).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-scope",
+        "reviewed_paths": [
+          "db/task_scope.go",
+          "db/company_scope.go",
+          "db/task_assets_context.go"
+        ],
+        "invariant": "CIDR de tarefa respeita piso de largura equivalente ao company_scope",
+        "method": "source",
+        "result": "Candidato: ramo ip/cidr só ParseCIDR válido (task_scope.go:196-203), inclusive /0, vs piso /16//32 (company_scope.go:229).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-scope",
+        "reviewed_paths": [
+          "agent/tools_insert.go",
+          "db/task_scope.go",
+          "agent/worker.go"
+        ],
+        "invariant": "Auto-scope não transforma asserção do worker em autorização para a raiz inteira",
+        "method": "source",
+        "result": "Candidato: insert_assets chama AddAutoScope por item (tools_insert.go:359); root_domain grava escopo inteiro (task_scope.go:112).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-scope",
+        "reviewed_paths": [
+          "db/task_scope.go",
+          "agent/tools.go",
+          "agent/worker.go",
+          "server/server.go"
+        ],
+        "invariant": "coverage_enabled=false e erro não reabrem acumulação de escopo",
+        "method": "source",
+        "result": "Candidato: CoverageEnabled true em erro (task_scope.go:291); só list_untested respeita flag.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-scope",
+        "reviewed_paths": [
+          "db/task_scope.go",
+          "db/task_assets_context.go",
+          "db/task_assets.go"
+        ],
+        "invariant": "Todo kind persistido tem ramo nos predicados de pertinência",
+        "method": "source",
+        "result": "Candidato de subinclusão: keyword persistido sem ramo em nenhuma CTE (task_assets_context.go:78).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-scope",
+        "reviewed_paths": [
+          "db/task_assets_context.go",
+          "db/tasks.go",
+          "server/orchestration.go"
+        ],
+        "invariant": "Herança cross-task restrita ao escopo declarado das fontes",
+        "method": "source",
+        "result": "Parcial/candidato: CTE não-recursiva, mas une escopos e assets ancorados independentemente do task_scope da fonte.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-scope-agent-task-scope-cidr-no-width-floor",
+      "h-scope-agent-self-widens-task-scope-without-operator-confirmation",
+      "h-scope-worker-insert-assets-auto-scope-expands-to-root-domain",
+      "h-scope-coverage-enabled-error-fail-open-reopens-scope-accumulation",
+      "h-scope-task-scope-keyword-persisted-without-predicate",
+      "h-scope-direct-source-tasks-union-anchored-assets-beyond-source-scope"
+    ],
+    "unresolved": [],
+    "lifecycle": "task-scope"
+  },
+  {
+    "coverage_id": "config%2Fconfig.go%23config%20and%20DSN%20loading::config%2Fconfig.go%23Load::config::ATTACK-CLASSES.md%23Cryptography%20and%20secrets",
+    "canonical_refs": {
+      "surface": "config/config.go#config and DSN loading",
+      "boundary": "config/config.go#Load",
+      "subsystem": "config",
+      "attack_class": "ATTACK-CLASSES.md#Cryptography and secrets"
+    },
+    "surface": "config/config.go#config and DSN loading",
+    "boundary": "config/config.go#Load",
+    "subsystem": "config",
+    "attack_class": "ATTACK-CLASSES.md#Cryptography and secrets",
+    "starting_paths": [
+      "config/config.go",
+      "cmd/artex/main.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Cryptography and secrets",
+    "selected_companion_blocks": [
+      "SUPPLY-CHAIN-AND-RELEASE.md#Dependency and build-input attack classes",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Universal moves",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-infra",
+    "reviewed_paths": [
+      "config/config.go",
+      "cmd/artex/main.go",
+      "db/db.go",
+      "docker-compose.yml"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          "config/config.go"
+        ],
+        "invariant": "DSN não cai silenciosamente para sslmode=disable fora de loopback",
+        "method": "source",
+        "result": "Falha potencial: default disable (config.go:160-162), verbatim sem enforcement (138-145); compose idem.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          "config/config.go",
+          "cmd/artex/main.go"
+        ],
+        "invariant": "Config inválido não troca DB/skill_dir sem erro visível",
+        "method": "source",
+        "result": "Load descarta erro (config.go:104-109); SkillDir cai p/ padrão silencioso (120-125); DSN falha alto (148).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          "config/config.go"
+        ],
+        "invariant": "config do CWD não precede config do binário sem sinalização",
+        "method": "source",
+        "result": "CWD antes do exe (config.go:89-96); MkdirAll 0755 (125) = candidato config-cwd.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          "config/config.go",
+          "db/db.go"
+        ],
+        "invariant": "Senha DSN nunca em erro/log",
+        "method": "source",
+        "result": "Redact devolve bruta em erro de parse (config.go:182-184); exposta em db.go:154 = candidato.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          "cmd/artex/main.go",
+          "docker-compose.yml"
+        ],
+        "invariant": "Env vazia não reabilita auto-install não pinado",
+        "method": "source",
+        "result": "LookupEnv presença (main.go:67-68) preserva auto-install se vazio; compose :-1 mitiga.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "dsn-sslmode-disable-default-sem-enforcement",
+      "config-cwd-load-silencioso-skilldir",
+      "redact-dsn-bruto-erro-parse",
+      "norma-ripgrep-env-vazio-auto-install"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "db%2Fasset_dsl.go%23asset%20DSL%20and%20dynamic%20SQL::db%2Fasset_dsl.go%23WHERE%20builder::db::ATTACK-CLASSES.md%23Injection",
+    "canonical_refs": {
+      "surface": "db/asset_dsl.go#asset DSL and dynamic SQL",
+      "boundary": "db/asset_dsl.go#WHERE builder",
+      "subsystem": "db",
+      "attack_class": "ATTACK-CLASSES.md#Injection"
+    },
+    "surface": "db/asset_dsl.go#asset DSL and dynamic SQL",
+    "boundary": "db/asset_dsl.go#WHERE builder",
+    "subsystem": "db",
+    "attack_class": "ATTACK-CLASSES.md#Injection",
+    "starting_paths": [
+      "db/asset_dsl.go",
+      "traffic/traffic.go",
+      "db/db.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Tenant and object-isolation attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-db",
+    "reviewed_paths": [
+      "db/asset_dsl.go",
+      "server/assets.go",
+      "agent/tools_insert.go",
+      "db/task_assets_context.go",
+      "traffic/traffic.go",
+      "traffic/archive.go",
+      "traffic/evidence.go",
+      "db/assets.go",
+      "db/findings.go",
+      "db/exploration.go",
+      "db/intercept.go",
+      "db/commands.go",
+      "db/notification.go",
+      "db/notification_delivery.go",
+      "db/chat_mentions.go",
+      "db/digest.go",
+      "db/finding_traffic.go",
+      "db/finding_assets.go",
+      "db/task_scope.go",
+      "db/task_archives.go",
+      "db/db.go",
+      "config/config.go",
+      "server/manager.go",
+      "server/sync_scopesentry.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-db",
+        "reviewed_paths": [
+          "db/asset_dsl.go",
+          "server/assets.go",
+          "agent/tools_insert.go"
+        ],
+        "invariant": "DSL: campo/coluna/operador do usuário nunca entram no SQL; valores bindados",
+        "method": "source",
+        "result": "Coberto: mapas fixos de campos (asset_dsl.go:30-61), operadores validados (339-376), valores via next() $N (266-269).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-db",
+        "reviewed_paths": [
+          "db/asset_dsl.go",
+          "db/task_assets_context.go"
+        ],
+        "invariant": "QueryDSL/InScope: typ/task/limit bindados, ORDER BY fixo, escopo fora do DSL",
+        "method": "source",
+        "result": "Coberto: ORDER BY literal + LIMIT bindado (492-534); escopo AND id IN target fora do DSL (573-587).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-db",
+        "reviewed_paths": [
+          "traffic/traffic.go"
+        ],
+        "invariant": "traffic sort/order só por whitelist; filtros bindados",
+        "method": "source",
+        "result": "Coberto: sortColumns whitelist (834,918-929), filtros ? (876-892); LIKE sem escape de curingas = hardening.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-db",
+        "reviewed_paths": [
+          "traffic/traffic.go",
+          "traffic/archive.go",
+          "traffic/evidence.go"
+        ],
+        "invariant": "FTS/delete/placeholders só frase literal ou constantes internas",
+        "method": "source",
+        "result": "Coberto: ftsQuote bindado (799-810), deleteWhere só chamadores internos (1182-1210).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-db",
+        "reviewed_paths": [
+          "db/assets.go",
+          "db/findings.go",
+          "db/exploration.go",
+          "db/intercept.go",
+          "db/commands.go",
+          "db/notification.go",
+          "db/notification_delivery.go",
+          "db/chat_mentions.go",
+          "db/digest.go",
+          "db/finding_traffic.go",
+          "db/finding_assets.go",
+          "db/task_scope.go",
+          "db/task_assets_context.go",
+          "db/task_archives.go"
+        ],
+        "invariant": "Inventário db/: placeholders por índice, builders só constantes",
+        "method": "source",
+        "result": "Coberto: ids int64 bindados em todos os sites inventariados; json_populate é unidade archive separada.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-db",
+        "reviewed_paths": [
+          "db/db.go",
+          "config/config.go",
+          "server/manager.go"
+        ],
+        "invariant": "Identificador dinâmico usa quote_ident/whitelist",
+        "method": "source",
+        "result": "FALHA POTENCIAL: CREATE DATABASE concatena dbName sem escape (db.go:126) vs SELECT bindado (124); origem é config de implantação.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-db",
+        "reviewed_paths": [
+          "db/assets.go",
+          "agent/tools_insert.go",
+          "server/sync_scopesentry.go",
+          "server/assets.go"
+        ],
+        "invariant": "Literal text[] escapa barra invertida e aspas",
+        "method": "source",
+        "result": "FALHA POTENCIAL: marshalStringArray só escapa aspas (assets.go:222) vs irmão JSONB escapa barra (209-210); bindado como ::text[] (747).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-db",
+        "reviewed_paths": [
+          "db/asset_dsl.go",
+          "db/findings.go",
+          "db/chat_mentions.go",
+          "db/commands.go",
+          "db/exploration.go",
+          "db/task_archives.go",
+          "traffic/traffic.go"
+        ],
+        "invariant": "Termos LIKE tratados como literais",
+        "method": "source",
+        "result": "Parcial: findings/chat_mentions escapam (findings.go:218); demais apenas bindam — hardening, sem breakout.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "db-create-database-dbname-quote-injection",
+      "db-marshalstringarray-backslash-array-literal"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "db%2Fcompany_scope.go%23company%20scope%20rules::db%2Fcompany_scope.go%23scope%20classification::db::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "db/company_scope.go#company scope rules",
+      "boundary": "db/company_scope.go#scope classification",
+      "subsystem": "db",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "db/company_scope.go#company scope rules",
+    "boundary": "db/company_scope.go#scope classification",
+    "subsystem": "db",
+    "attack_class": "ATTACK-CLASSES.md#Access control",
+    "starting_paths": [
+      "db/company_scope.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Tenant and object-isolation attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-scope",
+    "reviewed_paths": [
+      "db/company_scope.go",
+      "db/companies.go",
+      "db/nkey.go",
+      "db/assets.go",
+      "agent/tools_insert.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-scope",
+        "reviewed_paths": [
+          "db/company_scope.go",
+          "db/companies.go"
+        ],
+        "invariant": "Pisos CIDR IPv4 >=/16 e IPv6 >=/32 em qualquer representação",
+        "method": "source",
+        "result": "Piso direto presente; candidato: IPv4-mapped IPv6 /96 escapa por bits==128 (company_scope.go:225-235).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-scope",
+        "reviewed_paths": [
+          "db/company_scope.go"
+        ],
+        "invariant": "Bare TLD/sufixo público não vira regra de empresa",
+        "method": "source",
+        "result": "ICANN rejeitado; candidato menor: sufixo privado (github.io) aceito por exigir icann=true (company_scope.go:268).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-scope",
+        "reviewed_paths": [
+          "db/company_scope.go",
+          "db/nkey.go",
+          "db/assets.go"
+        ],
+        "invariant": "Caso/trailing dot/IDNA/IP literal canonicalizados igual em regra e asset",
+        "method": "source",
+        "result": "Caso/dot ok; candidato: regra usa IDNA Lookup, assets DomainKey sem IDNA (nkey.go:17) — divergência U-label/fullwidth.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-scope",
+        "reviewed_paths": [
+          "db/companies.go",
+          "db/company_scope.go",
+          "agent/tools_insert.go"
+        ],
+        "invariant": "Recompute respeita precedência e não permite ao agente reivindicar assets de outra empresa",
+        "method": "source",
+        "result": "Precedência domain>rede>ICP ok; candidato: planner/auto criam empresa por nome e disparam recompute global (tools_insert.go:410, companies.go:370).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-scope-agent-company-scope-global-recompute-reattribution",
+      "h-scope-company-scope-ipv4-mapped-ipv6-cidr-bypasses-v4-floor",
+      "h-scope-company-scope-private-public-suffix-as-domain",
+      "h-scope-company-scope-idna-normalization-diverges-from-asset-domainkey"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "enrich%2Fenrich.go%23asset%20enrichment%20probes::enrich%2Fenrich.go%23HTTP%20probe%20client::enrich::ATTACK-CLASSES.md%23Cryptography%20and%20secrets",
+    "canonical_refs": {
+      "surface": "enrich/enrich.go#asset enrichment probes",
+      "boundary": "enrich/enrich.go#HTTP probe client",
+      "subsystem": "enrich",
+      "attack_class": "ATTACK-CLASSES.md#Cryptography and secrets"
+    },
+    "surface": "enrich/enrich.go#asset enrichment probes",
+    "boundary": "enrich/enrich.go#HTTP probe client",
+    "subsystem": "enrich",
+    "attack_class": "ATTACK-CLASSES.md#Cryptography and secrets",
+    "starting_paths": [
+      "enrich/enrich.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Cryptography and secrets",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#HTTP framing and cache attack classes",
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-infra",
+    "reviewed_paths": [
+      "enrich/enrich.go",
+      "agent/tools.go",
+      "agent/worker.go",
+      "server/engine.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          "enrich/enrich.go"
+        ],
+        "invariant": "Destino de probe passa por policy de escopo/esquema/IP/porta",
+        "method": "source",
+        "result": "Falha potencial: sem validação (enrich.go:119-130,184,229); comentário RoE sem gate no arquivo.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          "enrich/enrich.go"
+        ],
+        "invariant": "Skip TLS só atrás do MITM com CA própria",
+        "method": "source",
+        "result": "InsecureSkipVerify:true incondicional (enrich.go:96), direto mantém skip (100-106).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          "enrich/enrich.go"
+        ],
+        "invariant": "Timeout/limite de leitura/sem redirects fora do escopo",
+        "method": "source",
+        "result": "Presentes: 12s, 1MiB LimitReader (239), ErrUseLastResponse (113).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-infra",
+        "reviewed_paths": [
+          "enrich/enrich.go",
+          "agent/tools.go",
+          "agent/worker.go",
+          "server/engine.go"
+        ],
+        "invariant": "Caminho fonte→sink alcançável da inserção de asset",
+        "method": "source",
+        "result": "Bloqueante: nenhum chamador de ProbeSite/ResolveDomain no snapshot.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "enrich-destino-sem-policy-escopo",
+      "enrich-tls-skipverify-modo-direto"
+    ],
+    "unresolved": [
+      "Alcançabilidade no binário implantado não confirmada (sem chamadores no snapshot)"
+    ]
+  },
+  {
+    "coverage_id": "evidence%2Fstore.go%23evidence%20blobs%20export::evidence%2Fstore.go%23content-addressed%20store::evidence%2Bserver::ATTACK-CLASSES.md%23Resource%20and%20file%20handling::evidence-blobs",
+    "canonical_refs": {
+      "surface": "evidence/store.go#evidence blobs export",
+      "boundary": "evidence/store.go#content-addressed store",
+      "subsystem": "evidence+server",
+      "attack_class": "ATTACK-CLASSES.md#Resource and file handling",
+      "lifecycle": "evidence-blobs"
+    },
+    "surface": "evidence/store.go#evidence blobs export",
+    "boundary": "evidence/store.go#content-addressed store",
+    "subsystem": "evidence+server",
+    "attack_class": "ATTACK-CLASSES.md#Resource and file handling",
+    "starting_paths": [
+      "evidence/store.go",
+      "server/finding_traffic.go",
+      "server/finding_traffic_export.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Export, backup, restore, and migration attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Deletion, revocation, and lifecycle attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-trev",
+    "reviewed_paths": [
+      "evidence/store.go",
+      "server/finding_workflow.go",
+      "traffic/evidence.go",
+      "db/finding_traffic.go",
+      "server/finding_traffic.go",
+      "server/finding_traffic_export.go",
+      "server/server.go",
+      "report/findings.go",
+      "agent/runinfo.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-trev",
+        "reviewed_paths": [
+          "evidence/store.go"
+        ],
+        "invariant": "Cópia verifica SHA-256 e length na escrita/abertura/cópia",
+        "method": "source",
+        "result": "Coberto: verifyFile (store.go:46-59), writeBody (78-102), OpenBody (252-266).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-trev",
+        "reviewed_paths": [
+          "evidence/store.go",
+          "server/finding_workflow.go",
+          "traffic/evidence.go",
+          "db/finding_traffic.go"
+        ],
+        "invariant": "Bind aceita apenas tráfego da tarefa/host do finding",
+        "method": "source",
+        "result": "Violada como candidato: refs sem predicado (finding_traffic.go:48-67), cópia durável imune a DeleteAll (evidence.go:29-44).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-trev",
+        "reviewed_paths": [
+          "server/finding_traffic.go",
+          "evidence/store.go"
+        ],
+        "invariant": "Preview/download sem sniffing/injeção além do binding",
+        "method": "source",
+        "result": "Coberto: octet-stream+nosniff+nome fixo (finding_traffic.go:341-347), preview limitado (240-280).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-trev",
+        "reviewed_paths": [
+          "server/finding_traffic_export.go",
+          "server/server.go",
+          "report/findings.go",
+          "evidence/store.go"
+        ],
+        "invariant": "Export ZIP staging privado e validado",
+        "method": "source",
+        "result": "Coberto: MkdirTemp+RemoveAll, ZIP 0600 revalidado CRC (finding_traffic_export.go:92-118).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-trev",
+        "reviewed_paths": [
+          "evidence/store.go",
+          "server/finding_workflow.go",
+          "agent/runinfo.go"
+        ],
+        "invariant": "GC expira snapshots/blobs sem leitura residual",
+        "method": "source",
+        "result": "Parcial: GC 24h (store.go:354-405); acesso com TaskID==0 pula checagem (finding_workflow.go:129-141).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-trev-evidence-bind-any-traffic-id-cross-task-durable-copy",
+      "H10"
+    ],
+    "unresolved": [
+      "agent_traffic_binding e bindings reais não observados (default false)",
+      "Conhecimento de IDs cross-task depende de contexto",
+      "Runs com TaskID==0 não demonstrados por leitura"
+    ],
+    "lifecycle": "evidence-blobs"
+  },
+  {
+    "coverage_id": "guard%2Fguard.go%23PreToolUse%20hook::guard%2Fguard.go%23applyIntercept::guard%2Bintercept::ATTACK-CLASSES.md%23Absent%20and%20uneven%20controls",
+    "canonical_refs": {
+      "surface": "guard/guard.go#PreToolUse hook",
+      "boundary": "guard/guard.go#applyIntercept",
+      "subsystem": "guard+intercept",
+      "attack_class": "ATTACK-CLASSES.md#Absent and uneven controls"
+    },
+    "surface": "guard/guard.go#PreToolUse hook",
+    "boundary": "guard/guard.go#applyIntercept",
+    "subsystem": "guard+intercept",
+    "attack_class": "ATTACK-CLASSES.md#Absent and uneven controls",
+    "starting_paths": [
+      "guard/guard.go",
+      "intercept/intercept.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Absent and uneven controls",
+    "selected_companion_blocks": [
+      "AI-AND-LLM.md#Tool and action attack classes",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-guard",
+    "reviewed_paths": [
+      "guard/guard.go",
+      "intercept/intercept.go",
+      "server/assembly.go",
+      "server/customtool.go",
+      "server/platform_tools.go",
+      "server/orchestration.go",
+      "db/intercept_detail.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-guard",
+        "reviewed_paths": [
+          "guard/guard.go",
+          "intercept/intercept.go"
+        ],
+        "invariant": "Falha/ausência/erro ao decidir deve negar, não permitir",
+        "method": "source",
+        "result": "Violação por desenho: allow em interceptor nil, tool não habilitada, sem match com juiz desligado, erro de load, Action desconhecida (guard.go:83,87,95-98,128); regex inválida pulada (intercept.go:179).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-guard",
+        "reviewed_paths": [
+          "guard/guard.go",
+          "intercept/intercept.go",
+          "server/assembly.go",
+          "server/customtool.go",
+          "server/platform_tools.go",
+          "server/orchestration.go"
+        ],
+        "invariant": "Toda tool com efeito colateral passa pelas mesmas regras/juiz/ask",
+        "method": "source",
+        "result": "Violação: só 8 tools padrão interceptadas; MCP/custom/platform/domínio executam fora de Match/Judge.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-guard",
+        "reviewed_paths": [
+          "guard/guard.go",
+          "intercept/intercept.go",
+          "db/intercept_detail.go"
+        ],
+        "invariant": "Ask resolve exatamente uma vez (decide/timeout/cancelamento)",
+        "method": "source",
+        "result": "Sem bypass por leitura: ResolveIntercept atômico WHERE pending, re-leitura pós-registro, cancelamento nega; resíduo apenas fail-closed em corrida simultânea.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "guard-failopen-on-missing-decision",
+      "guard-uneven-default-tool-coverage",
+      "intercept-pending-orfaos-pos-restart-ainda-decidiveis"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "intercept%2Fintercept.go%23LLM%20judge%20fallback::intercept%2Fintercept.go%23FailAction::intercept::ATTACK-CLASSES.md%23Absent%20and%20uneven%20controls",
+    "canonical_refs": {
+      "surface": "intercept/intercept.go#LLM judge fallback",
+      "boundary": "intercept/intercept.go#FailAction",
+      "subsystem": "intercept",
+      "attack_class": "ATTACK-CLASSES.md#Absent and uneven controls"
+    },
+    "surface": "intercept/intercept.go#LLM judge fallback",
+    "boundary": "intercept/intercept.go#FailAction",
+    "subsystem": "intercept",
+    "attack_class": "ATTACK-CLASSES.md#Absent and uneven controls",
+    "starting_paths": [
+      "intercept/intercept.go",
+      "server/intercept.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Absent and uneven controls",
+    "selected_companion_blocks": [
+      "AI-AND-LLM.md#Tool and action attack classes",
+      "AI-AND-LLM.md#Output and disclosure attack classes",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-guard",
+    "reviewed_paths": [
+      "intercept/intercept.go",
+      "server/intercept.go",
+      "intercept/prompt.go",
+      "intercept/review_context.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-guard",
+        "reviewed_paths": [
+          "intercept/intercept.go",
+          "server/intercept.go",
+          "intercept/prompt.go"
+        ],
+        "invariant": "Erro/timeout/perfil indisponível/veredito inválido do juiz deve negar ou pedir humano",
+        "method": "source",
+        "result": "Violação no padrão: defaultJudgeFailAction=allow (intercept.go:315); erro mapeado para FailAction (intercept.go:459).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-guard",
+        "reviewed_paths": [
+          "intercept/prompt.go"
+        ],
+        "invariant": "Parsing do veredito aceita apenas objeto completo decidido",
+        "method": "source",
+        "result": "Parser estrito confirmado (decision+comment, sem extras/duplicados); resíduo: Rule não validado semanticamente.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-guard",
+        "reviewed_paths": [
+          "intercept/review_context.go",
+          "intercept/prompt.go",
+          "server/intercept.go"
+        ],
+        "invariant": "Arguments controlados pelo alvo não podem redefinir política/veredito; contexto revisado completo",
+        "method": "source",
+        "result": "Defesa apenas em prompt; contexto exclui histórico/tarefa/intent/estado de sessão; default ALLOW se não classificável.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "judge-failaction-default-allow-on-error",
+      "judge-prompt-injection-via-tool-arguments",
+      "judge-current-call-only-context-composition",
+      "judge-reviewer-wired-after-restored-tasks"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "llmrec%2Fllmrec.go%23LLM%20request%20recording::llmrec%2Fllmrec.go%23raw%20capture::llmrec%2Bllmpool::ATTACK-CLASSES.md%23Feature%20abuse%20and%20data%20leakage",
+    "canonical_refs": {
+      "surface": "llmrec/llmrec.go#LLM request recording",
+      "boundary": "llmrec/llmrec.go#raw capture",
+      "subsystem": "llmrec+llmpool",
+      "attack_class": "ATTACK-CLASSES.md#Feature abuse and data leakage"
+    },
+    "surface": "llmrec/llmrec.go#LLM request recording",
+    "boundary": "llmrec/llmrec.go#raw capture",
+    "subsystem": "llmrec+llmpool",
+    "attack_class": "ATTACK-CLASSES.md#Feature abuse and data leakage",
+    "starting_paths": [
+      "llmrec/llmrec.go",
+      "llmpool/pool.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Feature abuse and data leakage",
+    "selected_companion_blocks": [
+      "AI-AND-LLM.md#Output and disclosure attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Derived-data and disclosure attack classes",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-notifyllm",
+    "reviewed_paths": [
+      "llmrec/capture.go",
+      "agent/provider.go",
+      "db/commands.go",
+      "llmpool/pool.go",
+      "llmpool/health.go",
+      "server/commands.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-notifyllm",
+        "reviewed_paths": [
+          "llmrec/capture.go",
+          "agent/provider.go",
+          "db/commands.go"
+        ],
+        "invariant": "Capture raw só corpos, respeitando toggle",
+        "method": "source",
+        "result": "Corpos sem headers (capture.go:56-81); gated llm_record default off (llmrec.go:119-149); retenção = candidato.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-notifyllm",
+        "reviewed_paths": [
+          "llmpool/pool.go",
+          "llmpool/health.go"
+        ],
+        "invariant": "Failover só antes de evento; breaker sem oráculo",
+        "method": "source",
+        "result": "Failover pré-evento (pool.go:73-161); LastError 300 chars sem redação = hardening.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-notifyllm",
+        "reviewed_paths": [
+          "db/commands.go",
+          "server/commands.go"
+        ],
+        "invariant": "Listagem sem corpos; leitura/exclusão existem",
+        "method": "source",
+        "result": "Listagem metadados (commands.go:254-274); Get retorna corpos sob JWT total (328-346); sem TTL localizada.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "llmrec-raw-bodies-retention-exposure",
+      "llmpool-failover-cross-provider-context"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "mcphttp%2Fclient.go%23remote%20MCP%20HTTP%20SSE::mcphttp%2Fclient.go%23Client.Call::mcphttp::ATTACK-CLASSES.md%23Chained%20vulnerabilities%20and%20trust%20boundaries::mcp-session",
+    "canonical_refs": {
+      "surface": "mcphttp/client.go#remote MCP HTTP SSE",
+      "boundary": "mcphttp/client.go#Client.Call",
+      "subsystem": "mcphttp",
+      "attack_class": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries",
+      "lifecycle": "mcp-session"
+    },
+    "surface": "mcphttp/client.go#remote MCP HTTP SSE",
+    "boundary": "mcphttp/client.go#Client.Call",
+    "subsystem": "mcphttp",
+    "attack_class": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries",
+    "starting_paths": [
+      "mcphttp/client.go",
+      "server/mcpdiscover.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries",
+    "selected_companion_blocks": [
+      "PROTOCOLS-RPC-AND-MESSAGING.md#RPC identity and authorization attack classes",
+      "AI-AND-LLM.md#MCP and sub-agent trust classes",
+      "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+      "PROTOCOLS-RPC-AND-MESSAGING.md#Universal moves",
+      "PROTOCOLS-RPC-AND-MESSAGING.md#Validation rules",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-mcp",
+    "reviewed_paths": [
+      "mcphttp/client.go",
+      "server/mcpdiscover.go",
+      "db/config.go",
+      "server/platform_tools.go",
+      "server/assembly.go",
+      "agent/chat.go",
+      "server/sync_scopesentry.go",
+      "db/companies.go",
+      "db/schema.sql"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-mcp",
+        "reviewed_paths": [
+          "mcphttp/client.go"
+        ],
+        "invariant": "Credenciais só à origem configurada; endpoint SSE anunciado validado",
+        "method": "source",
+        "result": "Violada: URL absoluta anunciada aceita sem allowlist (client.go:196-208) e POST com headers (client.go:506-515).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-mcp",
+        "reviewed_paths": [
+          "mcphttp/client.go",
+          "server/mcpdiscover.go",
+          "db/config.go",
+          "server/platform_tools.go"
+        ],
+        "invariant": "Com headers de credencial, TLS verificado",
+        "method": "source",
+        "result": "Violada quando insecure=true: InsecureSkipVerify (client.go:105-106,130-131) enviando headers (client.go:439-440).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-mcp",
+        "reviewed_paths": [
+          "mcphttp/client.go"
+        ],
+        "invariant": "Resposta do peer tem teto de bytes/tempo em todos os parsers",
+        "method": "source",
+        "result": "Violada: ReadString sem limite (client.go:184,214), SSE sem timeout (129), parseSSE sem teto agregado (562), JSON sem LimitReader (475).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-mcp",
+        "reviewed_paths": [
+          "mcphttp/client.go",
+          "db/config.go",
+          "server/assembly.go",
+          "agent/chat.go"
+        ],
+        "invariant": "Descrição/schema remoto pinado e não vira instrução silenciosa",
+        "method": "source",
+        "result": "Sem pinning: descrição verbatim (client.go:258-272), cache sobrescrito (config.go:899-908), ModeBypass.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-mcp",
+        "reviewed_paths": [
+          "mcphttp/client.go",
+          "server/sync_scopesentry.go",
+          "db/companies.go"
+        ],
+        "invariant": "Client.Call não transforma resposta remota em autoridade persistente sem revisão",
+        "method": "source",
+        "result": "Candidato: Call bypass AskUser (client.go:327-333); target remoto vira AddScope (sync_scopesentry.go:380-386).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-mcp",
+        "reviewed_paths": [
+          "mcphttp/client.go"
+        ],
+        "invariant": "Mcp-Session-Id ligado à conexão; correlação confere ID em todos transports",
+        "method": "source",
+        "result": "Parcial: JSON aceita resposta sem conferir ID (client.go:475-478); resíduo hardening.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-mcp",
+        "reviewed_paths": [
+          "mcphttp/client.go",
+          "db/schema.sql",
+          "server/sync_scopesentry.go"
+        ],
+        "invariant": "Identidade de servidor não colidível; headers inválidos rejeitados",
+        "method": "source",
+        "result": "Coberto: name UNIQUE (schema.sql:857); normalizeHeaders rejeita CRLF (client.go:83-92).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-mcp-sse-announced-endpoint-receives-credential-headers",
+      "h-mcp-insecure-true-sends-credentials-over-unverified-tls",
+      "h-mcp-remote-sse-json-parsing-unbounded-memory",
+      "h-mcp-remote-tool-descriptions-unpinned-enter-model-context",
+      "h-mcp-scopesentry-call-bypass-askuser-ingests-remote-scope"
+    ],
+    "unresolved": [
+      "Registros http/sse reais com insecure=true não observados",
+      "Confiança no ScopeSentry por implantação",
+      "Semântica ModeBypass/AskUser da norma v0.4.3 fora do repo"
+    ],
+    "lifecycle": "mcp-session"
+  },
+  {
+    "coverage_id": "notify%2Fhttp.go%23notify%20outbound%20delivery::notify%2Fhttp.go%23dial%20guard::notify::ATTACK-CLASSES.md%23Absent%20and%20uneven%20controls",
+    "canonical_refs": {
+      "surface": "notify/http.go#notify outbound delivery",
+      "boundary": "notify/http.go#dial guard",
+      "subsystem": "notify",
+      "attack_class": "ATTACK-CLASSES.md#Absent and uneven controls"
+    },
+    "surface": "notify/http.go#notify outbound delivery",
+    "boundary": "notify/http.go#dial guard",
+    "subsystem": "notify",
+    "attack_class": "ATTACK-CLASSES.md#Absent and uneven controls",
+    "starting_paths": [
+      "notify/http.go",
+      "notify/webhook.go",
+      "notify/mask.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Absent and uneven controls",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Routing and body-parser agreement attack classes",
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-notifyllm",
+    "reviewed_paths": [
+      "notify/http.go",
+      "notify/webhook.go",
+      "notify/mask.go",
+      "notify/email.go",
+      "server/notify_api.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-notifyllm",
+        "reviewed_paths": [
+          "notify/http.go",
+          "notify/webhook.go",
+          "notify/mask.go"
+        ],
+        "invariant": "Redirect cross-host não carrega credencial da URL; template sem segredos",
+        "method": "source",
+        "result": "CheckRedirect mesmo host ≤5 (http.go:117-125), scheme não comparado (resíduo baixo); template só dados estruturados (webhook.go:60-86,174-200); masking coerente (mask.go:25-64,107-190).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-notifyllm",
+        "reviewed_paths": [
+          "notify/http.go",
+          "notify/email.go",
+          "server/notify_api.go"
+        ],
+        "invariant": "Erros persistidos sem URL/credencial completa",
+        "method": "source",
+        "result": "redactRequestTarget scheme://host (http.go:218-245); snippet 200B em last_error — ver candidato RFC1918.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "notify-rfc1918-ssrf-semi-blind",
+      "notify-proxy-dial-guard-bypass"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "report%2Ffindings.go%23findings%20export%20rendering::report%2Ffindings.go%23FindingsCSV::report%2Bserver::ATTACK-CLASSES.md%23Injection",
+    "canonical_refs": {
+      "surface": "report/findings.go#findings export rendering",
+      "boundary": "report/findings.go#FindingsCSV",
+      "subsystem": "report+server",
+      "attack_class": "ATTACK-CLASSES.md#Injection"
+    },
+    "surface": "report/findings.go#findings export rendering",
+    "boundary": "report/findings.go#FindingsCSV",
+    "subsystem": "report+server",
+    "attack_class": "ATTACK-CLASSES.md#Injection",
+    "starting_paths": [
+      "report/findings.go",
+      "report/report.go",
+      "server/server.go",
+      "server/finding_traffic_export.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Export, backup, restore, and migration attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Deletion, revocation, and lifecycle attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "renderizacao de relatorio sem smart contracts, consenso ou firmware"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "renderizacao de relatorio sem smart contracts, consenso ou firmware"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 2,
+    "status": "candidate",
+    "agent_id": "h-report",
+    "reviewed_paths": [
+      "report/findings.go",
+      "report/report.go",
+      "server/finding_traffic_export.go",
+      "db/findings.go",
+      "server/server.go",
+      "agent/tools.go",
+      "db/finding_traffic.go",
+      "web/src/components/markdown.tsx",
+      "web/src/app/(main)/function/tasks/detail/_tabs/report-tab.tsx"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-report",
+        "reviewed_paths": [
+          "report/findings.go",
+          "report/report.go",
+          "server/finding_traffic_export.go",
+          "db/findings.go"
+        ],
+        "invariant": "Export CSV nao executa como formula na planilha do operador",
+        "method": "source",
+        "result": "CANDIDATO: campos crus ao csv.Writer sem neutralizacao de prefixo (report/findings.go:150-166).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-report",
+        "reviewed_paths": [
+          "server/server.go",
+          "agent/tools.go",
+          "db/finding_traffic.go",
+          "web/src/components/markdown.tsx",
+          "web/src/app/(main)/function/tasks/detail/_tabs/report-tab.tsx"
+        ],
+        "invariant": "Markdown gerado nao permite breakout de fence nem injecao de estrutura via campos de alvo/agente",
+        "method": "source",
+        "result": "CANDIDATOS: fence fixa de 3 backticks (report/report.go:87) e interpolacao crua em headings/listas (report.go:51,84).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "csv-formula-injection-findings-export",
+      "markdown-fence-breakout-poc-evidence",
+      "markdown-structure-injection-unescaped-fields"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "server%2Fassembly.go%23tool%20assembly%20bindings::server%2Fassembly.go%23ToolResolve::server%2Bagent::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "server/assembly.go#tool assembly bindings",
+      "boundary": "server/assembly.go#ToolResolve",
+      "subsystem": "server+agent",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "server/assembly.go#tool assembly bindings",
+    "boundary": "server/assembly.go#ToolResolve",
+    "subsystem": "server+agent",
+    "attack_class": "ATTACK-CLASSES.md#Access control",
+    "starting_paths": [
+      "server/assembly.go",
+      "agent/assembly.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "AI-AND-LLM.md#Tool and action attack classes",
+      "AI-AND-LLM.md#MCP and sub-agent trust classes",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-platform",
+    "reviewed_paths": [
+      "server/assembly.go",
+      "agent/assembly.go",
+      "mcphttp/client.go",
+      "db/db.go",
+      "agent/chat.go",
+      "agent/toolcatalog.go",
+      "agent/deferred.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-platform",
+        "reviewed_paths": [
+          "server/assembly.go",
+          "agent/assembly.go"
+        ],
+        "invariant": "Erro ao ler bindings deve negar/filtrar",
+        "method": "source",
+        "result": "Candidato: ToolResolve retorna tools intocado em erro ListTools (assembly.go:240-244).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-platform",
+        "reviewed_paths": [
+          "server/assembly.go",
+          "mcphttp/client.go",
+          "agent/assembly.go"
+        ],
+        "invariant": "Toda tool executável sujeita a enabled/binding; identidade não colidível",
+        "method": "source",
+        "result": "Candidato: sem linha no DB passa intocado (assembly.go:259-264); nome MCP concatenado sem escape (client.go:35).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-platform",
+        "reviewed_paths": [
+          "server/assembly.go",
+          "db/db.go",
+          "agent/chat.go"
+        ],
+        "invariant": "Desligar família de tools revoga em todos os caminhos",
+        "method": "source",
+        "result": "Candidato menor: shell_* injeta só pela flag interactive_shell (assembly.go:308-321), default-on (db.go:253-260).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-platform",
+        "reviewed_paths": [
+          "server/assembly.go",
+          "agent/toolcatalog.go"
+        ],
+        "invariant": "Tools com linha só aparecem se enabled E ligadas",
+        "method": "source",
+        "result": "Coberto: filtro enabled+bound (assembly.go:265-268), hints idem (292-296).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-platform",
+        "reviewed_paths": [
+          "server/assembly.go",
+          "agent/deferred.go",
+          "agent/chat.go"
+        ],
+        "invariant": "MCP skill-gated indisponível até skill carregar",
+        "method": "source",
+        "result": "Coberto no repositório; resíduo: connectMCP spawna gated já no ToolAugment (assembly.go:86).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-platform-toolresolve-listtools-error-failopen-unfiltered-tools",
+      "h-platform-toolresolve-unknown-name-passthrough-mcp-identity-confusion",
+      "h-platform-interactive-shell-flag-bypasses-tools-table-binding"
+    ],
+    "unresolved": [
+      "Semântica do SDK norma (nomes duplicados, UnlockSet, ModeBypass) fora do repo",
+      "Janela real de falha ListTools não demonstrável por leitura"
+    ]
+  },
+  {
+    "coverage_id": "server%2Fauth.go%23jwt%20issue%20verify%20rotate::server%2Fauth.go%23verifyJWT::server::ATTACK-CLASSES.md%23Cryptography%20and%20secrets::session-token",
+    "canonical_refs": {
+      "surface": "server/auth.go#jwt issue verify rotate",
+      "boundary": "server/auth.go#verifyJWT",
+      "subsystem": "server",
+      "attack_class": "ATTACK-CLASSES.md#Cryptography and secrets",
+      "lifecycle": "session-token"
+    },
+    "surface": "server/auth.go#jwt issue verify rotate",
+    "boundary": "server/auth.go#verifyJWT",
+    "subsystem": "server",
+    "attack_class": "ATTACK-CLASSES.md#Cryptography and secrets",
+    "starting_paths": [
+      "server/auth.go",
+      "web/src/lib/auth.ts"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Cryptography and secrets",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Browser-session attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Deletion, revocation, and lifecycle attack classes",
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-auth",
+    "reviewed_paths": [
+      "server/auth.go",
+      "server/server.go",
+      "web/src/lib/auth.ts",
+      "web/src/lib/api.ts",
+      "server/server_mgmt.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-auth",
+        "reviewed_paths": [
+          "server/auth.go"
+        ],
+        "invariant": "verifyJWT aceita apenas HMAC com chave do servidor, rejeita alg do cliente e exige emissor ARTEX",
+        "method": "source",
+        "result": "Majoritariamente coberto: keyfunc exige método HMAC (auth.go:133-136), signJWT HS256/sub ARTEX/exp 7d (auth.go:123-126); ressalva: sub não conferido explicitamente, HS384/512 passariam pelo tipo HMAC.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-auth",
+        "reviewed_paths": [
+          "server/auth.go",
+          "server/server.go"
+        ],
+        "invariant": "Chave HS256 com entropia do sistema, persistência 0600 e rotação que revoga tokens",
+        "method": "source",
+        "result": "Coberto no fonte: crypto/rand 32 símbolos (auth.go:52-62), 0600 (auth.go:93), rotação temp+rename (auth.go:109-117).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-auth",
+        "reviewed_paths": [
+          "web/src/lib/auth.ts",
+          "server/server.go",
+          "server/auth.go"
+        ],
+        "invariant": "Logout encerra a sessão no servidor",
+        "method": "source",
+        "result": "Candidato: sem rota de logout/revogação (server.go:662-665); clearToken só limpa cliente (auth.ts:28-31); JWT stateless sem jti/denylist.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-auth",
+        "reviewed_paths": [
+          "web/src/lib/api.ts",
+          "server/auth.go"
+        ],
+        "invariant": "Token admin não trafega em URL fora de streams SSE same-origin",
+        "method": "source",
+        "result": "Candidato: sseUrl anexa ?token= completo (api.ts:197); extractToken aceita query em qualquer rota (auth.go:150).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-auth",
+        "reviewed_paths": [
+          "server/auth.go",
+          "web/src/lib/auth.ts",
+          "server/server.go",
+          "server/server_mgmt.go"
+        ],
+        "invariant": "Credencial ambiente (cookie) exige barreira de origem/CSRF proporcional",
+        "method": "source",
+        "result": "Candidato: cookie aceito em toda rota (auth.go:147-149), SameSite=Lax (auth.ts:25), cors não rejeita por Origin (server.go:3936-3951), decode ignora Content-Type (server_mgmt.go:81).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "server/auth.go/token-in-query-all-routes",
+      "server/auth.go/no-server-side-logout-revocation",
+      "server/auth.go/cookie-ambient-credential-no-origin-check",
+      "H8",
+      "H9"
+    ],
+    "unresolved": [
+      "Efetividade de jwt.key 0600 e logs de proxy com query string dependem da implantação",
+      "Subdomínio same-site de menor confiança não confirmado"
+    ],
+    "lifecycle": "session-token"
+  },
+  {
+    "coverage_id": "server%2Fchatupload.go%23chat%20file%20upload::server%2Fchatupload.go%23composeAgentMessage::server::ATTACK-CLASSES.md%23Resource%20and%20file%20handling",
+    "canonical_refs": {
+      "surface": "server/chatupload.go#chat file upload",
+      "boundary": "server/chatupload.go#composeAgentMessage",
+      "subsystem": "server",
+      "attack_class": "ATTACK-CLASSES.md#Resource and file handling"
+    },
+    "surface": "server/chatupload.go#chat file upload",
+    "boundary": "server/chatupload.go#composeAgentMessage",
+    "subsystem": "server",
+    "attack_class": "ATTACK-CLASSES.md#Resource and file handling",
+    "starting_paths": [
+      "server/chatupload.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "AI-AND-LLM.md#Context, retrieval, and memory attack classes",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-upctx",
+    "reviewed_paths": [
+      "server/chatupload.go",
+      "server/workspace.go",
+      "server/conversations.go",
+      "server/server.go",
+      "agent/chat.go",
+      "agent/worker.go",
+      "agent/tools.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-upctx",
+        "reviewed_paths": [
+          "server/chatupload.go"
+        ],
+        "invariant": "Upload tem teto por requisição antes de persistir",
+        "method": "source",
+        "result": "Parcial: 128MiB/requisição (chatupload.go:84), sem teto por arquivo/arquivos/quota (96-106).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-upctx",
+        "reviewed_paths": [
+          "server/chatupload.go",
+          "server/workspace.go"
+        ],
+        "invariant": "Nome não atravessa destino; reupload não sobrescreve",
+        "method": "source",
+        "result": "Traversal coberto (chatupload.go:65,97-99); resíduo TOCTOU anti-clobber vs os.Create (workspace.go:276).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-upctx",
+        "reviewed_paths": [
+          "server/chatupload.go",
+          "server/conversations.go",
+          "server/server.go",
+          "agent/chat.go",
+          "agent/worker.go"
+        ],
+        "invariant": "Conteúdo anexado entra como dado rotulado, nunca instrução",
+        "method": "source",
+        "result": "Violada como hipótese: sem tipo/conteúdo (chatupload.go:101-106), manifesto imperativo Read/Bash (140), attachments sem revalidação (conversations.go:394,457).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-upctx",
+        "reviewed_paths": [
+          "agent/tools.go"
+        ],
+        "invariant": "Staging não persiste caminho absoluto como instrução durável",
+        "method": "source",
+        "result": "Parcial: Abs na task.description volta ao overview (tools.go:518).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-upctx-chat-upload-content-read-by-bypass-agent"
+    ],
+    "unresolved": [
+      "Autoria típica dos anexos não observável",
+      "Bindings/guard da implantação não observados",
+      "ModeBypass/DefaultTools da norma fora do repo"
+    ]
+  },
+  {
+    "coverage_id": "server%2Fcustomtool.go%23custom%20tool%20execution::server%2Fcustomtool.go%23runTool%20kinds::server::ATTACK-CLASSES.md%23Injection",
+    "canonical_refs": {
+      "surface": "server/customtool.go#custom tool execution",
+      "boundary": "server/customtool.go#runTool kinds",
+      "subsystem": "server",
+      "attack_class": "ATTACK-CLASSES.md#Injection"
+    },
+    "surface": "server/customtool.go#custom tool execution",
+    "boundary": "server/customtool.go#runTool kinds",
+    "subsystem": "server",
+    "attack_class": "ATTACK-CLASSES.md#Injection",
+    "starting_paths": [
+      "server/customtool.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+    "selected_companion_blocks": [
+      "AI-AND-LLM.md#Tool and action attack classes",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-exec",
+    "reviewed_paths": [
+      "server/server.go",
+      "server/customtool.go",
+      "server/platform_tools.go",
+      "guard/guard.go",
+      "intercept/intercept.go",
+      "agent/chat.go",
+      "server/customtool_test.go",
+      "config/config.go",
+      "notify/http.go",
+      "server/assembly.go",
+      "db/tools.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-exec",
+        "reviewed_paths": [
+          "server/server.go",
+          "server/customtool.go"
+        ],
+        "invariant": "Criar/editar/testar via HTTP somente para portador do JWT admin único",
+        "method": "source",
+        "result": "Coberto como desenho: rotas sob requireAuth (server.go:868-871,947); teste executa spec não salva (customtool.go:149-181). Sem ganho além de h-api/h-auth.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-exec",
+        "reviewed_paths": [
+          "server/platform_tools.go",
+          "server/customtool.go",
+          "guard/guard.go",
+          "intercept/intercept.go",
+          "agent/chat.go"
+        ],
+        "invariant": "Agente menos confiável não persiste Exec arbitrário sem confirmação",
+        "method": "source",
+        "result": "Candidato: Auto ModeBypass com create/update_custom_tool Allowed (platform_tools.go:217,240; orchestration.go:139-140), fora do intercept padrão (intercept.go:144).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-exec",
+        "reviewed_paths": [
+          "server/customtool.go",
+          "server/customtool_test.go"
+        ],
+        "invariant": "Parâmetro do modelo confinado às aspas do template command",
+        "method": "source",
+        "result": "Candidato: renderTemplate re-substitui sobre texto já citado (customtool.go:502-507); valor com {outro} escapa do shellQuote; teste só cobre aspas diretas.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-exec",
+        "reviewed_paths": [
+          "server/customtool.go",
+          "config/config.go"
+        ],
+        "invariant": "Script recebe apenas ambiente necessário, não segredos do processo",
+        "method": "source",
+        "result": "Candidato: c.Env = append(os.Environ(), ...) (customtool.go:405); ARTEX_PG_DSN pode estar no ambiente (config.go:138).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-exec",
+        "reviewed_paths": [
+          "server/customtool.go",
+          "notify/http.go"
+        ],
+        "invariant": "Tool http não alcança loopback/link-local/metadados",
+        "method": "source",
+        "result": "Candidato: URL renderizada sem validação de host, cliente padrão sem dial guard (customtool.go:432-453) vs notify/http.go:60-70.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-exec",
+        "reviewed_paths": [
+          "server/customtool.go"
+        ],
+        "invariant": "Timeout e saída limitados por kind",
+        "method": "source",
+        "result": "Candidato parcial: script CombinedOutput sem limite (413) e timeout_ms sem teto (240-244).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-exec",
+        "reviewed_paths": [
+          "server/customtool.go",
+          "server/assembly.go",
+          "server/server.go",
+          "db/tools.go"
+        ],
+        "invariant": "Kind shell e python_interpreter não viram execução fora do desenho",
+        "method": "source",
+        "result": "Coberto no recorte: shell é só hint (customtool.go:258-260); python_interpreter só via settings JWT (server.go:3504-3508).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-exec-auto-platform-custom-tool-persisted-arbitrary-exec",
+      "h-exec-command-template-cross-param-resubstitution-shellquote-escape",
+      "h-exec-script-tool-inherits-full-process-env",
+      "h-exec-http-custom-tool-no-ssrf-dial-guard",
+      "h-exec-script-tool-unbounded-output-and-timeout",
+      "H4"
+    ],
+    "unresolved": [
+      "SDK norma fora do repo (schema/shell Windows/Capture)",
+      "intercept_enabled_tools persistido pode anular premissa de default",
+      "Segredos reais em os.Environ() dependem da implantação"
+    ]
+  },
+  {
+    "coverage_id": "server%2Fllmpool.go%23LLM%20failover%20chain%20construction%20and%20retry%20policy::server%2Fllmpool.go%23poolForBinding::llmpool%2Bserver::ATTACK-CLASSES.md%23Absent%20and%20uneven%20controls",
+    "canonical_refs": {
+      "surface": "server/llmpool.go#LLM failover chain construction and retry policy",
+      "boundary": "server/llmpool.go#poolForBinding",
+      "subsystem": "llmpool+server",
+      "attack_class": "ATTACK-CLASSES.md#Absent and uneven controls"
+    },
+    "surface": "server/llmpool.go#LLM failover chain construction and retry policy",
+    "boundary": "server/llmpool.go#poolForBinding",
+    "subsystem": "llmpool+server",
+    "attack_class": "ATTACK-CLASSES.md#Absent and uneven controls",
+    "starting_paths": [
+      "server/llmpool.go",
+      "server/llmretry.go",
+      "llmpool/pool.go",
+      "llmpool/health.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Absent and uneven controls",
+    "selected_companion_blocks": [
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Computational amplification attack classes",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Failure and recovery attack classes",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Universal moves",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Validation rules",
+      "AI-AND-LLM.md#Output and disclosure attack classes",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "pool de provedores LLM sem smart contracts, consenso ou firmware"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "pool de provedores LLM sem smart contracts, consenso ou firmware"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 2,
+    "status": "candidate",
+    "agent_id": "h-pool",
+    "reviewed_paths": [
+      "server/llmpool.go",
+      "server/llmretry.go",
+      "llmpool/pool.go",
+      "llmpool/health.go",
+      "db/config.go",
+      "db/llmhealth.go",
+      "db/llmretry.go",
+      "server/server.go",
+      "server/task_llm.go",
+      "server/side_questions.go",
+      "server/intercept.go",
+      "server/engine.go",
+      "server/server_mgmt.go",
+      "agent/provider.go",
+      "agent/worker.go",
+      "sidequestion/service.go",
+      "sidequestion/request.go",
+      "sidequestion/context.go",
+      "intercept/intercept.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-pool",
+        "reviewed_paths": [
+          "server/llmpool.go",
+          "server/llmretry.go",
+          "llmpool/pool.go",
+          "llmpool/health.go",
+          "db/config.go",
+          "db/llmhealth.go",
+          "db/llmretry.go"
+        ],
+        "invariant": "Cadeia de failover respeita exclusividade do vinculo e pool_exclude; breaker invalida na troca de identidade",
+        "method": "source",
+        "result": "CANDIDATOS: bind-fallback envia contexto integral a outros provedores (llmpool.go:149); default excluido continua elegivel (db/config.go:143); Restore replantando breaker apos troca de endpoint.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-pool",
+        "reviewed_paths": [
+          "server/server.go",
+          "server/task_llm.go",
+          "server/side_questions.go",
+          "server/intercept.go",
+          "server/engine.go",
+          "server/server_mgmt.go",
+          "agent/provider.go",
+          "agent/worker.go",
+          "sidequestion/service.go",
+          "sidequestion/request.go",
+          "sidequestion/context.go",
+          "intercept/intercept.go"
+        ],
+        "invariant": "Retries em camadas com orcamento total; superficies laterais sob o mesmo breaker",
+        "method": "source",
+        "result": "CANDIDATOS: retries multiplicativos sem teto agregado (llmretry.go:34); side/juiz com provider puro fora do pool (side_questions.go:188).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "bind-fallback-full-context-to-other-providers",
+      "pool-exclude-ignored-for-default-profile",
+      "layered-retry-no-total-budget-amplification",
+      "side-and-judge-bare-provider-bypass-breaker",
+      "boot-restore-breaker-after-endpoint-change",
+      "llmpool-health-persist-forget-assincronos-ressuscitam-reset",
+      "llmpool-breaker-identidade-so-profile-id-edicao-nao-reseta"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "server%2Fmcpdiscover.go%23stdio%20MCP%20spawn::server%2Fmcpdiscover.go%23connectMCP::server::ATTACK-CLASSES.md%23Injection",
+    "canonical_refs": {
+      "surface": "server/mcpdiscover.go#stdio MCP spawn",
+      "boundary": "server/mcpdiscover.go#connectMCP",
+      "subsystem": "server",
+      "attack_class": "ATTACK-CLASSES.md#Injection"
+    },
+    "surface": "server/mcpdiscover.go#stdio MCP spawn",
+    "boundary": "server/mcpdiscover.go#connectMCP",
+    "subsystem": "server",
+    "attack_class": "ATTACK-CLASSES.md#Injection",
+    "starting_paths": [
+      "server/mcpdiscover.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+    "selected_companion_blocks": [
+      "PROTOCOLS-RPC-AND-MESSAGING.md#RPC identity and authorization attack classes",
+      "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+      "PROTOCOLS-RPC-AND-MESSAGING.md#Universal moves",
+      "PROTOCOLS-RPC-AND-MESSAGING.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-mcp",
+    "reviewed_paths": [
+      "server/mcpdiscover.go",
+      "db/config.go",
+      "server/platform_tools.go",
+      "server/server_mgmt.go",
+      "server/server.go",
+      "server/assembly.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-mcp",
+        "reviewed_paths": [
+          "server/mcpdiscover.go",
+          "db/config.go",
+          "server/platform_tools.go"
+        ],
+        "invariant": "command/args/env do DB só executam após decisão proporcional ao criador",
+        "method": "source",
+        "result": "Violada na cadeia platform: agente cria linha stdio (platform_tools.go:249-268,296-310) e connectMCP executa (mcpdiscover.go:28-30).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-mcp",
+        "reviewed_paths": [
+          "server/mcpdiscover.go",
+          "server/server_mgmt.go",
+          "server/server.go",
+          "server/assembly.go"
+        ],
+        "invariant": "Spawn só em gatilhos explícitos/confinados",
+        "method": "source",
+        "result": "Violada por desenho: save descobre (server_mgmt.go:883-889), refresh sem checar Enabled (914-935), startup sem visibilidade (mcpdiscover.go:80-87).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-mcp",
+        "reviewed_paths": [
+          "server/mcpdiscover.go",
+          "server/server_mgmt.go",
+          "server/assembly.go"
+        ],
+        "invariant": "Todo spawn tem timeout efetivo inclusive na montagem",
+        "method": "source",
+        "result": "Parcial: descoberta 45s/90s; assembly sem timeout local (assembly.go:86); timeout interno norma desconhecido.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-mcp",
+        "reviewed_paths": [
+          "server/mcpdiscover.go",
+          "server/server_mgmt.go"
+        ],
+        "invariant": "Close encerra filho e descendentes; refresh sem multiplicar processos",
+        "method": "source",
+        "result": "Não demonstrável: Close opaco da norma, sem singleflight visível.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-mcp",
+        "reviewed_paths": [
+          "server/mcpdiscover.go",
+          "server/assembly.go"
+        ],
+        "invariant": "Filho recebe só env declarado",
+        "method": "source",
+        "result": "Bloqueado: merge com os.Environ pela norma não observável no repo.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-mcp-platform-create-mcp-stdio-command-executes-on-discovery-startup",
+      "h-mcp-stdio-discovery-spawn-timeout-orphan-and-concurrency"
+    ],
+    "unresolved": [
+      "Fonte norma v0.4.3 ausente (exec/Close/env/timeout)",
+      "Cadeia de indução ao Auto por conteúdo depende da implantação"
+    ]
+  },
+  {
+    "coverage_id": "server%2Fplatform_tools.go%23Auto%20agent%20platform%20tools::server%2Fplatform_tools.go%23create_mcp::server::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "server/platform_tools.go#Auto agent platform tools",
+      "boundary": "server/platform_tools.go#create_mcp",
+      "subsystem": "server",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "server/platform_tools.go#Auto agent platform tools",
+    "boundary": "server/platform_tools.go#create_mcp",
+    "subsystem": "server",
+    "attack_class": "ATTACK-CLASSES.md#Access control",
+    "starting_paths": [
+      "server/platform_tools.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "AI-AND-LLM.md#MCP and sub-agent trust classes",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-platform",
+    "reviewed_paths": [
+      "server/platform_tools.go",
+      "server/orchestration.go",
+      "agent/chat.go",
+      "agent/promptcatalog.go",
+      "db/assets.go",
+      "server/server_mgmt.go",
+      "server/assembly.go",
+      "db/db.go",
+      "db/tools.go",
+      "db/config.go",
+      "db/schema.sql",
+      "server/mcpdiscover.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-platform",
+        "reviewed_paths": [
+          "server/platform_tools.go",
+          "server/orchestration.go",
+          "agent/chat.go",
+          "agent/promptcatalog.go"
+        ],
+        "invariant": "Somente operador intencional concede capacidade executável nova",
+        "method": "source",
+        "result": "Candidato: Auto ModeBypass (chat.go:134), platform tools ligadas por padrão (orchestration.go:491-494), wrTool Allowed (orchestration.go:136-148).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-platform",
+        "reviewed_paths": [
+          "server/platform_tools.go",
+          "db/assets.go"
+        ],
+        "invariant": "Delete de assets escopado/reversível/confirmado",
+        "method": "source",
+        "result": "Candidato: delete_assets_by_host DELETE global cross-task sem confirmação (platform_tools.go:44-78; assets.go:1405-1428).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-platform",
+        "reviewed_paths": [
+          "server/platform_tools.go",
+          "server/server_mgmt.go",
+          "server/assembly.go",
+          "db/db.go"
+        ],
+        "invariant": "Editar skill/MCP não destrava MCP sem grant do operador",
+        "method": "source",
+        "result": "Candidato: update_skill_file escreve SKILL.md com mcps: de skill visível (platform_tools.go:123-159); gating por nome (assembly.go:54-108).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-platform",
+        "reviewed_paths": [
+          "server/platform_tools.go",
+          "server/server_mgmt.go"
+        ],
+        "invariant": "create_skill/update_skill_file não escapam da skillDir",
+        "method": "source",
+        "result": "Coberto: validSkillName/skillRelPath (server_mgmt.go:38-60,1512-1544); resíduo symlink pré-existente.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-platform",
+        "reviewed_paths": [
+          "server/platform_tools.go",
+          "db/tools.go",
+          "db/config.go",
+          "db/schema.sql",
+          "server/mcpdiscover.go"
+        ],
+        "invariant": "Handlers validam kind/transporte/existência antes do sink",
+        "method": "source",
+        "result": "Maioria coberta; resíduo: update_mcp não checa existência e aceita insecure=true (config.go:927-929).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-platform-auto-self-grants-exec-capability-create-mcp-custom-tool",
+      "h-platform-auto-delete-assets-by-host-global-irreversible",
+      "h-platform-auto-edits-visible-skill-to-unlock-attacker-mcp"
+    ],
+    "unresolved": [
+      "Indução indireta depende do modelo/provedor",
+      "intercept_enabled_tools/bindings da implantação não observados"
+    ]
+  },
+  {
+    "coverage_id": "server%2Fscheduler.go%23agent%20trigger%20scheduler::server%2Fconversations.go%23StartTriggeredRun::server%2Bdb::ATTACK-CLASSES.md%23Business%20logic",
+    "canonical_refs": {
+      "surface": "server/scheduler.go#agent trigger scheduler",
+      "boundary": "server/conversations.go#StartTriggeredRun",
+      "subsystem": "server+db",
+      "attack_class": "ATTACK-CLASSES.md#Business logic"
+    },
+    "surface": "server/scheduler.go#agent trigger scheduler",
+    "boundary": "server/conversations.go#StartTriggeredRun",
+    "subsystem": "server+db",
+    "attack_class": "ATTACK-CLASSES.md#Business logic",
+    "starting_paths": [
+      "server/scheduler.go",
+      "server/triggers.go",
+      "server/conversations.go",
+      "server/server.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Business logic",
+    "selected_companion_blocks": [
+      "AI-AND-LLM.md#Context, retrieval, and memory attack classes",
+      "AI-AND-LLM.md#Output and disclosure attack classes",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Computational amplification attack classes",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Quota and scheduling attack classes",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Universal moves",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "scheduler de agentes sem smart contracts, consenso ou firmware"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "scheduler de agentes sem smart contracts, consenso ou firmware"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 2,
+    "status": "candidate",
+    "agent_id": "h-sched",
+    "reviewed_paths": [
+      "server/scheduler.go",
+      "server/triggers.go",
+      "server/conversations.go",
+      "db/triggers.go",
+      "server/orchestration.go",
+      "server/server.go",
+      "server/server_mgmt.go",
+      "server/platform_tools.go",
+      "server/intercept.go",
+      "server/goals.go",
+      "server/assembly.go",
+      "server/tools_wire_test.go",
+      "db/config.go",
+      "db/conversation.go",
+      "db/schema.sql",
+      "agent/chat.go",
+      "agent/assembly.go",
+      "agent/tools.go",
+      "agent/promptcatalog.go",
+      "agent/finding_workflow.go",
+      "guard/guard.go",
+      "intercept/review_context.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-sched",
+        "reviewed_paths": [
+          "server/scheduler.go",
+          "server/triggers.go",
+          "server/conversations.go",
+          "db/triggers.go",
+          "server/orchestration.go"
+        ],
+        "invariant": "Conteudo de evento nao vira instrucao autonoma nao rotulada; fila/fan-out limitados e duraveis",
+        "method": "source",
+        "result": "CANDIDATOS: tool_output/findings compoem prompt user de ChatAgent ModeBypass (scheduler.go:175,317; chat.go:120); fila ilimitada e watermark nao-atomico (conversations.go:617,632-638).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-sched",
+        "reviewed_paths": [
+          "server/server.go",
+          "server/server_mgmt.go",
+          "server/platform_tools.go",
+          "server/intercept.go",
+          "server/goals.go",
+          "server/assembly.go",
+          "server/tools_wire_test.go",
+          "db/config.go",
+          "db/conversation.go",
+          "db/schema.sql",
+          "agent/chat.go",
+          "agent/assembly.go",
+          "agent/tools.go",
+          "agent/promptcatalog.go",
+          "agent/finding_workflow.go",
+          "guard/guard.go",
+          "intercept/review_context.go"
+        ],
+        "invariant": "Watermarks por sequencia do evento; delecao/disable de agente purga execucoes pendentes",
+        "method": "source",
+        "result": "CANDIDATOS: timeout watermark por id de criacao pula tarefas antigas (db/triggers.go:195); fires de agente deletado executam (conversations.go:806).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "target-content-to-autonomous-triggered-bash",
+      "trigger-queue-parallel-unbounded-cost-amplification",
+      "watermark-queue-nonatomic-skip-replay",
+      "timeout-watermark-by-task-id-skips-low-id",
+      "deleted-agent-queued-triggered-runs-still-execute"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "server%2Fserver.go%23CORS%20and%20SSE%20transport::server%2Fserver.go%23cors%20middleware::server%2Bweb::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "server/server.go#CORS and SSE transport",
+      "boundary": "server/server.go#cors middleware",
+      "subsystem": "server+web",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "server/server.go#CORS and SSE transport",
+    "boundary": "server/server.go#cors middleware",
+    "subsystem": "server+web",
+    "attack_class": "ATTACK-CLASSES.md#Access control",
+    "starting_paths": [
+      "server/server.go",
+      "web/src/lib/api.ts"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Browser-session attack classes",
+      "CLIENT-SIDE.md#Cross-origin messaging and network attack classes",
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules",
+      "CLIENT-SIDE.md#Core discipline",
+      "CLIENT-SIDE.md#Universal moves",
+      "CLIENT-SIDE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-web",
+    "reviewed_paths": [
+      "server/server.go",
+      "web/src/lib/api.ts",
+      "server/auth.go",
+      "web/src/app/(main)/function/tasks/detail/_tabs/sessions-tab.tsx",
+      "web/src/app/(main)/system/logs/page.tsx",
+      "web/src/app/(main)/system/settings/_components/update-card.tsx",
+      "web/src/hooks/use-side-questions.ts",
+      "server/webui_embed.go",
+      "web/next.config.mjs",
+      "server/finding_traffic.go",
+      "server/task_control.go",
+      "web/src/lib/auth.ts"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-web",
+        "reviewed_paths": [
+          "server/server.go"
+        ],
+        "invariant": "Origem não-allowlisted não lê respostas credentialed; allowlist exata",
+        "method": "source",
+        "result": "OK leitura: ACAO só match exato, sem Allow-Credentials (server.go:3912-3953); não-allowlisted não é rejeitada (só sem ACAO).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-web",
+        "reviewed_paths": [
+          "web/src/lib/api.ts",
+          "server/auth.go",
+          "web/src/app/(main)/function/tasks/detail/_tabs/sessions-tab.tsx",
+          "web/src/app/(main)/system/logs/page.tsx",
+          "web/src/app/(main)/system/settings/_components/update-card.tsx",
+          "web/src/hooks/use-side-questions.ts"
+        ],
+        "invariant": "JWT longo não trafega em URL nem é aceito por query fora de SSE",
+        "method": "source",
+        "result": "Violado-condicional: sseUrl ?token= (api.ts:189-199); extractToken aceita em qualquer rota (auth.go:141-151).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-web",
+        "reviewed_paths": [
+          "server/server.go",
+          "server/webui_embed.go",
+          "web/next.config.mjs",
+          "server/finding_traffic.go"
+        ],
+        "invariant": "UI/API com proteções globais de framing/sniffing/CSP",
+        "method": "source",
+        "result": "Ausentes no Go: sem CSP/X-Frame/nosniff global (webui_embed.go:29-40); nosniff só pontual (finding_traffic.go:343).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-web",
+        "reviewed_paths": [
+          "server/server.go",
+          "server/auth.go",
+          "server/task_control.go",
+          "web/src/lib/auth.ts"
+        ],
+        "invariant": "Mutante não aceita simple-request cross-origin só por cookie",
+        "method": "source",
+        "result": "Condicional: cookie Lax aceito (auth.go:147-149), decode sem Content-Type (task_control.go:249-255); same-site subdomínio = candidato.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-web",
+        "reviewed_paths": [
+          "web/src/lib/api.ts",
+          "web/next.config.mjs",
+          "server/server.go"
+        ],
+        "invariant": "Dev cross-origin não amplia exposição nem vira default",
+        "method": "source",
+        "result": "Dev-only :8787 (api.ts:150-168); produção same-origin ou override explícito.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "sse-token-jwt-query-aceito-em-toda-api",
+      "go-ui-sem-headers-seguranca-clickjacking",
+      "cors-omitir-acao-cookie-csrf-simples-samesite"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "server%2Fserver.go%23JSON%20decode%20handlers::server%2Fserver_mgmt.go%23decode::server::ATTACK-CLASSES.md%23Resource%20and%20file%20handling",
+    "canonical_refs": {
+      "surface": "server/server.go#JSON decode handlers",
+      "boundary": "server/server_mgmt.go#decode",
+      "subsystem": "server",
+      "attack_class": "ATTACK-CLASSES.md#Resource and file handling"
+    },
+    "surface": "server/server.go#JSON decode handlers",
+    "boundary": "server/server_mgmt.go#decode",
+    "subsystem": "server",
+    "attack_class": "ATTACK-CLASSES.md#Resource and file handling",
+    "starting_paths": [
+      "server/server_mgmt.go",
+      "server/conversations.go",
+      "server/customtool.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Computational amplification attack classes",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Resource accumulation attack classes",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Universal moves",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-api",
+    "reviewed_paths": [
+      "server/server.go",
+      "cmd/artex/main.go",
+      "server/server_mgmt.go",
+      "server/customtool.go",
+      "server/conversations.go",
+      "server/side_questions.go",
+      "server/intent_intervention.go",
+      "server/auth.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-api",
+        "reviewed_paths": [
+          "server/server.go",
+          "cmd/artex/main.go"
+        ],
+        "invariant": "Limite global de corpo antes dos handlers",
+        "method": "source",
+        "result": "Ausente: Handler só cors+requireAuth; http.Server só ReadHeaderTimeout (main.go:125).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-api",
+        "reviewed_paths": [
+          "server/server_mgmt.go",
+          "server/server.go",
+          "server/customtool.go",
+          "server/conversations.go"
+        ],
+        "invariant": "decode impõe teto via MaxBytesReader",
+        "method": "source",
+        "result": "Violada: decode é NewDecoder direto (server_mgmt.go:81); dezenas de sítios sem teto.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-api",
+        "reviewed_paths": [
+          "server/conversations.go",
+          "server/server.go",
+          "server/side_questions.go",
+          "server/intent_intervention.go"
+        ],
+        "invariant": "Handlers pares de custo equivalente aplicam tetos consistentes",
+        "method": "source",
+        "result": "Violada: pares limitam 64KiB/32KiB, mas chat pgSend/chat decodificam sem teto e disparam LLM.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-api",
+        "reviewed_paths": [
+          "server/auth.go",
+          "server/server_mgmt.go",
+          "cmd/artex/main.go"
+        ],
+        "invariant": "Trabalho pré-autenticação limitado antes de decodificar",
+        "method": "source",
+        "result": "Violada no login: decode sem teto antes do throttle (auth.go:399-404).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "server-chat-handlers-unbounded-body-llm-amplification",
+      "server-auth-login-decode-before-throttle-unbounded-body",
+      "server-customtool-create-unbounded-persisted-exec"
+    ],
+    "unresolved": [
+      "Teto de corpo de proxy/gateway e truncamento do provedor LLM são fatos de implantação"
+    ]
+  },
+  {
+    "coverage_id": "server%2Fserver.go%23POST%20%2Fapi%2Fauth%2Flogin::server%2Fauth.go%23requireAuth::server::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "server/server.go#POST /api/auth/login",
+      "boundary": "server/auth.go#requireAuth",
+      "subsystem": "server",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "server/server.go#POST /api/auth/login",
+    "boundary": "server/auth.go#requireAuth",
+    "subsystem": "server",
+    "attack_class": "ATTACK-CLASSES.md#Access control",
+    "starting_paths": [
+      "server/auth.go",
+      "server/server.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Authentication-coverage attack classes",
+      "WEB-PROTOCOL-AND-AUTH.md#MFA, passkey, and account-transition attack classes",
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-auth",
+    "reviewed_paths": [
+      "server/auth.go",
+      "server/server.go",
+      "db/settings.go",
+      "server/auth_throttle_test.go",
+      "server/server_mgmt.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-auth",
+        "reviewed_paths": [
+          "server/auth.go",
+          "server/server.go",
+          "db/settings.go"
+        ],
+        "invariant": "Somente quem controla a implantação pode reivindicar a senha admin no primeiro setup",
+        "method": "source",
+        "result": "Candidato: authInit anônimo grava senha do chamador e emite JWT admin quando hash ausente (auth.go:228,236); mitigação parcial: corrida de init atômica via INSERT ON CONFLICT DO NOTHING (db/settings.go:33-36).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-auth",
+        "reviewed_paths": [
+          "server/auth.go",
+          "server/auth_throttle_test.go"
+        ],
+        "invariant": "Tentativas online da conta única ARTEX têm teto por conta e por cliente real, inclusive atrás de proxy",
+        "method": "source",
+        "result": "Candidato: throttle só por RemoteAddr (auth.go:383-386,404), sem teto por conta; bucket único atrás de proxy, 5 falhas grátis por origem rotativa.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-auth",
+        "reviewed_paths": [
+          "server/auth.go"
+        ],
+        "invariant": "Toda rota que verifica a senha atual compartilha o mesmo limite de tentativas",
+        "method": "source",
+        "result": "Candidato: authChangePassword compara old_password sem throttle (auth.go:281) vs login (auth.go:404-408).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-auth",
+        "reviewed_paths": [
+          "server/server.go",
+          "server/auth.go",
+          "server/server_mgmt.go"
+        ],
+        "invariant": "Rotas isentas /api/auth/* não vazam para handlers protegidos",
+        "method": "source",
+        "result": "Coberto: apenas 4 rotas sob prefixo isento (server.go:662-665); resto sob cors(requireAuth) (server.go:947); change-password revalida JWT (auth.go:252).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "server/auth.go/login-throttle-remoteaddr-proxy",
+      "server/auth.go/anonymous-init-claim-fresh-instance",
+      "server/auth.go/change-password-old-password-oracle-no-throttle"
+    ],
+    "unresolved": [
+      "Topologia real de implantação e exposição pré-setup desconhecidas",
+      "Múltiplas instâncias com mapas de throttle próprios não observadas"
+    ]
+  },
+  {
+    "coverage_id": "server%2Fserver.go%23REST%20%2Fapi%20handlers::server%2Fauth.go%23requireAuth::server::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "server/server.go#REST /api handlers",
+      "boundary": "server/auth.go#requireAuth",
+      "subsystem": "server",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "server/server.go#REST /api handlers",
+    "boundary": "server/auth.go#requireAuth",
+    "subsystem": "server",
+    "attack_class": "ATTACK-CLASSES.md#Access control",
+    "starting_paths": [
+      "server/server.go",
+      "server/server_mgmt.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Authentication-coverage attack classes",
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-api",
+    "reviewed_paths": [
+      "server/server.go",
+      "server/auth.go",
+      "server/update.go",
+      "server/customtool.go",
+      "server/server_mgmt.go",
+      "server/side_questions.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-api",
+        "reviewed_paths": [
+          "server/server.go",
+          "server/auth.go"
+        ],
+        "invariant": "Toda rota /api exige JWT válido exceto /api/auth/* e /api/health",
+        "method": "source",
+        "result": "Confirmada em fonte: isenção por prefixo (auth.go:156), gate único (server.go:947), só 4 rotas isentas (server.go:662-665).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-api",
+        "reviewed_paths": [
+          "server/auth.go",
+          "server/server.go",
+          "server/update.go",
+          "server/customtool.go",
+          "server/server_mgmt.go"
+        ],
+        "invariant": "Handlers sensíveis exigem autorização distinta por papel/operação",
+        "method": "source",
+        "result": "Violada: JWT sem papel/escopo (auth.go:124), verifyJWT booleano; update/customtools/MCP/settings/workspace sob o mesmo gate.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-api",
+        "reviewed_paths": [
+          "server/server.go",
+          "server/auth.go",
+          "server/side_questions.go"
+        ],
+        "invariant": "Divergências router/autorização não alcançam handler protegido",
+        "method": "source",
+        "result": "Nenhum desvio nomeado confirmado por leitura; variantes codificadas de path não executadas (unresolved).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "server-auth-allornothing-jwt-sensitive-handlers"
+    ],
+    "unresolved": [
+      "Validar variantes de path codificado contra ServeMux/requireAuth em fixture local"
+    ]
+  },
+  {
+    "coverage_id": "server%2Fserver_mgmt.go%23skill%20ZIP%20upload::server%2Fserver_mgmt.go%23skillRelPath::server::ATTACK-CLASSES.md%23Resource%20and%20file%20handling",
+    "canonical_refs": {
+      "surface": "server/server_mgmt.go#skill ZIP upload",
+      "boundary": "server/server_mgmt.go#skillRelPath",
+      "subsystem": "server",
+      "attack_class": "ATTACK-CLASSES.md#Resource and file handling"
+    },
+    "surface": "server/server_mgmt.go#skill ZIP upload",
+    "boundary": "server/server_mgmt.go#skillRelPath",
+    "subsystem": "server",
+    "attack_class": "ATTACK-CLASSES.md#Resource and file handling",
+    "starting_paths": [
+      "server/server_mgmt.go",
+      "server/skill_zip.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Resource accumulation attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Export, backup, restore, and migration attack classes",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Universal moves",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Validation rules",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-files",
+    "reviewed_paths": [
+      "server/server_mgmt.go",
+      "server/skill_zip.go",
+      "server/skill_upload_test.go",
+      "server/platform_tools.go",
+      "server/server.go",
+      "server/assembly.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-files",
+        "reviewed_paths": [
+          "server/server_mgmt.go",
+          "server/skill_zip.go",
+          "server/skill_upload_test.go"
+        ],
+        "invariant": "Nenhuma entrada ZIP escreve fora do tmp por traversal lexical/absoluto",
+        "method": "source",
+        "result": "Coberto lexical: skillRelPath rejeita .., barra invertida, absoluto, controles (server_mgmt.go:1512-1542); tmp novo em skillDir (1371); teste traversal (skill_upload_test.go:236-250).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-files",
+        "reviewed_paths": [
+          "server/skill_zip.go",
+          "server/server_mgmt.go"
+        ],
+        "invariant": "Symlink/hardlink do ZIP não vira link nem é seguido além do tmp",
+        "method": "source",
+        "result": "Coberto para o ZIP: extração sempre os.Create regular sem Mode (server_mgmt.go:1405-1419).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-files",
+        "reviewed_paths": [
+          "server/skill_zip.go",
+          "server/server_mgmt.go"
+        ],
+        "invariant": "Caps de entradas/tamanho/total resistem a header mentiroso",
+        "method": "source",
+        "result": "Majoritariamente coberto: 20MiB corpo, 20MiB/arquivo, 100MiB total, 4000 entradas (server_mgmt.go:1261-1264,1395-1419); resíduo arquivo truncado 20MiB+1 aceito.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-files",
+        "reviewed_paths": [
+          "server/skill_zip.go",
+          "server/server_mgmt.go"
+        ],
+        "invariant": "Nome GBK decodificado é o nome validado e extraído",
+        "method": "source",
+        "result": "Parcial: decodificação consistente (skill_zip.go:105-112) mas sem mapa de destinos — duplicatas sobrescrevem (candidato).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-files",
+        "reviewed_paths": [
+          "server/server_mgmt.go",
+          "server/platform_tools.go",
+          "server/server.go"
+        ],
+        "invariant": "CRUD confina nome/caminho lexicalmente",
+        "method": "source",
+        "result": "Coberto lexical: validSkillName (server_mgmt.go:38-60), skillRelPath (1512-1542), sob requireAuth (server.go:886-899).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-files",
+        "reviewed_paths": [
+          "server/server_mgmt.go",
+          "server/assembly.go",
+          "server/platform_tools.go"
+        ],
+        "invariant": "Conteúdo importado só ganha autoridade após decisão proporcional à proveniência",
+        "method": "source",
+        "result": "Não demonstrado: mcps do frontmatter destravam no invoke (assembly.go:118-140) sem política de proveniência no upload.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-files-skill-zip-duplicate-entry-overwrites-validated-skillmd",
+      "h-files-imported-skill-content-unlocks-mcps-and-instructs-agent",
+      "h-files-skill-overwrite-removeall-rename-race-with-agent-writes",
+      "h-files-skill-crud-follows-preexisting-symlinks-outside-skilldir",
+      "h-files-skill-file-write-read-bypass-zip-size-caps"
+    ],
+    "unresolved": [
+      "Semântica skill.LoadDir/Registry da norma fora do repo",
+      "Proveniência third-party de skills e fluxo de visibilidade não observados",
+      "skillDir/FS/quota da implantação desconhecidos"
+    ]
+  },
+  {
+    "coverage_id": "server%2Fside_questions.go%23side-question%20routes%2C%20run%20and%20SSE%20events::sidequestion%2Fcontext.go%23Respond::sidequestion%2Bserver%2Bdb::ATTACK-CLASSES.md%23Injection",
+    "canonical_refs": {
+      "surface": "server/side_questions.go#side-question routes, run and SSE events",
+      "boundary": "sidequestion/context.go#Respond",
+      "subsystem": "sidequestion+server+db",
+      "attack_class": "ATTACK-CLASSES.md#Injection"
+    },
+    "surface": "server/side_questions.go#side-question routes, run and SSE events",
+    "boundary": "sidequestion/context.go#Respond",
+    "subsystem": "sidequestion+server+db",
+    "attack_class": "ATTACK-CLASSES.md#Injection",
+    "starting_paths": [
+      "server/side_questions.go",
+      "sidequestion/service.go",
+      "sidequestion/context.go",
+      "sidequestion/request.go",
+      "agent/side_questions.go",
+      "db/side_questions.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+    "selected_companion_blocks": [
+      "AI-AND-LLM.md#Context, retrieval, and memory attack classes",
+      "AI-AND-LLM.md#Output and disclosure attack classes",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Deletion, revocation, and lifecycle attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "superficie web/LLM sem smart contracts, consenso ou firmware"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "superficie web/LLM sem smart contracts, consenso ou firmware"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 2,
+    "status": "candidate",
+    "agent_id": "h-sideq",
+    "reviewed_paths": [
+      "server/side_questions.go",
+      "sidequestion/service.go",
+      "sidequestion/context.go",
+      "sidequestion/request.go",
+      "sidequestion/capture.go",
+      "agent/side_questions.go",
+      "db/side_questions.go",
+      "server/server.go",
+      "server/llmpool.go",
+      "server/chat_mentions.go",
+      "server/auth.go",
+      "agent/provider.go",
+      "agent/worker.go",
+      "agent/mainagent.go",
+      "agent/chat.go",
+      "agent/runinfo.go",
+      "sidequestion/CONTEXT_BUDGET.md",
+      "web/src/lib/side-questions.ts",
+      "web/src/hooks/use-side-questions.ts"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-sideq",
+        "reviewed_paths": [
+          "server/side_questions.go",
+          "sidequestion/service.go",
+          "sidequestion/context.go",
+          "sidequestion/request.go",
+          "sidequestion/capture.go",
+          "agent/side_questions.go",
+          "db/side_questions.go"
+        ],
+        "invariant": "Captura->persistencia->reenvio do snapshot respeitam identidade completa do destino (incl. chave/proxy)",
+        "method": "source",
+        "result": "CANDIDATO: identidade exclui api_key/proxy; snapshot integral reenviado apos rotacao so de chave/proxy (server/side_questions.go:46,195; sidequestion/context.go:359).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-sideq",
+        "reviewed_paths": [
+          "server/server.go",
+          "server/llmpool.go",
+          "server/chat_mentions.go",
+          "server/auth.go",
+          "agent/provider.go",
+          "agent/worker.go",
+          "agent/mainagent.go",
+          "agent/chat.go",
+          "agent/runinfo.go",
+          "sidequestion/CONTEXT_BUDGET.md",
+          "web/src/lib/side-questions.ts",
+          "web/src/hooks/use-side-questions.ts"
+        ],
+        "invariant": "Custo de sumarizacao limitado no agregado; SSE/cancel nao vazam a principal distinto",
+        "method": "source",
+        "result": "CANDIDATO custo: teto 12/pedido sem orcamento por sessao e sem reuso de resumo (context.go:90,300). SSE/cancel/menções avaliados sem salto (JWT admin unico).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "sidequestion-snapshot-replay-after-key-proxy-rotation",
+      "sidequestion-summary-cost-amplification-bounded-per-request"
+    ],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "server%2Ftask_archive_package.go%23archive%20restore%20extract::db%2Ftask_archives_restore.go%23json_populate%20restore::server%2Bdb::ATTACK-CLASSES.md%23Injection::task-archive",
+    "canonical_refs": {
+      "surface": "server/task_archive_package.go#archive restore extract",
+      "boundary": "db/task_archives_restore.go#json_populate restore",
+      "subsystem": "server+db",
+      "attack_class": "ATTACK-CLASSES.md#Injection",
+      "lifecycle": "task-archive"
+    },
+    "surface": "server/task_archive_package.go#archive restore extract",
+    "boundary": "db/task_archives_restore.go#json_populate restore",
+    "subsystem": "server+db",
+    "attack_class": "ATTACK-CLASSES.md#Injection",
+    "starting_paths": [
+      "server/task_archive_package.go",
+      "server/task_archives.go",
+      "db/task_archives_restore.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Export, backup, restore, and migration attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-archive",
+    "reviewed_paths": [
+      "server/server.go",
+      "server/task_archives.go",
+      "db/task_archives.go",
+      "server/task_archive_package.go",
+      "db/task_archives_restore.go",
+      "db/finding_traffic_archive.go",
+      "evidence/store.go",
+      "db/finding_traffic.go",
+      "traffic/archive.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-archive",
+        "reviewed_paths": [
+          "server/server.go",
+          "server/task_archives.go",
+          "db/task_archives.go"
+        ],
+        "invariant": "Restaurável só via job PG local, sem upload HTTP de pacote",
+        "method": "source",
+        "result": "Coberto origem HTTP: rotas por id (server.go:706-707), worker PG (task_archives.go:90-100).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-archive",
+        "reviewed_paths": [
+          "server/task_archive_package.go",
+          "server/task_archives.go"
+        ],
+        "invariant": "Extração sem zip-slip, tipos seguros, O_EXCL",
+        "method": "source",
+        "result": "Coberto archive-only (package.go:686-713); resíduo TOCTOU/mode 0777 em candidato.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-archive",
+        "reviewed_paths": [
+          "server/task_archive_package.go"
+        ],
+        "invariant": "Caps proporcionais a disco/memória/tempo",
+        "method": "source",
+        "result": "Violada: 1M entradas e 1<<47 bytes (package.go:25-26), sem vínculo a OriginalSize.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-archive",
+        "reviewed_paths": [
+          "server/task_archive_package.go",
+          "server/task_archives.go"
+        ],
+        "invariant": "SHA256 obrigatório; path sem seguir symlink",
+        "method": "source",
+        "result": "Parcial: SHA vazio pula hash (package.go:649); path só lexical (task_archives.go:425-436).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-archive",
+        "reviewed_paths": [
+          "server/task_archive_package.go"
+        ],
+        "invariant": "Install não sobrescreve, journaliza, permite recovery",
+        "method": "source",
+        "result": "Coberto na base: Lstat+journal+recovery (package.go:256-380); resíduos em candidatos.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-archive",
+        "reviewed_paths": [
+          "db/task_archives_restore.go"
+        ],
+        "invariant": "Manifesto não injeta sintaxe SQL",
+        "method": "source",
+        "result": "Coberto sintaticamente: allowlist tabela + $1::json (restore.go:388-399); problema é semântico FK/owner.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-archive",
+        "reviewed_paths": [
+          "db/task_archives_restore.go",
+          "db/finding_traffic_archive.go"
+        ],
+        "invariant": "Linhas pertencem a snapshot.TaskID/ExplorationID e allowlists",
+        "method": "source",
+        "result": "Violada: remap só asset_id (restore.go:553-591); demais FKs verbatim via json_populate.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-archive",
+        "reviewed_paths": [
+          "db/task_archives_restore.go",
+          "server/task_archives.go"
+        ],
+        "invariant": "Restore idempotente/atômico sem envenenar sequences",
+        "method": "source",
+        "result": "Parcial: TX única; resíduo stub RowsAffected e IDs explícitos sem setval (restore.go:304-330,399-430).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-archive",
+        "reviewed_paths": [
+          "evidence/store.go",
+          "db/finding_traffic.go",
+          "db/finding_traffic_archive.go"
+        ],
+        "invariant": "Evidence só com hash/length e binding da task",
+        "method": "source",
+        "result": "Coberto integridade: writeBody confere SHA+length (store.go:79-84), bindings validados (finding_traffic_archive.go:44-61).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-archive",
+        "reviewed_paths": [
+          "traffic/archive.go",
+          "server/task_archives.go"
+        ],
+        "invariant": "Tráfego pertence ao archive e não persiste em falha PG",
+        "method": "source",
+        "result": "Violada: ImportArchive antes da TX PG, sem amarrar Hosts/TaskID (archive.go:134-219).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-archive-restore-populate-rebinds-no-owner-fks",
+      "h-archive-extract-absurd-caps-disk-memory-exhaustion",
+      "h-archive-restore-external-installs-persist-on-db-failure",
+      "h-archive-restore-sha-empty-and-lexical-path-validation",
+      "h-archive-extract-install-symlink-toctou-mode0777",
+      "h-archive-restore-stub-zero-row-and-explicit-ids-sequence"
+    ],
+    "unresolved": [
+      "Escrita local em archives/DB por principal menos confiável não demonstrada",
+      "Transferência entre instâncias desconhecida",
+      "ACLs/quota do dataDir não observados"
+    ],
+    "lifecycle": "task-archive"
+  },
+  {
+    "coverage_id": "server%2Fupdate.go%23update%20apply%20rollback%20endpoints::selfupdate%2Fstage.go%23Stage::selfupdate%2Bserver::ATTACK-CLASSES.md%23Chained%20vulnerabilities%20and%20trust%20boundaries::binary-version",
+    "canonical_refs": {
+      "surface": "server/update.go#update apply rollback endpoints",
+      "boundary": "selfupdate/stage.go#Stage",
+      "subsystem": "selfupdate+server",
+      "attack_class": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries",
+      "lifecycle": "binary-version"
+    },
+    "surface": "server/update.go#update apply rollback endpoints",
+    "boundary": "selfupdate/stage.go#Stage",
+    "subsystem": "selfupdate+server",
+    "attack_class": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries",
+    "starting_paths": [
+      "selfupdate/stage.go",
+      "selfupdate/bootstrap.go",
+      "selfupdate/github.go",
+      "server/update.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries",
+    "selected_companion_blocks": [
+      "SUPPLY-CHAIN-AND-RELEASE.md#Release and update attack classes",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Universal moves",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-update",
+    "reviewed_paths": [
+      "selfupdate/github.go",
+      "selfupdate/stage.go",
+      "selfupdate/bootstrap.go",
+      "server/update.go",
+      "selfupdate/selfupdate.go",
+      "server/server.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-update",
+        "reviewed_paths": [
+          "selfupdate/github.go"
+        ],
+        "invariant": "Fonte fixa HTTPS com allowlist e TLS padrão",
+        "method": "source",
+        "result": "Controle forte: repo fixo (github.go:25), allowlist hosts (31-37), redirects rechecados (77-83), sem InsecureSkipVerify (63-75).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-update",
+        "reviewed_paths": [
+          "selfupdate/stage.go",
+          "selfupdate/github.go"
+        ],
+        "invariant": "Download limitado e SHA256SUMS obrigatório fail-closed",
+        "method": "source",
+        "result": "Forte contra corrupção: recusa ausente (stage.go:136-151), caps 512MiB (204-222,288-292); não autentica publisher.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-update",
+        "reviewed_paths": [
+          "selfupdate/stage.go"
+        ],
+        "invariant": "Extração sem zip-slip, só executável esperado com teto",
+        "method": "source",
+        "result": "Coberto traversal: basename artex (stage.go:260-273), destino fixo; resíduo primeiro entry homônimo.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-update",
+        "reviewed_paths": [
+          "selfupdate/bootstrap.go",
+          "selfupdate/stage.go"
+        ],
+        "invariant": "Smoke test sem segredos do ambiente",
+        "method": "source",
+        "result": "Forte: allowlist env (bootstrap.go:184-205); resíduo: executa com usuário do serviço sem sandbox.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-update",
+        "reviewed_paths": [
+          "server/update.go",
+          "selfupdate/selfupdate.go"
+        ],
+        "invariant": "Apply recusa versão menor/igual e única atualização em curso",
+        "method": "source",
+        "result": "Presente: CompareVersions (selfupdate.go:126-167), recusa cmp>=0 (update.go:289-296), slot único em memória (143-152).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-update",
+        "reviewed_paths": [
+          "selfupdate/bootstrap.go",
+          "selfupdate/stage.go"
+        ],
+        "invariant": "Staged re-verificado; rollback automático conta tentativas",
+        "method": "source",
+        "result": "Parcial: verifyStaged re-hash+smoke (bootstrap.go:169-180); .sha256 irmão sem assinatura; settle só timer 30s.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-update",
+        "reviewed_paths": [
+          "server/server.go",
+          "server/update.go"
+        ],
+        "invariant": "Autorização proporcional para substituir executável/downgrade",
+        "method": "source",
+        "result": "Violação por desenho: JWT único sem step-up/papel/confirmação por digest (server.go:672-679).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-update",
+        "reviewed_paths": [
+          "selfupdate/bootstrap.go",
+          "server/update.go"
+        ],
+        "invariant": "Rollback só restaura binário íntegro não-vulnerável",
+        "method": "source",
+        "result": "Violado como política: .old indefinido sem piso/hash (bootstrap.go:143-160,256-269).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-update",
+        "reviewed_paths": [
+          "server/update.go",
+          "selfupdate/stage.go",
+          "selfupdate/bootstrap.go"
+        ],
+        "invariant": "Stage/swap/rollback exclusivos e tolerantes a crash",
+        "method": "source",
+        "result": "Violado em concorrência: lock só em memória, rollback não adquire slot (update.go:323-327), swap multi-rename (bootstrap.go:240-254).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-update-unsigned-sha256sums-same-channel-release-compromise",
+      "h-update-single-jwt-no-stepup-apply-rollback",
+      "h-update-bootstrap-attempt-counting-misses-prebootstrap-crashes",
+      "h-update-manual-rollback-indefinite-downgrade-old-binary",
+      "h-update-apply-rollback-concurrent-swap-race",
+      "H1",
+      "H12"
+    ],
+    "unresolved": [
+      "Proteções do repo GitHub/CI não observáveis no checkout",
+      "ACLs do diretório do executável desconhecidas",
+      "Supervisor/instância única fora do escopo da unidade"
+    ],
+    "lifecycle": "binary-version"
+  },
+  {
+    "coverage_id": "server%2Fworkspace.go%23workspace%20file%20manager::server%2Fworkspace.go%23wsResolve::server::ATTACK-CLASSES.md%23Resource%20and%20file%20handling",
+    "canonical_refs": {
+      "surface": "server/workspace.go#workspace file manager",
+      "boundary": "server/workspace.go#wsResolve",
+      "subsystem": "server",
+      "attack_class": "ATTACK-CLASSES.md#Resource and file handling"
+    },
+    "surface": "server/workspace.go#workspace file manager",
+    "boundary": "server/workspace.go#wsResolve",
+    "subsystem": "server",
+    "attack_class": "ATTACK-CLASSES.md#Resource and file handling",
+    "starting_paths": [
+      "server/workspace.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Tenant and object-isolation attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-files",
+    "reviewed_paths": [
+      "server/workspace.go",
+      "server/server_mgmt.go",
+      "server/chatupload.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-files",
+        "reviewed_paths": [
+          "server/workspace.go"
+        ],
+        "invariant": "wsResolve confina caminhos dentro da raiz",
+        "method": "source",
+        "result": "Apenas lexical: Clean+prefixo (workspace.go:29-35); sem EvalSymlinks — candidato symlink.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-files",
+        "reviewed_paths": [
+          "server/workspace.go",
+          "server/server_mgmt.go"
+        ],
+        "invariant": "Escrita tem teto próprio e quota agregada",
+        "method": "source",
+        "result": "Candidato: wsWrite sem teto (workspace.go:139-159); upload 512MiB por requisição sem quota total (239).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-files",
+        "reviewed_paths": [
+          "server/workspace.go",
+          "server/chatupload.go"
+        ],
+        "invariant": "Temporários multipart são removidos",
+        "method": "source",
+        "result": "Candidato: ParseMultipartForm(32MiB) sem RemoveAll (workspace.go:240; chatupload.go:85).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-files-workspace-wsresolve-lexical-follows-symlinks",
+      "h-files-workspace-write-unbounded-and-upload-no-aggregate-quota",
+      "h-files-workspace-upload-multipart-temp-files-not-removed"
+    ],
+    "unresolved": [
+      "Quem planta symlink no workDir (tools norma) fora do repo",
+      "Privilégio symlink Windows vs Linux e ACLs não observados"
+    ]
+  },
+  {
+    "coverage_id": "traffic%2Ftraffic.go%23MITM%20recorded%20traffic::traffic%2Ftraffic.go%23record::traffic::ATTACK-CLASSES.md%23Feature%20abuse%20and%20data%20leakage::traffic-records",
+    "canonical_refs": {
+      "surface": "traffic/traffic.go#MITM recorded traffic",
+      "boundary": "traffic/traffic.go#record",
+      "subsystem": "traffic",
+      "attack_class": "ATTACK-CLASSES.md#Feature abuse and data leakage",
+      "lifecycle": "traffic-records"
+    },
+    "surface": "traffic/traffic.go#MITM recorded traffic",
+    "boundary": "traffic/traffic.go#record",
+    "subsystem": "traffic",
+    "attack_class": "ATTACK-CLASSES.md#Feature abuse and data leakage",
+    "starting_paths": [
+      "traffic/traffic.go"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Feature abuse and data leakage",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Derived-data and disclosure attack classes",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-trev",
+    "reviewed_paths": [
+      "traffic/traffic.go",
+      "server/manager.go",
+      "server/server.go",
+      "db/assets.go"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-trev",
+        "reviewed_paths": [
+          "traffic/traffic.go",
+          "server/manager.go"
+        ],
+        "invariant": "Credenciais plaintext não entregues ao modelo de outra tarefa/host",
+        "method": "source",
+        "result": "Violada como candidato: headers verbatim (traffic.go:450-451), schema sem task (41-72), Tools Allowed sem ctx (2001-2024).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-trev",
+        "reviewed_paths": [
+          "traffic/traffic.go",
+          "server/manager.go"
+        ],
+        "invariant": "TLS upstream verificado",
+        "method": "source",
+        "result": "Violada como candidato: SslInsecure:true hardcoded (traffic.go:204-208); semântica lib é blocker.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-trev",
+        "reviewed_paths": [
+          "traffic/traffic.go"
+        ],
+        "invariant": "Falha não desliga gravação permanentemente por host",
+        "method": "source",
+        "result": "Violada como candidato: passthrough permanente por substring de erro (traffic.go:402-431), sem expiração localizada.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-trev",
+        "reviewed_paths": [
+          "traffic/traffic.go",
+          "server/server.go"
+        ],
+        "invariant": "Busca/leitura respeitam fronteira do operador; sem oracle cross-task",
+        "method": "source",
+        "result": "Parcial: HTTP sob JWT, mas tools sem predicado de tarefa e IDs previsíveis (traffic.go:445-448,2070-2114).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-trev",
+        "reviewed_paths": [
+          "traffic/traffic.go",
+          "db/assets.go",
+          "server/server.go"
+        ],
+        "invariant": "Delete/GC removem derivados; retenção finita/escopada",
+        "method": "source",
+        "result": "Parcial: delete transacional + GC blobs; reclaim assíncrono limitado, sem TTL geral (traffic.go:1734-1748).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "h-trev-traffic-tools-global-plaintext-cross-task-model-disclosure",
+      "h-trev-mitm-ssl-insecure-upstream-target-impersonation",
+      "h-trev-mitm-passthrough-target-triggered-permanent-unrecorded-traffic"
+    ],
+    "unresolved": [
+      "Semântica SslInsecure go-mitmproxy fora do repo",
+      "traffic_capture/bindings reais não observados",
+      "Conhecimento de host/ID cross-task depende de contexto/injeção"
+    ],
+    "lifecycle": "traffic-records"
+  },
+  {
+    "coverage_id": "web%2Fsrc%2Flib%2Fauth.ts%23browser%20token%20storage::web%2Fsrc%2Fproxy.ts%23client%20gate::web::ATTACK-CLASSES.md%23Injection::browser-session",
+    "canonical_refs": {
+      "surface": "web/src/lib/auth.ts#browser token storage",
+      "boundary": "web/src/proxy.ts#client gate",
+      "subsystem": "web",
+      "attack_class": "ATTACK-CLASSES.md#Injection",
+      "lifecycle": "browser-session"
+    },
+    "surface": "web/src/lib/auth.ts#browser token storage",
+    "boundary": "web/src/proxy.ts#client gate",
+    "subsystem": "web",
+    "attack_class": "ATTACK-CLASSES.md#Injection",
+    "starting_paths": [
+      "web/src/lib/auth.ts",
+      "web/src/lib/api.ts",
+      "web/src/proxy.ts"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+    "selected_companion_blocks": [
+      "CLIENT-SIDE.md#DOM and object-state attack classes",
+      "CLIENT-SIDE.md#Service-worker and browser-storage attack classes",
+      "CLIENT-SIDE.md#Core discipline",
+      "CLIENT-SIDE.md#Universal moves",
+      "CLIENT-SIDE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Smart contracts and consensus",
+        "reason": "alvo sem smart contracts (recon 1a/1c)"
+      },
+      {
+        "block": "ATTACK-CLASSES.md#More to check: Firmware and devices",
+        "reason": "alvo sem firmware/dispositivos (recon 1a/1c)"
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "h-web",
+    "reviewed_paths": [
+      "web/src/lib/auth.ts",
+      "web/src/lib/api.ts",
+      "web/src/app/(auth)/login/page.tsx",
+      "web/src/app/(main)/_components/sidebar/nav-user.tsx",
+      "server/auth.go",
+      "web/src/proxy.ts",
+      "web/src/app/(main)/layout.tsx",
+      "web/src/hooks/use-current-user.ts",
+      "web/src/lib/mock/enabled.ts",
+      "web/src/components/markdown.tsx",
+      "web/src/scripts/theme-boot.tsx",
+      "web/src/components/ui/chart.tsx",
+      "web/src/app/(main)/dashboard/page.tsx",
+      "web/src/app/(main)/function/assets/page.tsx",
+      "web/src/app/(main)/function/tasks/detail/_tabs/report-tab.tsx",
+      "web/src/app/(main)/function/findings/detail/page.tsx",
+      "web/src/components/transcript.tsx",
+      "web/src/app/(main)/system/settings/_components/update-card.tsx",
+      "web/src/app/(main)/_components/sidebar/search-dialog.tsx",
+      "web/src/lib/chat-send-mode.ts"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h-web",
+        "reviewed_paths": [
+          "web/src/lib/auth.ts",
+          "web/src/lib/api.ts",
+          "web/src/app/(auth)/login/page.tsx",
+          "web/src/app/(main)/_components/sidebar/nav-user.tsx",
+          "server/auth.go"
+        ],
+        "invariant": "JWT 7d não legível por JS nem reutilizável após logout-cliente",
+        "method": "source",
+        "result": "Violado-condicional: localStorage+cookie não-HttpOnly (auth.ts:20-25), clearToken só cliente (28-31), rotação só na troca de senha.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-web",
+        "reviewed_paths": [
+          "web/src/lib/auth.ts",
+          "web/src/proxy.ts",
+          "web/src/app/(main)/layout.tsx",
+          "web/src/app/(auth)/login/page.tsx",
+          "web/src/hooks/use-current-user.ts",
+          "server/auth.go"
+        ],
+        "invariant": "Payload não verificado/gates locais não concedem autoridade",
+        "method": "source",
+        "result": "OK no servidor: verifyJWT HS256 é a fronteira real; confusão só de UI.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-web",
+        "reviewed_paths": [
+          "web/src/lib/auth.ts",
+          "web/src/lib/api.ts",
+          "web/src/proxy.ts",
+          "web/src/lib/mock/enabled.ts"
+        ],
+        "invariant": "Mock demo não autentica no backend real",
+        "method": "source",
+        "result": "OK-condicional: http() desvia p/ mockHandle antes do fetch (api.ts:115-116).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-web",
+        "reviewed_paths": [
+          "web/src/components/markdown.tsx",
+          "web/src/scripts/theme-boot.tsx",
+          "web/src/components/ui/chart.tsx",
+          "web/src/app/(main)/dashboard/page.tsx",
+          "web/src/app/(main)/function/assets/page.tsx",
+          "web/src/app/(main)/function/tasks/detail/_tabs/report-tab.tsx",
+          "web/src/app/(main)/function/findings/detail/page.tsx",
+          "web/src/components/transcript.tsx",
+          "web/src/app/(main)/system/settings/_components/update-card.tsx",
+          "web/src/app/(main)/_components/sidebar/search-dialog.tsx"
+        ],
+        "invariant": "Dado de menor confiança não alcança sink HTML/URL sem sanitização",
+        "method": "source",
+        "result": "Parcial: sem innerHTML/eval; dangerouslySetInnerHTML só constantes; react-markdown sem rehype-raw. Exceção href asset = candidato.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h-web",
+        "reviewed_paths": [
+          "web/src/lib/auth.ts",
+          "web/src/lib/api.ts",
+          "web/src/lib/chat-send-mode.ts"
+        ],
+        "invariant": "Sincronização entre abas pós-logout",
+        "method": "source",
+        "result": "Parcial: sem storage listener p/ token, sem SW/IndexedDB; abas/EventSources obsoletos permanecem.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "browser-token-localstorage-cookie-sem-revogacao-logout",
+      "asset-url-javascript-href-sem-allowlist-esquema"
+    ],
+    "unresolved": [],
+    "lifecycle": "browser-session"
+  }
+]
