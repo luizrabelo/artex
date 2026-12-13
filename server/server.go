@@ -393,6 +393,7 @@ func (s *Server) saveLLMConfig(cfg agent.Config) error {
 	var sessionHeaderKey string
 	var retry db.RetryOverride
 	var storedProxy string
+	var storedDefault *db.LLMProfile
 	if profs, _ := s.m.pg.ListProfiles(); profs != nil {
 		for _, p := range profs {
 			if p.Name == "default" {
@@ -401,22 +402,34 @@ func (s *Server) saveLLMConfig(cfg agent.Config) error {
 				sessionHeaderKey = p.SessionHeaderKey
 				retry = p.Retry
 				storedProxy = p.Proxy
+				cp := *p
+				storedDefault = &cp
 				break
 			}
 		}
 	}
-	newID, err := s.m.pg.SaveProfile(&db.LLMProfile{
+	newProf := &db.LLMProfile{
 		ID: id, Name: "default", Format: format, Model: cfg.Model, BaseURL: cfg.BaseURL, Proxy: withStoredProxyPassword(cfg.Proxy, storedProxy),
 		APIKey: cfg.APIKey, RatePerSecond: cfg.RatePerSecond, RatePerMinute: cfg.RatePerMinute,
 		ContextWindowK: cfg.ContextWindowK, ThinkingType: cfg.ThinkingType, ReasoningEffort: cfg.ReasoningEffort, IsDefault: true,
 		Priority: priority, PoolExclude: poolExclude, Streaming: streaming,
 		MaxTokens: maxTokens, MaxTokensField: maxTokensField, SessionHeaderKey: sessionHeaderKey,
 		Retry: retry,
-	})
+	}
+	newID, err := s.m.pg.SaveProfile(newProf)
 	if err != nil {
 		return err
 	}
-	return s.m.pg.SetActiveProfile(newID)
+	if err := s.m.pg.SetActiveProfile(newID); err != nil {
+		return err
+	}
+	// Same material-change rule as the profile editor: pointing the default
+	// profile at a different destination must not leave the breaker punishing
+	// (or trusting) the old one behind the unchanged profile id.
+	if storedDefault != nil && s.llmHealth != nil && llmProfileMaterialChange(storedDefault, newProf) {
+		s.llmHealth.Reset(newID)
+	}
+	return nil
 }
 
 // reapplyActiveProfile hot-reloads the engine from the active DB profile so that

@@ -1809,6 +1809,23 @@ func (s *Server) pgListProfiles(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"profiles": llmProfileDTOs(ps)})
 }
 
+// llmProfileMaterialChange reports whether an edit changed where requests
+// actually go: provider format, endpoint, credential, model, or egress
+// proxy. Cosmetic/ordering edits (name, priority, rate limits, pool_exclude)
+// do not count — the destination is unchanged, so the breaker's memory of
+// it stays valid. Both arguments are fully-merged profiles (proxy password
+// already restored); either may be nil (create), which never counts.
+func llmProfileMaterialChange(old, new *db.LLMProfile) bool {
+	if old == nil || new == nil {
+		return false
+	}
+	return old.Format != new.Format ||
+		old.BaseURL != new.BaseURL ||
+		old.APIKey != new.APIKey ||
+		old.Model != new.Model ||
+		old.Proxy != new.Proxy
+}
+
 func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -1834,11 +1851,17 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	// Read DTOs never expose the proxy password. When an edit round-trips a
 	// password-less proxy URL for the same endpoint as the stored one, restore
 	// the stored password so unrelated profile edits do not silently strip
-	// proxy authentication.
-	if p.ID != 0 && p.Proxy != "" {
-		if stored, err := pg.ProfileByID(p.ID); err == nil && stored != nil {
-			p.Proxy = withStoredProxyPassword(p.Proxy, stored.Proxy)
+	// proxy authentication. The stored profile is loaded once here: it feeds
+	// both this merge and the material-change check after the save, which
+	// decides whether the circuit breaker must forget this profile's past.
+	var stored *db.LLMProfile
+	if p.ID != 0 {
+		if st, err := pg.ProfileByID(p.ID); err == nil {
+			stored = st
 		}
+	}
+	if stored != nil && p.Proxy != "" {
+		p.Proxy = withStoredProxyPassword(p.Proxy, stored.Proxy)
 	}
 	// Output limits: negative values are meaningless, so normalize them to zero
 	// (do not send the field). The field-name switch is only used by Chat Completions;
@@ -1855,6 +1878,14 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
+	}
+	// A material edit (provider/endpoint/key/model/proxy) changes the actual
+	// destination behind this profile id, but breaker state is keyed by id
+	// alone: without invalidating it, the corrected destination stays
+	// punished by the old one's failures — and a newly broken destination
+	// would inherit the old one's clean record — until cooling-off expires.
+	if stored != nil && s.llmHealth != nil && llmProfileMaterialChange(stored, &p) {
+		s.llmHealth.Reset(id)
 	}
 	// Editing a profile rebuilds any task pinned to it on its next round. Reapply
 	// the active profile too: the global fallback and explicit task chains must
