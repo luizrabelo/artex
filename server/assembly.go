@@ -292,6 +292,17 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 				log.Printf("[tools] duplicate tool name %q dropped during resolve (fail-closed)", t.Name())
 				continue
 			}
+			// Sandbox mode: host PTY shell tools never enter a session (they
+			// would execute outside the container), and Bash is swapped for
+			// the container-backed implementation before any decoration.
+			if sandboxActive() && shellSessionTools[t.Name()] {
+				continue
+			}
+			if sandboxActive() && t.Name() == "Bash" {
+				if key, root, ok := sandboxBashForRun(runInfo); ok {
+					t = activeSandbox.BashTool(key, root)
+				}
+			}
 			row, known := byKey[t.Name()]
 			if !known { // MCP/skill/host tool: no row → untouched
 				out = append(out, t)
@@ -332,7 +343,7 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 				shellHints = append(shellHints, "- "+row.Key+": "+row.Description)
 			}
 		}
-		if len(shellHints) > 0 {
+		if len(shellHints) > 0 && !sandboxActive() {
 			note := "\n\nThe following tools are installed in this Bash environment and can be invoked directly:\n" + strings.Join(shellHints, "\n")
 			for i, t := range out {
 				if t.Name() == "Bash" {
@@ -345,7 +356,7 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 		// web_search), NOT by tools-table binding. When on, inject the 5 shell_* tools
 		// and COUPLE the Bash description addendum so it points at shell_open — and never
 		// dangles when off. See the interactive shell design document, §14.2.
-		if !actool.InteractiveShellDisabled() {
+		if !sandboxActive() && !actool.InteractiveShellDisabled() {
 			if a, err := pg.GetAgentByKey(agentKey); err == nil && a != nil && a.InteractiveShell {
 				out = append(out, actool.ShellSessionTools()...)
 				for i, t := range out {

@@ -4,6 +4,15 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.8] - 2026-12-13
+
+### Sandbox execution (required by default)
+
+- **Agent shell commands now run in per-task Docker containers by default.** `ARTEX_SANDBOX` selects the mode: `required` (default) and `docker` run Bash inside a long-lived, labeled container per task (or chat session) with the task directory bind-mounted at `/work` and the traffic CA mounted read-only; `local` keeps host execution as an explicit opt-out (loud startup warning). **Required/docker modes fail startup when no Docker daemon is reachable** — commands never silently fall back to the host; mid-flight Docker failures surface as tool errors. The toolbox image (`sandbox/Dockerfile`, embedded) is built on demand when missing (pre-build it with `docker build`, or set `ARTEX_SANDBOX_IMAGE`).
+- **The server is the only process that talks to Docker.** Containers get no socket mount, no `DOCKER_HOST` (stripped from the exec environment along with all `DOCKER_*` keys), no privileged mode, `no-new-privileges`, and a PID cap. Session env is translated into container terms (task paths → `/work`, loopback proxy → `host.docker.internal`), so HTTP(S) still flows through the recording proxy and the target gate authorizes egress as before.
+- **Bash semantics in sandbox**: same `command`/`timeout_ms`/`run_in_background` surface. Foreground timeouts kill the command (no auto-background; the tool result says so), background jobs run detached with output appended to a log file under the working directory's `.bg/` for polling via Read. The SDK's host interactive-shell tools (`shell_open`/`shell_send`/`shell_read`/`shell_close`/`shell_list`) are withheld in sandbox sessions, and **stdio MCP servers are refused** while sandbox execution is active (they are host processes; HTTP/SSE MCP remains available).
+- Task containers are removed on task deletion; leftover containers are labeled (`artex.sandbox=1`) for operator pruning (`docker ps -a --filter label=artex.sandbox=1`).
+
 ## [0.4.7] - 2026-12-13
 
 ### Target gate (approved egress scope)
