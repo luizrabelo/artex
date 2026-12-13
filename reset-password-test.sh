@@ -5,7 +5,7 @@
 # static greps then pin the no-argv/no-echo constructions so they cannot creep
 # back. Runs without a database:  bash reset-password-test.sh
 set -uo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 FAIL=0
 
 TMP=$(mktemp -d)
