@@ -381,6 +381,23 @@ func isLocalPostgresHost(host string) bool {
 	return false
 }
 
+// sensitiveDSNKeys are query/fragment/keyword parameter names whose values
+// are credential-bearing and must never survive redaction.
+var sensitiveDSNKeys = map[string]bool{
+	"password": true, "passwd": true, "pgpassword": true, "pass": true, "pwd": true,
+	"access_token": true, "refresh_token": true, "id_token": true, "token": true,
+	"auth": true, "api_key": true, "apikey": true, "x-api-key": true,
+	"secret": true, "client_secret": true,
+}
+
+func maskSensitiveValues(q url.Values) {
+	for k := range q {
+		if sensitiveDSNKeys[strings.ToLower(k)] {
+			q[k] = []string{"****"}
+		}
+	}
+}
+
 // String is a redacted view of the resolved DSN (password masked) for logging.
 // It never returns the raw DSN: on parse error a conservative textual mask is
 // applied instead, so a malformed DSN cannot leak its secret via logs/errors.
@@ -392,24 +409,62 @@ func Redact(dsn string) string {
 	if u.User != nil {
 		if _, hasPw := u.User.Password(); hasPw {
 			u.User = url.UserPassword(u.User.Username(), "****")
+		} else if u.User.Username() != "" {
+			// Token-only userinfo (postgres://<token>@host/db): a bare
+			// "username" may itself be a credential, so mask it whole.
+			// A plain username-only DSN is masked as well — fail closed.
+			u.User = url.User("****")
+		}
+	}
+	if u.RawQuery != "" {
+		q := u.Query()
+		maskSensitiveValues(q)
+		u.RawQuery = q.Encode()
+	}
+	if u.Fragment != "" && strings.Contains(u.Fragment, "=") {
+		if f, ferr := url.ParseQuery(u.Fragment); ferr == nil {
+			maskSensitiveValues(f)
+			u.Fragment = f.Encode()
 		}
 	}
 	return redactDSNTextual(u.String())
 }
 
 // redactDSNTextual masks credentials without parsing the DSN: it removes the
-// password from a scheme://user:pass@host authority and from any
-// password=<value> parameter, independent of whether the DSN is well-formed.
+// password (or token-only userinfo) from a scheme://user@host authority and
+// the value of any sensitive <key>=<value> parameter, independent of
+// whether the DSN is well-formed.
 func redactDSNTextual(dsn string) string {
 	out := dsn
-	lower := strings.ToLower(out)
-	if i := strings.Index(lower, "password="); i >= 0 {
-		start := i + len("password=")
-		end := start
-		for end < len(out) && out[end] != ' ' && out[end] != '&' && out[end] != ';' && out[end] != '\'' {
-			end++
+	// Sensitive key=value parameters (URL query and keyword DSN forms),
+	// matched case-insensitively in a single left-to-right scan.
+	{
+		lower := strings.ToLower(out)
+		var b strings.Builder
+		pos := 0
+		for pos < len(out) {
+			nextIdx, nextKeyLen := -1, 0
+			for key := range sensitiveDSNKeys {
+				if rel := strings.Index(lower[pos:], key+"="); rel >= 0 {
+					if nextIdx < 0 || pos+rel < nextIdx {
+						nextIdx, nextKeyLen = pos+rel, len(key)+1
+					}
+				}
+			}
+			if nextIdx < 0 {
+				b.WriteString(out[pos:])
+				break
+			}
+			start := nextIdx + nextKeyLen
+			end := start
+			for end < len(out) && out[end] != ' ' && out[end] != '&' && out[end] != ';' && out[end] != '\'' && out[end] != '#' {
+				end++
+			}
+			b.WriteString(out[pos:start])
+			b.WriteString("****")
+			pos = end
 		}
-		out = out[:start] + "****" + out[end:]
+		out = b.String()
 	}
 	if i := strings.Index(out, "://"); i >= 0 {
 		rest := out[i+3:]
@@ -420,6 +475,8 @@ func redactDSNTextual(dsn string) string {
 		if at := strings.Index(authority, "@"); at >= 0 {
 			if colon := strings.Index(authority[:at], ":"); colon >= 0 {
 				out = out[:i+3] + authority[:colon+1] + "****" + authority[at:] + rest[len(authority):]
+			} else if at > 0 && authority[:at] != "****" {
+				out = out[:i+3] + "****" + authority[at:] + rest[len(authority):]
 			}
 		}
 	}

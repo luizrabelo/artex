@@ -201,6 +201,8 @@ func TestRequireAuthRejectsRevokedTokenAndLegacyFallback(t *testing.T) {
 	// Legacy pre-jti tokens can still be revoked via the token fingerprint.
 	legacy, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
 		Subject:   "ARTEX",
+		Issuer:    jwtIssuer,
+		Audience:  jwt.ClaimStrings{jwtAudience},
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
 	}).SignedString(key)
@@ -363,8 +365,9 @@ func TestValidatePassword(t *testing.T) {
 	}{
 		{"empty", "", true},
 		{"seven characters", "1234567", true},
-		{"eight characters", "12345678", false},
-		{"eight multibyte characters counted as runes", strings.Repeat("é", 8), false},
+		{"eleven characters", "12345678901", true},
+		{"twelve characters", "123456789012", false},
+		{"twelve multibyte characters counted as runes", strings.Repeat("é", 12), false},
 		{"three multibyte characters exceed 8 bytes but have only 3 runes", "ééé", true},
 		{"72 bytes", strings.Repeat("a", 72), false},
 		{"73 bytes exceed bcrypt limit", strings.Repeat("a", 73), true},
@@ -374,5 +377,76 @@ func TestValidatePassword(t *testing.T) {
 				t.Fatalf("validatePassword(%q)=%q, wantErr=%v", tc.pw, got, tc.wantErr)
 			}
 		})
+	}
+}
+
+func TestJWTRequiresIssuerAudienceAndHS256(t *testing.T) {
+	key := []byte("0123456789abcdef0123456789abcdef")
+	good, err := signJWT(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parseJWT(good, key); err != nil {
+		t.Fatalf("signed token should verify: %v", err)
+	}
+	claims := func() jwt.RegisteredClaims {
+		return jwt.RegisteredClaims{
+			Subject:   "ARTEX",
+			Issuer:    jwtIssuer,
+			Audience:  jwt.ClaimStrings{jwtAudience},
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+		}
+	}
+	// HS384 is in the HMAC family but not the pinned algorithm.
+	hs384, err := jwt.NewWithClaims(jwt.SigningMethodHS384, claims()).SignedString(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parseJWT(hs384, key); err == nil {
+		t.Fatal("HS384 token must be rejected")
+	}
+	// Missing issuer/audience (pre-upgrade token shape) is rejected.
+	noIss := claims()
+	noIss.Issuer = ""
+	noIss.Audience = nil
+	legacy, err := jwt.NewWithClaims(jwt.SigningMethodHS256, noIss).SignedString(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parseJWT(legacy, key); err == nil {
+		t.Fatal("token without issuer/audience must be rejected")
+	}
+	// Wrong audience is rejected.
+	wrongAud := claims()
+	wrongAud.Audience = jwt.ClaimStrings{"someone-else"}
+	other, err := jwt.NewWithClaims(jwt.SigningMethodHS256, wrongAud).SignedString(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parseJWT(other, key); err == nil {
+		t.Fatal("token with a foreign audience must be rejected")
+	}
+}
+
+func TestHealthHidesVersionFromAnonymousCallers(t *testing.T) {
+	s := &Server{jwtKey: []byte("0123456789abcdef0123456789abcdef")}
+	// Anonymous liveness probe: no version disclosed.
+	w := httptest.NewRecorder()
+	s.health(w, httptest.NewRequest("GET", "/api/health", nil))
+	if strings.Contains(w.Body.String(), `"version"`) {
+		t.Fatalf("anonymous health response leaked the build version: %s", w.Body.String())
+	}
+	// Authenticated caller (session cookie rides along same-origin): version shown.
+	tok, err := signJWT(s.jwtKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("GET", "/api/health", nil)
+	r.AddCookie(&http.Cookie{Name: "artex_token", Value: tok})
+	w = httptest.NewRecorder()
+	s.health(w, r)
+	if !strings.Contains(w.Body.String(), `"version"`) {
+		t.Fatalf("authenticated health response should include the version: %s", w.Body.String())
 	}
 }

@@ -75,7 +75,7 @@ func run() int {
 	}
 
 	var (
-		addr    = flag.String("addr", ":8787", "HTTP listen address")
+		addr    = flag.String("addr", "127.0.0.1:8787", "HTTP listen address (loopback by default; use -addr :8787 to listen on all interfaces)")
 		dataDir = flag.String("data", filepath.Join(config.BaseDir(), "data"), "data directory for SQLite stores (default: data/ next to the executable)")
 		proxy   = flag.String("proxy", "127.0.0.1:8788", "traffic recording proxy address (empty to disable)")
 	)
@@ -141,9 +141,20 @@ func run() int {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
+	// Everything that reads secrets from the environment has now run (the
+	// database is open; the env LLM profile is resolved inside server.New).
+	// Scrub them from this process's environment so agent subprocesses
+	// (shell tools, custom tools, smoke tests) cannot inherit credentials
+	// such as the database DSN or provider API keys.
+	scrubbed := scrubStartupSecrets()
+	if scrubbed > 0 {
+		log.Printf("[security] scrubbed %d secret environment variable(s) from the process environment", scrubbed)
+	}
+
 	// A wildcard listen address is sometimes required (e.g. Docker port
-	// publishing forwards to the container interface), so the default stays
-	// permissive — but warn proportionally: the API is protected by a
+	// publishing forwards to the container interface; the shipped image
+	// passes -addr :8787 explicitly). The binary default is loopback — warn
+	// proportionally when an operator widens it: the API is protected by a
 	// single-operator JWT and must not be casually exposed on a LAN.
 	if host, _, err := net.SplitHostPort(*addr); err == nil && (host == "" || host == "0.0.0.0" || host == "::") {
 		log.Printf("[security] WARNING: ARTEX listens on %s (all interfaces). For single-host deployments bind loopback explicitly (-addr 127.0.0.1:8787), and for remote access front it with a TLS reverse proxy.", *addr)
@@ -172,6 +183,44 @@ func run() int {
 	defer cancel()
 	_ = httpSrv.Shutdown(shutdownCtx)
 	return code
+}
+
+// scrubStartupSecrets unsets secret-bearing environment variables from this
+// process so subprocesses spawned by agent tools cannot inherit them. It
+// must run only after every startup consumer has read its secrets (database
+// open, env LLM profile resolution); runtime code keeps its copies in
+// memory (open pool, resolved profiles). The operator's shell environment
+// is unaffected — a supervising start script relaunches us with a fresh
+// environment on restart. Returns the number of variables scrubbed.
+func scrubStartupSecrets() int {
+	scrubbed := 0
+	for _, kv := range os.Environ() {
+		name, _, _ := strings.Cut(kv, "=")
+		if isSecretEnvName(name) {
+			_ = os.Unsetenv(name)
+			scrubbed++
+		}
+	}
+	return scrubbed
+}
+
+// isSecretEnvName classifies an environment variable name as secret-bearing:
+// the database DSN, the well-known provider key variables, and any ARTEX_
+// variable whose name advertises a credential.
+func isSecretEnvName(name string) bool {
+	switch name {
+	case "ARTEX_PG_DSN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY":
+		return true
+	}
+	if !strings.HasPrefix(name, "ARTEX_") {
+		return false
+	}
+	for _, marker := range []string{"_KEY", "_TOKEN", "_SECRET", "_PASSWORD", "_DSN"} {
+		if strings.Contains(name, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 // wantsHelp reports whether the invocation asks for usage (-h/-help/--help in

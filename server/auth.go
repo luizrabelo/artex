@@ -31,8 +31,14 @@ const (
 	// bypassed by calling the API directly. The maximum is bcrypt's hard limit:
 	// GenerateFromPassword returns ErrPasswordTooLong above 72 bytes, so reject early
 	// rather than showing a vague password-hashing error.
-	minPasswordRunes = 8
+	minPasswordRunes = 12
 	maxPasswordBytes = 72
+
+	// Tokens are bound to this service and this console: validation pins the
+	// issuer and audience so a JWT minted for another purpose (even with a
+	// leaked key copy) does not authenticate here.
+	jwtIssuer   = "artex"
+	jwtAudience = "artex-console"
 )
 
 // errDataSourceUnavailable is the shared response for failed password-related reads.
@@ -134,6 +140,8 @@ func signJWT(key []byte) (string, error) {
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
 		ID:        hex.EncodeToString(jti[:]),
 		Subject:   "ARTEX",
+		Issuer:    jwtIssuer,
+		Audience:  jwt.ClaimStrings{jwtAudience},
 		ExpiresAt: jwt.NewNumericDate(now.Add(jwtTTL)),
 		IssuedAt:  jwt.NewNumericDate(now),
 	}).SignedString(key)
@@ -141,12 +149,17 @@ func signJWT(key []byte) (string, error) {
 
 func parseJWT(tokenStr string, key []byte) (*jwt.RegisteredClaims, error) {
 	var claims jwt.RegisteredClaims
+	// Pin HS256 exactly (not merely the HMAC family: HS384/HS512 tokens are
+	// rejected) and require our issuer/audience. Tokens issued before this
+	// validation existed carry no iss/aud and stop verifying on upgrade;
+	// with a 24h TTL the operator simply signs in again.
 	t, err := jwt.ParseWithClaims(tokenStr, &claims, func(t *jwt.Token) (any, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+		if t.Method == nil || t.Method.Alg() != jwt.SigningMethodHS256.Alg() {
 			return nil, fmt.Errorf("unexpected signing method")
 		}
 		return key, nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithIssuer(jwtIssuer), jwt.WithAudience(jwtAudience))
 	if err != nil {
 		return nil, err
 	}

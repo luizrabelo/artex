@@ -41,8 +41,8 @@ export default function SetupPage() {
       setError("The passwords do not match");
       return;
     }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters");
+    if (password.length < 12) {
+      setError("Password must be at least 12 characters");
       return;
     }
     setLoading(true);
@@ -80,7 +80,7 @@ export default function SetupPage() {
             <p className="mx-auto max-w-xl text-muted-foreground">
               {unavailable
                 ? "The backend or database is temporarily unavailable. Setup has been disabled to avoid overwriting an existing password. Restore the service and try again."
-                : "Welcome to ARTEX. Set an account password to get started (at least 8 characters)."}
+                : "Welcome to ARTEX. Set an account password to get started (at least 12 characters)."}
             </p>
           </div>
           {unavailable ? (
@@ -99,7 +99,7 @@ export default function SetupPage() {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 8 characters"
+                  placeholder="At least 12 characters"
                   autoFocus
                   autoComplete="new-password"
                 />
