@@ -4,6 +4,16 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.7] - 2026-12-13
+
+### Target gate (approved egress scope)
+
+- **Operator-approved egress scope, enforced by the recording proxy before any dial.** New `task_egress_scope` table (migration `0002_target_gate.sql`) stores per-task (or global) allowances — exact domain, domain suffix, CIDR, or IP, optionally pinned to a port. Entries are written **only** through the authenticated, password-step-up-gated HTTP API (`POST /api/egress/scope`, `DELETE /api/egress/scope/{id}`); no agent tool can create or widen scope. Listing: `GET /api/tasks/{id}/egress/scope` (task + global entries).
+- **Gate switches**: `GET/PUT /api/egress/gate` (step-up) controls `enabled` (opt-in, default off — enabling with an empty scope denies everything until approvals land) and a **kill switch** that denies all egress immediately. While enabled, the proxy authorizes every CONNECT tunnel and proxied request *before* dialing: unapproved destinations get a 403 with the reason, and the denial is auto-recorded as a pending approval (`GET /api/egress/approvals`, `POST /api/egress/approvals/{id}/decide` — deciding approved creates the scope entry for the chosen task or globally).
+- **Never-list**: loopback, link-local (including the cloud metadata address), multicast and unspecified addresses are denied even if an approval would match, and an approved domain that resolves to a never-listed address is denied too. A domain with no name approval is allowed only when *every* resolved address is covered by an IP/CIDR approval; resolution failure fails closed. Private/lab ranges remain approvable explicitly.
+- **Scope suggestions**: `POST /api/tasks/{id}/egress/suggest` extracts domain/IP/CIDR/port candidates from the task goal, description and known asset hosts to bootstrap approvals.
+- Phase limits, stated plainly: the recording proxy is shared across sessions, so decisions use the union of per-task and global entries (entries are stored per task for the upcoming per-task egress proxy to enforce strictly); and the proxy library re-resolves hosts when dialing, so authorization is by host and decision-time resolved addresses rather than a pinned-IP dial. Gate state is cached for 3s (API mutations invalidate immediately). When the gate is off, behavior is exactly as before.
+
 ## [0.4.6] - 2026-12-13
 
 ### Schema versioning

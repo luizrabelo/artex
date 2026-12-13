@@ -247,6 +247,10 @@ type Manager struct {
 	// capture is on it becomes the MITM's upstream; when capture is off it is
 	// injected into agent bash env / WebFetch directly. See ProxyAddr.
 	globalProxy string
+	// egressGate caches the target-gate snapshot (scope union + switches)
+	// consulted by the recording proxy on every connection; mutations via
+	// the API invalidate it (see egress.go).
+	egressGate *gateCache
 }
 
 // Settings keys the UI toggles at runtime.
@@ -262,8 +266,13 @@ const (
 	// (http/https/socks5). Empty = direct. Distinct from web_search_proxy (which
 	// only routes the search backend) and the per-profile LLM proxy.
 	settingGlobalProxy = "global_proxy"
-	settingWorkers     = "workers"
-	settingLLMRecord   = "llm_record"
+	// Target gate (egress scope) switches. Enabled=false (default) leaves
+	// dialing open, preserving pre-gate behavior; the kill switch denies
+	// everything immediately while enabled.
+	settingTargetGateEnabled = "target_gate_enabled"
+	settingTargetGateKill    = "target_gate_kill"
+	settingWorkers           = "workers"
+	settingLLMRecord         = "llm_record"
 	// LLM rotation/failover, off by default. When enabled, agents using the global
 	// active profile switch to the next profile if the current one is unavailable
 	// (insufficient balance, invalid key, rate limited, service error).
@@ -378,7 +387,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	if err := pg.EnsureLLMUsageTable(); err != nil {
 		log.Printf("[llmusage] create table: %v", err)
 	}
-	m := &Manager{dir: dir, pg: pg, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg)}
+	m := &Manager{dir: dir, pg: pg, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg), egressGate: newGateCache()}
 	if proxyAddr != "" {
 		tr, err := traffic.Open(filepath.Join(dir, "traffic"), proxyAddr)
 		if err != nil {
@@ -403,6 +412,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 			}
 		}
 		if tr != nil {
+			tr.SetGateFunc(m.egressGateFunc())
 			m.traffic = tr
 			go func() {
 				log.Printf("[traffic] recording proxy on %s (set HTTP_PROXY=%s + trust _ca CA)", proxyAddr, tr.ProxyAddr())
