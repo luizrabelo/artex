@@ -90,13 +90,27 @@ func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event) hook.Result {
 	ctx = intercept.WithCall(ctx, ev.ToolName, ev.Input)
 	dec, matched := g.interceptor.Match(ev.ToolName, ev.Input)
 	if !matched {
-		// No rule matched. Ask the LLM fallback judge (if enabled); when it is off
-		// or unwired, keep current behavior and allow.
+		// No rule matched. Ask the LLM fallback judge (if enabled). When it
+		// produces no verdict, the absence of a decision is NOT an approval:
+		// only an operator who deliberately turned the judge off (setting
+		// present and false) opted into rules-only mode; a never-configured
+		// judge — or one enabled but unwired/erroring — escalates to a human
+		// (ask, deny after the ask timeout) instead of executing unseen
+		// (audit finding guard-failopen-on-missing-decision).
 		d, judged := g.interceptor.Judge(ctx, ev.ToolName, ev.Input)
 		if !judged {
-			return hook.Result{}
+			configured, judgeEnabled := g.interceptor.JudgeState()
+			if missingJudgeAction(configured, judgeEnabled) != "ask" {
+				return hook.Result{}
+			}
+			dec = intercept.Decision{
+				Action:        "ask",
+				ModelFallback: true,
+				Message:       "No intercept rule matched and no judge verdict is available; human confirmation is required before execution.",
+			}
+		} else {
+			dec = d
 		}
-		dec = d
 	}
 	switch dec.Action {
 	case "deny":
@@ -121,7 +135,21 @@ func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event) hook.Result {
 		}
 		return hook.Result{}
 	}
-	return hook.Result{}
+	// Malformed/unknown action: a decision we cannot interpret must never
+	// fall through to execution. Block fail-closed.
+	g.interceptor.Log(ctx, intercept.ConvIDFromContext(ctx), dec, ev.ToolName, ev.Input, "denied")
+	return g.block(ev.ToolName, systemBlockMessage("Intercept decision was malformed; blocked fail-closed."), "")
+}
+
+// missingJudgeAction decides what happens when no rule matched and the
+// judge produced no verdict. It returns "ask" (escalate to a human) unless
+// the operator explicitly configured llm_judge_enabled=false — rules-only
+// mode is then their deliberate posture and behavior stays allow-on-no-match.
+func missingJudgeAction(configured, enabled bool) string {
+	if configured && !enabled {
+		return ""
+	}
+	return "ask"
 }
 
 // systemBlockMessage frames an intercept block as an ARTEX platform-governance

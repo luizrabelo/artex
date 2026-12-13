@@ -439,6 +439,21 @@ func (i *Interceptor) SetJudgeConfig(c JudgeConfig) error {
 	return nil
 }
 
+// JudgeState reports the operator's judge configuration posture:
+// configured = the llm_judge_enabled setting exists at all; enabled = its
+// value. The guard uses this to tell "operator deliberately turned the
+// judge off" (rules-only mode, their explicit choice) apart from "never
+// configured" (the code default, where the absence of any verdict must not
+// silently allow — see guard.missingJudgeAction). A settings read error is
+// reported as unconfigured, which the guard treats fail-closed.
+func (i *Interceptor) JudgeState() (configured, enabled bool) {
+	_, present, err := i.db.GetSetting(settingJudgeEnabled)
+	if err != nil {
+		return false, false
+	}
+	return present, i.db.GetBool(settingJudgeEnabled, false)
+}
+
 // Judge runs the LLM fallback judge for a tool call that matched no rule. It
 // returns (Decision, true) when the judge produced a terminal verdict, or
 // (Decision{}, false) when the fallback is disabled or not wired (caller then
