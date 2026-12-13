@@ -72,16 +72,22 @@ func TestDoJSONClassifiesHTTPStatus(t *testing.T) {
 	}
 }
 
-// TestDoJSONIncludesResponseSnippet verifies that peer error details are included;
-// otherwise users know only that delivery failed, not why the peer rejected it.
-func TestDoJSONIncludesResponseSnippet(t *testing.T) {
+// TestDoJSONOmitsInternalResponseSnippet verifies that a peer error body from
+// a literal internal target (the httptest loopback here) is NOT embedded in
+// the error: internal responses must never reach last_error/delivery history
+// (semi-blind read primitive). Public-target snippet inclusion is covered at
+// unit level by TestErrorSnippetOmitsInternalResponseBody.
+func TestDoJSONOmitsInternalResponseSnippet(t *testing.T) {
 	srv := replyServer(t, 400, `{"error":"invalid webhook token"}`)
 	_, err := doJSON(context.Background(), "GET", srv.URL, nil, nil)
 	if err == nil {
 		t.Fatal("expected an error")
 	}
-	if !strings.Contains(err.Error(), "invalid webhook token") {
-		t.Errorf("error should include the peer's explanation, got %v", err)
+	if strings.Contains(err.Error(), "invalid webhook token") {
+		t.Errorf("internal response body leaked into error: %v", err)
+	}
+	if !strings.Contains(err.Error(), "response body omitted for internal target") {
+		t.Errorf("error should note the omitted internal body, got %v", err)
 	}
 }
 

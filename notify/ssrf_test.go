@@ -73,7 +73,8 @@ func TestIsBlockedDialIP(t *testing.T) {
 		"169.254.1.1", "fe80::1",
 		"0.0.0.0", "::",
 		"224.0.0.1", "ff02::1",
-		"::ffff:127.0.0.1", // Unmap IPv4-mapped addresses before checking to prevent bypasses.
+		"::ffff:127.0.0.1",                                  // Unmap IPv4-mapped addresses before checking to prevent bypasses.
+		"10.0.0.5", "172.16.3.4", "192.168.1.10", "fd00::1", // RFC1918/ULA private networks.
 		"",
 	}
 	for _, s := range blocked {
@@ -81,14 +82,14 @@ func TestIsBlockedDialIP(t *testing.T) {
 			t.Errorf("%s should be rejected", s)
 		}
 	}
-	// RFC1918 private networks are **deliberately allowed**: self-hosted Mattermost/SMTP
-	// relays are common. This assertion locks down the tradeoff; if private-network
-	// checks are later added, this test forces an explicit decision rather than silently
-	// breaking existing deployments.
-	allowed := []string{"10.0.0.5", "172.16.3.4", "192.168.1.10", "8.8.8.8", "2606:4700::1111"}
+	// Public addresses stay allowed. Private networks are now denied by
+	// default (see the blocked list above); self-hosted relays on private
+	// networks require the explicit ARTEX_NOTIFY_ALLOW_LOCAL=1 opt-in, which
+	// bypasses this check at validation/dial time rather than here.
+	allowed := []string{"8.8.8.8", "2606:4700::1111"}
 	for _, s := range allowed {
 		if isBlockedDialIP(net.ParseIP(s)) {
-			t.Errorf("%s should be allowed (private networks are common valid delivery targets)", s)
+			t.Errorf("%s should be allowed (public delivery target)", s)
 		}
 	}
 }
@@ -101,13 +102,17 @@ func TestValidateHTTPURLRejectsLiteralPrivateTargets(t *testing.T) {
 		"http://127.0.0.1:8080/hook",
 		"http://169.254.169.254/latest/meta-data/",
 		"http://[::1]:8080/hook",
+		"http://10.0.0.9/hook",
+		"http://192.168.1.10/hook",
+		"http://[fd00::1]/hook",
 	} {
 		if err := validateHTTPURL(raw); err == nil {
 			t.Errorf("%s should be rejected during config validation", raw)
 		}
 	}
-	// Public and private addresses still pass (private addresses are checked at dial time).
-	for _, raw := range []string{"https://oapi.dingtalk.com/robot/send", "http://10.0.0.9/hook"} {
+	// Public addresses still pass. Hostnames are left to dial time, where
+	// blockInternalDial enforces the same ranges against the resolved IP.
+	for _, raw := range []string{"https://oapi.dingtalk.com/robot/send"} {
 		if err := validateHTTPURL(raw); err != nil {
 			t.Errorf("%s should pass validation: %v", raw, err)
 		}
@@ -195,5 +200,19 @@ func TestEmailDialGuardAllowsLoopbackWhenOptedIn(t *testing.T) {
 	}
 	if !f.sawCommand("EHLO") {
 		t.Fatal("EHLO was not observed; the session was not established")
+	}
+}
+
+// TestErrorSnippetOmitsInternalResponseBody pins the semi-blind-read fix: an
+// error response body from a literal internal target must never be embedded
+// in doJSON errors (they persist into last_error / delivery history), while
+// public targets keep their provider diagnostic body.
+func TestErrorSnippetOmitsInternalResponseBody(t *testing.T) {
+	body := []byte("internal secret payload")
+	if got := errorSnippetFor("http://192.168.1.10:8080/hook", body); strings.Contains(got, "internal secret") {
+		t.Fatalf("internal response body leaked into error snippet: %q", got)
+	}
+	if got := errorSnippetFor("https://oapi.dingtalk.com/robot/send?access_token=x", body); !strings.Contains(got, "internal secret") {
+		t.Fatalf("public target snippet should keep the diagnostic body: %q", got)
 	}
 }

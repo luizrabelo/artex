@@ -42,11 +42,15 @@ func allowLocalTargets() bool {
 
 // isBlockedDialIP reports whether the target IP is in a range denied by default for delivery.
 //
-// Deny only loopback, link-local (including cloud metadata 169.254.169.254), unspecified,
-// and multicast addresses. **Do not deny** RFC1918 private networks: self-hosted
-// Mattermost/SMTP relays on private networks are common legitimate setups, and blocking
-// them would make this unusable in real deployments. This tradeoff is deliberate:
-// block genuinely sensitive targets without breaking normal deployments.
+// Denied by default: loopback, link-local (including cloud metadata
+// 169.254.169.254), unspecified, multicast, and RFC1918/ULA private networks
+// (net.IP.IsPrivate). Allowing private destinations by default left a
+// semi-blind SSRF read primitive open: response bodies from 4xx/5xx land in
+// last_error and the delivery-history API, so an exploited admin session
+// could point a webhook at an internal service and read its responses.
+// Self-hosted relays on private networks remain available through the
+// explicit operator opt-in (AllowLocalTargetsEnv), which asserts the
+// internal network is trusted.
 func isBlockedDialIP(ip net.IP) bool {
 	if ip == nil {
 		return true
@@ -56,7 +60,7 @@ func isBlockedDialIP(ip net.IP) bool {
 		ip = v4
 	}
 	return ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-		ip.IsInterfaceLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
+		ip.IsInterfaceLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() || ip.IsPrivate()
 }
 
 // blockInternalDial is an http.Transport dialer's Control hook that checks the target
@@ -79,7 +83,7 @@ func blockInternalDial(_, address string, _ syscall.RawConn) error {
 		return fmt.Errorf("cannot resolve target address %q", host)
 	}
 	if isBlockedDialIP(ip) {
-		return fmt.Errorf("delivery to loopback/link-local address %s is blocked (to deliver to a local service, set %s=1)", ip, AllowLocalTargetsEnv)
+		return fmt.Errorf("delivery to internal address %s (loopback/link-local/private network) is blocked; for an operator-trusted internal service, set %s=1", ip, AllowLocalTargetsEnv)
 	}
 	return nil
 }
@@ -186,18 +190,42 @@ func doJSON(ctx context.Context, method, url string, headers map[string]string, 
 	// 429 (rate limit) and 408 (timeout) are retryable; other 4xx responses indicate
 	// config or permission issues and are not worth retrying.
 	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusRequestTimeout {
-		return nil, fmt.Errorf("remote service rate-limited or timed out (HTTP %d): %s", resp.StatusCode, snippet(raw))
+		return nil, fmt.Errorf("remote service rate-limited or timed out (HTTP %d): %s", resp.StatusCode, errorSnippetFor(url, raw))
 	}
 	if resp.StatusCode >= 500 {
-		return nil, fmt.Errorf("remote service error (HTTP %d): %s", resp.StatusCode, snippet(raw))
+		return nil, fmt.Errorf("remote service error (HTTP %d): %s", resp.StatusCode, errorSnippetFor(url, raw))
 	}
-	return nil, Permanent(fmt.Errorf("remote service rejected the request (HTTP %d): %s", resp.StatusCode, snippet(raw)))
+	return nil, Permanent(fmt.Errorf("remote service rejected the request (HTTP %d): %s", resp.StatusCode, errorSnippetFor(url, raw)))
 }
 
 // snippet compresses a response body into one short line for error messages. Responses
 // may contain newlines and excessive whitespace, which would break delivery-history layout.
 func snippet(raw []byte) string {
 	return OneLine(string(raw), 200)
+}
+
+// errorSnippetFor is snippet() for doJSON error paths: when the delivery URL
+// has a literal internal target (a denied-range IP), the response body is
+// omitted so internal service responses never reach delivery history or
+// last_error. Such targets are only reachable under the explicit operator
+// opt-in (AllowLocalTargetsEnv); by default they are blocked at validation
+// and dial time, so no response body exists at all.
+func errorSnippetFor(rawURL string, raw []byte) string {
+	if targetIsInternalURL(rawURL) {
+		return "(response body omitted for internal target)"
+	}
+	return snippet(raw)
+}
+
+// targetIsInternalURL reports whether rawURL has a literal IP host in a
+// range denied by default (see isBlockedDialIP).
+func targetIsInternalURL(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(u.Hostname())
+	return ip != nil && isBlockedDialIP(ip)
 }
 
 // redactRequestTarget reduces a delivery URL to "scheme://host/..." for error messages.
