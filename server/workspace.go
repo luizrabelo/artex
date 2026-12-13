@@ -26,12 +26,53 @@ const (
 // wsResolve maps a user-supplied relative path to an absolute path INSIDE the work
 // dir. It returns ok=false if the path would escape the root. filepath.Clean on a
 // rooted copy collapses any ".." so nothing can climb above the root.
+//
+// Lexical confinement alone is insufficient: the filesystem resolves symlinks
+// after this check, so a symlink inside the work dir (agent tooling can create
+// one) pointing outside would let Stat/ReadFile/WriteFile/RemoveAll/ServeFile
+// escape the root. The real path is therefore verified too: resolve the base
+// and the nearest existing ancestor of the candidate with EvalSymlinks,
+// re-join the not-yet-existing remainder, and require the result to stay
+// inside the real base. The lexical path is returned on success so existing
+// callers (wsRel display paths, uploads) keep their current semantics; only
+// escape attempts are newly rejected. A swap of the link between resolve and
+// use remains a residual TOCTOU window, reduced but not eliminated here.
 func (s *Server) wsResolve(rel string) (string, bool) {
 	base := filepath.Clean(s.m.dir)
 	rel = strings.TrimPrefix(strings.TrimSpace(rel), "/")
 	clean := filepath.Clean("/" + rel) // e.g. "/a/../../etc" → "/etc" (still rooted at "/")
 	abs := filepath.Clean(filepath.Join(base, clean))
 	if abs != base && !strings.HasPrefix(abs, base+string(os.PathSeparator)) {
+		return "", false
+	}
+	realPath := func(p string) (string, bool) {
+		target, rest := p, ""
+		for {
+			if _, err := os.Lstat(target); err == nil {
+				break
+			}
+			parent := filepath.Dir(target)
+			if parent == target {
+				return "", false
+			}
+			rest = filepath.Join(filepath.Base(target), rest)
+			target = parent
+		}
+		realAncestor, err := filepath.EvalSymlinks(target)
+		if err != nil {
+			return "", false
+		}
+		return filepath.Join(realAncestor, rest), true
+	}
+	realBase, ok := realPath(base)
+	if !ok {
+		return "", false
+	}
+	real, ok := realPath(abs)
+	if !ok {
+		return "", false
+	}
+	if real != realBase && !strings.HasPrefix(real, realBase+string(os.PathSeparator)) {
 		return "", false
 	}
 	return abs, true
