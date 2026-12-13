@@ -2136,9 +2136,19 @@ func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 		h.Set("anthropic-version", "2023-06-01")
 		return h
 	}
+	googleHdr := func() http.Header {
+		h := http.Header{}
+		h.Set("x-goog-api-key", apiKey)
+		return h
+	}
 
 	var candidates []candidate
 	switch provider {
+	case "gemini":
+		// Native Gemini model list: GET {base}/models with x-goog-api-key;
+		// base normalized to carry an explicit API version segment.
+		b := agent.GeminiBaseWithVersion(baseURL)
+		candidates = append(candidates, candidate{b + "/models", googleHdr()})
 	case "openai", "openai-responses":
 		// Responses API shares the OpenAI model list at /v1/models; tolerate a full
 		// endpoint URL of either format.
@@ -2191,6 +2201,29 @@ func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			lastErr = fmt.Sprintf("API returned %d: %s", resp.StatusCode, string(body[:min(len(body), 512)]))
+			continue
+		}
+		if provider == "gemini" {
+			// Gemini returns {"models": [{"name": "models/gemini-..."},...]}.
+			var gparsed struct {
+				Models []struct {
+					Name string `json:"name"`
+				} `json:"models"`
+			}
+			if err := json.Unmarshal(body, &gparsed); err != nil {
+				lastErr = "Failed to parse response: " + err.Error()
+				continue
+			}
+			models := make([]string, 0, len(gparsed.Models))
+			for _, m := range gparsed.Models {
+				if id := strings.TrimPrefix(m.Name, "models/"); id != "" {
+					models = append(models, id)
+				}
+			}
+			if len(models) > 0 {
+				writeJSON(w, 200, map[string]any{"ok": true, "models": models})
+				return
+			}
 			continue
 		}
 		// Both OpenAI and Anthropic return {"data": [{"id": "..."},...]}.
