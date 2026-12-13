@@ -4,6 +4,14 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.16] - 2026-12-13
+
+### Scanner output ingestion (bbot, nmap, httpx, nuclei)
+
+- **New pure parser package `scaningest`** turning scanner output files into typed asset items (and nuclei findings): bbot JSONL events (DNS_NAME, IP_ADDRESS, OPEN_TCP_PORT, URL, HTTP_RESPONSE), nmap `-oX` XML (hosts, open ports, services), httpx `-jsonl` probe results (URL, status, title, technologies), and nuclei `-jsonl` matches (findings plus host assets). Format auto-detection (`?format=auto`) sniffs XML vs the JSONL dialects. Ingestion is bounded (64 MiB input, 1 MiB per JSONL line, 50k items per file; over-cap records are counted and reported, never silently dropped mid-file).
+- **Typed fields only.** Every value is validated before it becomes an asset: hosts must be a real IP or hostname, URLs must be http(s) with the userinfo stripped, service names/technology tokens are reduced to bounded character sets, and titles are whitespace-collapsed and capped. Free-text payloads in scanner files (finding descriptions, banners, template bodies) never contribute hosts or URLs, so a crafted line in a scan file cannot smuggle new targets into the asset graph. Repeated observations merge in-file (one IP asset per address with unioned ports/domains; duplicate services deduped).
+- **Two entry points, two trust levels.** `POST /api/assets/ingest?format=…&task_id=N` (authenticated, raw body) upserts through the shared `db.AssetItem`/`ApplyAssetItem` path and records nuclei findings against the task when one is given; bbot `scope_distance >= 1` events are ingested but counted in `out_of_scope_events`. The **`ingest_scan_output` agent tool** reads a workspace file (confined to the task tree, symlinks included), drops out-of-scope bbot events entirely, and routes assets through the normal `insert_assets` path — asset-gate rules, task-source attribution and auto-scope included — recording nuclei findings into the exploration graph when bound.
+
 ## [0.4.15] - 2026-12-13
 
 ### Internationalization: English default with a pt-BR locale
