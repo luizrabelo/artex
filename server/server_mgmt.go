@@ -1377,6 +1377,7 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 
 	var total int64
 	entries := 0
+	seen := map[string]bool{}
 	for _, e := range entriesAll {
 		f := e.f
 		// only files under the skill root; skip anything outside it.
@@ -1392,6 +1393,14 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, "Archive contains an invalid path "+e.name+": "+msg)
 			return
 		}
+		// Reject duplicate destinations: a second entry cleaning to the same
+		// path would silently overwrite the first — including SKILL.md,
+		// which would replace the bytes validated above with unvalidated ones.
+		if seen[clean] {
+			writeErr(w, 400, "Archive contains a duplicate file path: "+clean)
+			return
+		}
+		seen[clean] = true
 		if entries++; entries > maxSkillEntries {
 			writeErr(w, 400, "Archive contains too many files")
 			return
@@ -1410,7 +1419,7 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 500, err.Error())
 			return
 		}
-		out, err := os.Create(dst)
+		out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err != nil {
 			rc.Close()
 			writeErr(w, 500, err.Error())
@@ -1429,8 +1438,15 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if _, err := os.Stat(filepath.Join(tmp, "SKILL.md")); err != nil {
+	// Re-read the installed SKILL.md and require it to be exactly the bytes
+	// that were validated above (name derivation included) before the swap.
+	installed, err := os.ReadFile(filepath.Join(tmp, "SKILL.md"))
+	if err != nil {
 		writeErr(w, 400, "SKILL.md is missing after extraction")
+		return
+	}
+	if !bytes.Equal(installed, md) {
+		writeErr(w, 400, "Installed SKILL.md does not match the validated SKILL.md")
 		return
 	}
 

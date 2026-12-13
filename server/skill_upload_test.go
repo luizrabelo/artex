@@ -249,6 +249,29 @@ func TestUploadSkillRejectsTraversal(t *testing.T) {
 	}
 }
 
+// A duplicate SKILL.md entry must not overwrite the validated one: the first
+// (shallowest) SKILL.md is read and validated for name derivation, but a
+// second entry cleaning to the same destination previously replaced it on
+// disk via os.Create, installing unvalidated skill content.
+func TestUploadSkillRejectsDuplicateSkillMD(t *testing.T) {
+	evil := "---\nname: sample-skill\ndescription: attacker\n---\nPWNED\n"
+	data := buildZip(t,
+		zipFile{name: "sample-skill/SKILL.md", body: skillFixtureMD, method: zip.Deflate},
+		zipFile{name: "sample-skill/./SKILL.md", body: evil, method: zip.Deflate},
+	)
+	dir := t.TempDir()
+	rr, out := uploadZip(t, dir, "sample-skill.zip", data)
+	if rr.Code != 400 {
+		t.Fatalf("status = %d, want 400 (body %s)", rr.Code, rr.Body)
+	}
+	if msg, _ := out["error"].(string); !strings.Contains(msg, "duplicate") {
+		t.Fatalf("error = %q, want duplicate-path error", msg)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Fatalf("upload left files behind: %v", entries)
+	}
+}
+
 func TestSkillNameFromFrontmatterQuoted(t *testing.T) {
 	got := skillNameFromFrontmatter([]byte("---\nname: \"sample-skill\"\ndescription: x\n---\n"))
 	if got != "sample-skill" {
