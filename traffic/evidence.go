@@ -18,12 +18,17 @@ import (
 // remove a blob between its index lookup and its evidence copy.
 type EvidenceExchange struct {
 	ID, URL, Method, ContentType string
-	TS                           int64
-	Status                       int
-	ReqHead, RespHead            string
-	ReqLen, RespLen              int64
-	ReqHash, RespHash            string
-	Request, Response            io.Reader
+	// Host is the captured destination host (exchanges.host). Consumers that
+	// bind evidence to a finding use it to check the exchange belongs to
+	// the finding task's scope — traffic itself is global and carries no
+	// task owner.
+	Host              string
+	TS                int64
+	Status            int
+	ReqHead, RespHead string
+	ReqLen, RespLen   int64
+	ReqHash, RespHash string
+	Request, Response io.Reader
 }
 
 func (t *Traffic) ReadEvidence(ctx context.Context, ids []string, consume func(EvidenceExchange) error) error {
@@ -46,8 +51,8 @@ func (t *Traffic) ReadEvidence(ctx context.Context, ids []string, consume func(E
 func (t *Traffic) readEvidence(id string, consume func(EvidenceExchange) error) error {
 	e := EvidenceExchange{ID: id}
 	var legacy string
-	if err := t.db.QueryRow(`SELECT ts,url,method,status,content_type,req_len,resp_len,path FROM exchanges WHERE id=?`, id).
-		Scan(&e.TS, &e.URL, &e.Method, &e.Status, &e.ContentType, &e.ReqLen, &e.RespLen, &legacy); err != nil {
+	if err := t.db.QueryRow(`SELECT ts,url,method,status,content_type,req_len,resp_len,path,host FROM exchanges WHERE id=?`, id).
+		Scan(&e.TS, &e.URL, &e.Method, &e.Status, &e.ContentType, &e.ReqLen, &e.RespLen, &legacy, &e.Host); err != nil {
 		return err
 	}
 	var req, resp []byte
