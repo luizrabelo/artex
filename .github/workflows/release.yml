@@ -4,7 +4,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write # Required to create a release.
+  contents: read
 
 jobs:
   # 1) Export the frontend once and reuse the artifacts for cross-platform builds.
@@ -81,6 +81,8 @@ jobs:
   release:
     needs: binaries
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # Required to create a release.
     steps:
       - uses: actions/download-artifact@v4
         with:
