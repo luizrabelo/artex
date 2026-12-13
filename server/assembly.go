@@ -239,8 +239,13 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 	agent.ToolResolve = func(ctx context.Context, agentKey string, tools []actool.CoreTool) []actool.CoreTool {
 		rows, err := pg.ListTools()
 		if err != nil {
-			log.Printf("[tools] failed to read tool table; using code defaults: %v", err)
-			return tools
+			// Fail closed: without the binding table we cannot tell which
+			// tools are enabled for this agent, and the previous fail-open
+			// ("using code defaults") handed every incoming tool — including
+			// disabled or other-agent-only platform tools — to the run.
+			// Refuse the unfiltered list; the next assembly retries.
+			log.Printf("[tools] failed to read tool table; refusing unfiltered tools: %v", err)
+			return nil
 		}
 		byKey := make(map[string]*db.Tool, len(rows))
 		for _, t := range rows {
