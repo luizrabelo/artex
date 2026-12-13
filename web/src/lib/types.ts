@@ -1601,6 +1601,8 @@ export interface UpdateCheck {
   repo: string;
   /** Whether a previous version (artex.old) is available for rollback. */
   has_backup: boolean;
+  /** Version of the eligible rollback backup (artex.old), when has_backup; sent back as the rollback confirmation. */
+  backup_version?: string;
   /** Outcome of the self-update bootstrap at startup (such as failed replacement or rollback); empty if none. */
   boot_notice?: string;
   rolled_back?: boolean;

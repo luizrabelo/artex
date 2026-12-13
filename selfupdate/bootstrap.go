@@ -105,7 +105,16 @@ func applyStaged(p Paths) (Action, State) {
 		return Continue, State{FailedStage: true, Detail: "Failed to replace binary: " + err.Error()}
 	}
 
-	// Replacement succeeded. Keep the marker so the next startup (now running the new
+	// Replacement succeeded. Record provenance for the new backup (the
+	// superseded binary swap just moved to p.Old) so a later MANUAL rollback
+	// can verify its version/integrity/expiry instead of trusting whatever
+	// sits at that path. Best-effort: a failed write only disables manual
+	// rollback, never the update itself.
+	if err := writeOldMeta(p, m.From); err != nil {
+		log.Printf("[update] failed to record rollback backup provenance: %v", err)
+	}
+
+	// Keep the marker so the next startup (now running the new
 	// version) can confirm that it is stable.
 	m.Attempts = 0
 	if m.StagedAt == 0 {
@@ -278,12 +287,16 @@ func rollback(p Paths) error {
 	if err := os.Rename(p.Old, p.Current); err != nil {
 		return fmt.Errorf("restore previous version: %w", err)
 	}
+	_ = os.Remove(oldMetaPath(p)) // backup consumed; its provenance record goes with it
 	return nil
 }
 
 // Rollback implements /api/update/rollback: explicitly return to the previous version.
 // It only replaces the binary; the supervisor handles restart (the caller exits with ExitRestart).
-func Rollback() error {
+// currentVersion is the running build's version, recorded as the provenance
+// of the NEW backup the swap leaves behind (the binary being rolled away
+// from), so a subsequent rollback (redo) passes the same gate.
+func Rollback(currentVersion string) error {
 	p, err := ResolvePaths()
 	if err != nil {
 		return err
@@ -299,6 +312,18 @@ func Rollback() error {
 	defer release()
 	if _, err := os.Stat(p.Old); err != nil {
 		return errors.New("no previous version is available to roll back to (" + p.Old + " does not exist)")
+	}
+	// Provenance gate: a backup is trusted only when its sidecar record
+	// exists, matches the file's digest, sits inside the retention window,
+	// names a comparable release version, and clears the security floor.
+	// Anything else — a pre-sidecar backup, a tampered file, an expired
+	// record — is refused with the reinstall path spelled out.
+	meta, err := readOldMeta(p)
+	if err != nil {
+		return err
+	}
+	if err := meta.checkEligible(p, time.Now()); err != nil {
+		return err
 	}
 	cleanStaged(p)
 	if err := smokeTest(p.Old); err != nil {
@@ -320,6 +345,12 @@ func Rollback() error {
 	if err := os.Rename(tmp, p.Old); err != nil {
 		log.Printf("[update] failed to clean up backup after rollback (does not affect operation): %v", err)
 	}
+	// The displaced current binary is the new backup: record its provenance
+	// (rolled away FROM currentVersion) so the next manual rollback passes
+	// the same gate instead of trusting an undescribed file.
+	if err := writeOldMeta(p, currentVersion); err != nil {
+		log.Printf("[update] failed to record rollback backup provenance: %v", err)
+	}
 	_ = os.Remove(p.Marker)
 	return nil
 }
@@ -334,15 +365,13 @@ func uniqueSwapTmp(current string) string {
 	return current + ".swap." + hex.EncodeToString(b[:])
 }
 
-// HasBackup reports whether a previous version is available for rollback, so the frontend
-// can decide whether to show the rollback button.
+// HasBackup reports whether an eligible manual-rollback backup exists, so
+// the frontend can decide whether to show the rollback button. Eligibility
+// follows BackupInfo: record present, inside the retention window, and a
+// comparable release version (the digest is re-verified by Rollback itself).
 func HasBackup() bool {
-	p, err := ResolvePaths()
-	if err != nil {
-		return false
-	}
-	_, err = os.Stat(p.Old)
-	return err == nil
+	_, ok := BackupInfo()
+	return ok
 }
 
 func fileSHA256(path string) (string, error) {

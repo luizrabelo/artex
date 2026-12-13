@@ -193,7 +193,7 @@ export function UpdateCard() {
       const from = info.current;
       setBusy(true);
       api
-        .rollbackUpdate(stepUpPassword)
+        .rollbackUpdate(stepUpPassword, info.backup_version ?? "")
         .then(() => {
           closeStepUp();
           toast.success("Switched to the previous version. Restarting…");
@@ -332,7 +332,7 @@ export function UpdateCard() {
           {info?.has_backup && (
             <Button variant="ghost" size="sm" onClick={doRollback} disabled={busy || restarting}>
               <RotateCcwIcon className="size-4" />
-              Roll back to previous version
+              {info.backup_version ? `Roll back to ${info.backup_version}` : "Roll back to previous version"}
             </Button>
           )}
         </div>
@@ -354,7 +354,9 @@ export function UpdateCard() {
         <form onSubmit={submitStepUp}>
           <DialogHeader>
             <DialogTitle>
-              {confirmAction === "update" ? `Update to ${info?.latest ?? ""}?` : "Roll back to the previous version?"}
+              {confirmAction === "update"
+                ? `Update to ${info?.latest ?? ""}?`
+                : `Roll back to ${info?.backup_version ?? "the previous version"}?`}
             </DialogTitle>
             <DialogDescription>
               {confirmAction === "update" ? (

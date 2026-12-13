@@ -75,7 +75,7 @@ func TestUpdateHandlersRequirePasswordBody(t *testing.T) {
 		// Password present but the data source is down → fail closed (503),
 		// never a silent pass into Stage/Rollback.
 		w = httptest.NewRecorder()
-		tc.call(w, newStepUpRequest(tc.path, `{"password":"`+stepUpTestPassword+`","confirm":"rollback","confirm_version":"v9"}`))
+		tc.call(w, newStepUpRequest(tc.path, `{"password":"`+stepUpTestPassword+`","confirm_version":"v0.0.0","confirm_version":"v9"}`))
 		if w.Code != 503 {
 			t.Errorf("%s: password without DB = %d, want 503; body=%s", tc.name, w.Code, w.Body.String())
 		}
@@ -113,7 +113,7 @@ func TestUpdateRollbackStepUpRejectsWrongPassword(t *testing.T) {
 	defer cleanupStepUpThrottle()
 
 	w := httptest.NewRecorder()
-	s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"wrong guess","confirm":"rollback"}`))
+	s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"wrong guess","confirm_version":"v0.0.0"}`))
 	if w.Code != 401 {
 		t.Fatalf("wrong password = %d, want 401; body=%s", w.Code, w.Body.String())
 	}
@@ -132,7 +132,7 @@ func TestUpdateRollbackStepUpRequiresConfirmation(t *testing.T) {
 		t.Fatalf("missing confirmation = %d, want 400; body=%s", w.Code, w.Body.String())
 	}
 	w = httptest.NewRecorder()
-	s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"`+stepUpTestPassword+`","confirm":"yes"}`))
+	s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"`+stepUpTestPassword+`","confirm_version":"v9.9.9"}`))
 	if w.Code != 400 {
 		t.Fatalf("wrong confirmation = %d, want 400; body=%s", w.Code, w.Body.String())
 	}
@@ -148,7 +148,7 @@ func TestUpdateStepUpWithoutInitializedPassword(t *testing.T) {
 	}
 
 	w := httptest.NewRecorder()
-	s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"anything at all","confirm":"rollback"}`))
+	s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"anything at all","confirm_version":"v0.0.0"}`))
 	if w.Code != 403 {
 		t.Fatalf("uninitialized password = %d, want 403; body=%s", w.Code, w.Body.String())
 	}
@@ -165,13 +165,13 @@ func TestUpdateStepUpThrottlesAfterFailures(t *testing.T) {
 
 	for i := 0; i < loginFreeFailures; i++ {
 		w := httptest.NewRecorder()
-		s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"wrong","confirm":"rollback"}`))
+		s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"wrong","confirm_version":"v0.0.0"}`))
 		if w.Code != 401 {
 			t.Fatalf("failure %d = %d, want 401; body=%s", i+1, w.Code, w.Body.String())
 		}
 	}
 	w := httptest.NewRecorder()
-	s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"`+stepUpTestPassword+`","confirm":"rollback"}`))
+	s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"`+stepUpTestPassword+`","confirm_version":"v0.0.0"}`))
 	if w.Code != 429 {
 		t.Fatalf("throttled attempt with correct password = %d, want 429; body=%s", w.Code, w.Body.String())
 	}
