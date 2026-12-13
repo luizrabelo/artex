@@ -38,6 +38,9 @@ type sideQuestionState struct {
 	runs         map[string]sideRun
 	done         chan struct{}
 	outputTokens int
+	// budget is the per-conversation aggregate spend ledger (side_budget.go);
+	// accessed only under commands.
+	budget map[string]*sideBudgetEntry
 }
 
 func sideModel(cfg agent.Config, id int64, name string) sidequestion.Model {
@@ -51,7 +54,7 @@ func bindSideProvider(p llm.Provider, cfg agent.Config, id int64, name string) l
 }
 
 func (s *Server) initSideQuestions() {
-	s.side = &sideQuestionState{pending: map[string]sidequestion.Snapshot{}, latest: map[string]sidequestion.Snapshot{}, seen: map[string][2]int64{}, runs: map[string]sideRun{}, done: make(chan struct{})}
+	s.side = &sideQuestionState{pending: map[string]sidequestion.Snapshot{}, latest: map[string]sidequestion.Snapshot{}, seen: map[string][2]int64{}, runs: map[string]sideRun{}, done: make(chan struct{}), budget: map[string]*sideBudgetEntry{}}
 	if n, err := strconv.Atoi(os.Getenv("ARTEX_BTW_MAX_OUTPUT_TOKENS")); err == nil && n >= 256 && n <= 32768 {
 		s.side.outputTokens = n
 	}
@@ -312,6 +315,7 @@ func (s *Server) handleSideQuestions(w http.ResponseWriter, r *http.Request, p s
 			writeErr(w, 500, err.Error())
 			return
 		}
+		s.side.sideBudgetReset(key)
 		writeJSON(w, 200, map[string]bool{"cleared": true})
 		return
 	}
@@ -414,12 +418,22 @@ func (s *Server) handleSideQuestions(w http.ResponseWriter, r *http.Request, p s
 		writeErr(w, 500, err.Error())
 		return
 	}
+	// Aggregate per-conversation budget gate (side_budget.go): refuse before
+	// persisting/launching anything paid. Peeked here; charged below only
+	// when the request is actually created (idempotent replays are free).
+	sideCost := estimateSideCost(in.Question)
+	if !s.side.sideBudgetCheck(key, sideCost, time.Now()) {
+		writeErr(w, 429, "Side-question budget for this conversation is exhausted; clear the side history to start a new budget")
+		return
+	}
 	e, created, err := s.m.pg.StartSideRequest(r.Context(), *snap, in.ClientID, in.Question)
 	if err != nil {
 		writeErr(w, 409, err.Error())
 		return
 	}
 	if created {
+		remaining := s.side.sideBudgetCharge(key, sideCost, time.Now())
+		w.Header().Set("X-Side-Budget-Tokens-Remaining", strconv.FormatInt(remaining, 10))
 		ctx, cancel := context.WithTimeout(s.ctx, 120*time.Second)
 		s.side.mu.Lock()
 		s.side.runs[e.ID] = sideRun{key: key, parent: p, cancel: cancel, done: make(chan struct{})}
