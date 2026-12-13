@@ -48,8 +48,8 @@ var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, ""
 // Markdown renders the report.
 func Markdown(in Input) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Penetration Test Report — %s\n\n", nz(in.Title, "Untitled task"))
-	fmt.Fprintf(&b, "- **Task goal**: %s\n", nz(in.Goal, "(not specified)"))
+	fmt.Fprintf(&b, "# Penetration Test Report — %s\n\n", mdSingleLine(nz(in.Title, "Untitled task")))
+	fmt.Fprintf(&b, "- **Task goal**: %s\n", mdSingleLine(nz(in.Goal, "(not specified)")))
 	fmt.Fprintf(&b, "- **Generated**: %s\n\n", in.GeneratedAt.Format("2006-01-02 15:04:05"))
 
 	// summary
@@ -65,7 +65,7 @@ func Markdown(in Input) string {
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "%s %d", t, in.AssetCounts[t])
+		fmt.Fprintf(&b, "%s %d", mdSingleLine(t), in.AssetCounts[t])
 	}
 	b.WriteString("\n\n")
 
@@ -80,8 +80,8 @@ func Markdown(in Input) string {
 		}
 		sort.SliceStable(fs, func(i, j int) bool { return sevRank[fs[i].Severity] < sevRank[fs[j].Severity] })
 		for i, f := range fs {
-			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), nz(f.Name, nz(f.VulnClass, "Uncategorized")))
-			fmt.Fprintf(&b, "%s\n\n", nz(f.Summary, ""))
+			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, mdSingleLine(strings.ToUpper(nz(f.Severity, "info"))), mdSingleLine(nz(f.Name, nz(f.VulnClass, "Uncategorized"))))
+			fmt.Fprintf(&b, "%s\n\n", mdSafeParagraph(nz(f.Summary, "")))
 			if f.PoC != "" {
 				fmt.Fprintf(&b, "**PoC / Evidence:**\n\n%s", fencedBlock(f.PoC))
 			}

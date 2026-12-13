@@ -64,24 +64,24 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 
 	b.WriteString("## Finding Details\n\n")
 	for i, f := range items {
-		fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), findingTitle(f))
+		fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, mdSingleLine(strings.ToUpper(nz(f.Severity, "info"))), mdSingleLine(findingTitle(f)))
 		if f.VulnClass != "" {
-			fmt.Fprintf(&b, "- **Category**: %s\n", f.VulnClass)
+			fmt.Fprintf(&b, "- **Category**: %s\n", mdSingleLine(f.VulnClass))
 		}
-		fmt.Fprintf(&b, "- **Status**: %s\n", nz(f.Status, "pending"))
+		fmt.Fprintf(&b, "- **Status**: %s\n", mdSingleLine(nz(f.Status, "pending")))
 		if desc := strings.TrimSpace(f.TaskDescription); desc != "" {
-			fmt.Fprintf(&b, "- **Task**: %s\n", desc)
+			fmt.Fprintf(&b, "- **Task**: %s\n", mdSingleLine(desc))
 		}
 		fmt.Fprintf(&b, "- **Discovered**: %s\n\n", f.CreatedAt.Format("2006-01-02 15:04:05"))
 		if s := strings.TrimSpace(f.Summary); s != "" {
-			fmt.Fprintf(&b, "%s\n\n", s)
+			fmt.Fprintf(&b, "%s\n\n", mdSafeParagraph(s))
 		}
 		if e := strings.TrimSpace(f.Evidence); e != "" {
 			fmt.Fprintf(&b, "**Evidence:**\n\n%s", fencedBlock(e))
 		}
 		if rep := strings.TrimSpace(f.Report); rep != "" {
 			b.WriteString("**Detailed report:**\n\n")
-			b.WriteString(rep)
+			b.WriteString(mdSafeParagraph(rep))
 			b.WriteString("\n\n")
 		}
 		b.WriteString(findingTrafficMarkdown(f, false))
@@ -93,26 +93,26 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 // SingleFindingMarkdown renders one finding as a standalone Markdown file (for one-file-per-finding archives).
 func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# [%s] %s\n\n", strings.ToUpper(nz(f.Severity, "info")), findingTitle(f))
+	fmt.Fprintf(&b, "# [%s] %s\n\n", mdSingleLine(strings.ToUpper(nz(f.Severity, "info"))), mdSingleLine(findingTitle(f)))
 	if f.VulnClass != "" {
-		fmt.Fprintf(&b, "- **Category**: %s\n", f.VulnClass)
+		fmt.Fprintf(&b, "- **Category**: %s\n", mdSingleLine(f.VulnClass))
 	}
-	fmt.Fprintf(&b, "- **Severity**: %s\n", nz(f.Severity, "info"))
-	fmt.Fprintf(&b, "- **Status**: %s\n", nz(f.Status, "pending"))
+	fmt.Fprintf(&b, "- **Severity**: %s\n", mdSingleLine(nz(f.Severity, "info")))
+	fmt.Fprintf(&b, "- **Status**: %s\n", mdSingleLine(nz(f.Status, "pending")))
 	if desc := strings.TrimSpace(f.TaskDescription); desc != "" {
-		fmt.Fprintf(&b, "- **Task**: %s\n", desc)
+		fmt.Fprintf(&b, "- **Task**: %s\n", mdSingleLine(desc))
 	}
 	fmt.Fprintf(&b, "- **Discovered**: %s\n", f.CreatedAt.Format("2006-01-02 15:04:05"))
 	fmt.Fprintf(&b, "- **Generated**: %s\n\n", generatedAt.Format("2006-01-02 15:04:05"))
 	if s := strings.TrimSpace(f.Summary); s != "" {
-		fmt.Fprintf(&b, "## Overview\n\n%s\n\n", s)
+		fmt.Fprintf(&b, "## Overview\n\n%s\n\n", mdSafeParagraph(s))
 	}
 	if e := strings.TrimSpace(f.Evidence); e != "" {
 		fmt.Fprintf(&b, "## Evidence\n\n%s", fencedBlock(e))
 	}
 	if rep := strings.TrimSpace(f.Report); rep != "" {
 		b.WriteString("## Detailed report\n\n")
-		b.WriteString(rep)
+		b.WriteString(mdSafeParagraph(rep))
 		b.WriteString("\n")
 	}
 	b.WriteString(findingTrafficMarkdown(f, true))
@@ -147,6 +147,50 @@ func mdFence(content string) string {
 func fencedBlock(content string) string {
 	f := mdFence(content)
 	return f + "\n" + content + "\n" + f + "\n\n"
+}
+
+// mdSingleLine collapses free text to a single line for headings and list
+// items, escaping backslashes and backticks so the value cannot change the
+// surrounding Markdown structure. Raw line breaks would otherwise let a
+// field value inject new headings or list items into the generated report.
+func mdSingleLine(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, "`", "\\`")
+	return s
+}
+
+// mdSafeParagraph escapes line-leading heading markers (ATX `#...` and
+// setext `===`/`---` underlines) in free-text paragraphs so values cannot
+// inject new sections into the generated report. Inline formatting, lists,
+// and fenced code blocks inside the text are preserved.
+func mdSafeParagraph(s string) string {
+	lines := strings.Split(s, "\n")
+	inFence := false
+	for i, ln := range lines {
+		t := strings.TrimLeft(ln, " \t")
+		if strings.HasPrefix(t, "```") {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(t, "#"):
+			lines[i] = ln[:len(ln)-len(t)] + `\` + t
+		case len(t) >= 3 && (strings.Trim(t, "=") == "" || strings.Trim(t, "-") == ""):
+			// A setext underline would promote the previous line to a heading.
+			lines[i] = ln[:len(ln)-len(t)] + `\` + t
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// mdCodeSpan flattens free text for a backtick code span: whitespace is
+// collapsed and backticks removed (escapes do not work inside code spans).
+func mdCodeSpan(s string) string {
+	return strings.ReplaceAll(strings.Join(strings.Fields(s), " "), "`", "")
 }
 
 var unsafeFilenameChars = regexp.MustCompile(`[^\p{Han}\p{L}\p{N}._-]+`)
@@ -217,9 +261,9 @@ func findingTrafficMarkdown(f *db.DBFinding, attachments bool) string {
 		out.WriteString("Evidence has changed; the detailed report needs updating.\n\n")
 	}
 	for i, b := range f.TrafficBindings {
-		fmt.Fprintf(&out, "%d. **Evidence #%d · %s** — `%s %s`, status %d\n", i+1, b.ID, b.Role, b.Snapshot.Method, strings.ReplaceAll(b.Snapshot.URL, "`", "%60"), b.Snapshot.Status)
+		fmt.Fprintf(&out, "%d. **Evidence #%d · %s** — `%s %s`, status %d\n", i+1, b.ID, mdSingleLine(b.Role), mdCodeSpan(b.Snapshot.Method), strings.ReplaceAll(b.Snapshot.URL, "`", "%60"), b.Snapshot.Status)
 		if b.Note != "" {
-			fmt.Fprintf(&out, "   %s\n", strings.ReplaceAll(b.Note, "\n", "\n   "))
+			fmt.Fprintf(&out, "   %s\n", strings.ReplaceAll(mdSafeParagraph(b.Note), "\n", "\n   "))
 		}
 		if attachments {
 			fmt.Fprintf(&out, "   [Request](evidence/%d/%d/request.http) · [Response](evidence/%d/%d/response.http)\n", f.ID, b.ID, f.ID, b.ID)
