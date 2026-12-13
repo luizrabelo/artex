@@ -4,6 +4,14 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+## [0.4.11] - 2026-12-13
+
+### Verified findings (proof of exploitation)
+
+- **Findings now carry a verification record, not just an opinion.** Migration `0005_findings_verification.sql` adds `verification_status` (`unverified`/`verifying`/`verified`/`refuted`/`inconclusive`), POE level (`none`/`observed`/`reproduced`/`exploited` — proof-of-exploitation strength, empty when unassessed), confidence level + free-text rationale, counter-evidence, `verified_by`/`verified_at`, and `retest_finding_id` linkage to the finding a retest produced. Every assessment is appended to a new `finding_verifications` history table, so the current state always has an attributable trail.
+- **Cross-field rules keep verdicts honest** (enforced in the store and re-checked at the API with 400s): `verified` requires a POE level above `none` plus a confidence rationale; `refuted` requires counter-evidence plus a rationale; text fields are capped; a retest link must point at an existing finding. Terminal verdicts stamp `verified_by` (the token subject) and `verified_at`; reopening a finding clears both.
+- **API**: `POST /api/exploration/findings/{id}/verification` records an assessment and returns the updated finding DTO (now including `verification_status`, `poe_level`, `confidence_level`, `confidence_rationale`, `counter_evidence`, `verified_by`, `verified_at`, `retest_finding_id`); `GET /api/exploration/findings/{id}/verifications` returns the history. Findings list/export filters gained `verification` and `poe` query parameters sharing the existing filter builder.
+
 ## [0.4.10] - 2026-12-13
 
 ### User accounts and revocable sessions

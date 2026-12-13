@@ -30,9 +30,11 @@ func findingPaginationParam(raw string, fallback, upperBound int) int {
 // add new filters here only.
 func findingFilterFromQuery(q url.Values) db.FindingFilter {
 	return db.FindingFilter{
-		Severity:  normFilter(q.Get("severity")),
-		Status:    normFilter(q.Get("status")),
-		VulnClass: normFilter(q.Get("vulnclass")),
+		Severity:     normFilter(q.Get("severity")),
+		Status:       normFilter(q.Get("status")),
+		Verification: normFilter(q.Get("verification")),
+		POE:          normFilter(q.Get("poe")),
+		VulnClass:    normFilter(q.Get("vulnclass")),
 		// task_id is separate from task, which switches to the task-node branch;
 		// use it to filter the global table by task.
 		TaskID:     normFilter(q.Get("task_id")),
