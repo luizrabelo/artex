@@ -607,8 +607,39 @@ func (s *Server) readTriggerBehavior(agentKey string) triggerBehavior {
 // agent's policy decides concurrency + merge: serial → run one at a time (optionally
 // merging by task / all / none); parallel → run each fire in its own concurrent
 // conversation up to trigger_max_parallel. Distinct agents always run concurrently.
+// triggerAgentExists revalidates that the target agent still exists. It is
+// checked both when a fire is enqueued and again when a queued run is
+// delivered, so a run queued before the agent was deleted cannot execute
+// afterwards. Fail-closed: a missing/unreadable agent discards the fire.
+func (s *Server) triggerAgentExists(agentKey string) bool {
+	if s.m == nil || s.m.pg == nil {
+		return false
+	}
+	a, err := s.m.pg.GetAgentByKey(agentKey)
+	return err == nil && a != nil
+}
+
+// purgeQueuedTriggersForAgent drops every not-yet-started fire for an agent
+// (called after the agent row is deleted). Runs already in flight are left
+// alone: they started before the deletion. Returns the number discarded.
+func (s *Server) purgeQueuedTriggersForAgent(agentKey string) int {
+	s.queueMu.Lock()
+	n := len(s.triggerQ[agentKey])
+	delete(s.triggerQ, agentKey)
+	delete(s.triggerCfg, agentKey)
+	s.queueMu.Unlock()
+	if n > 0 {
+		log.Printf("[trigger] discarded %d queued run(s) for deleted agent %s", n, agentKey)
+	}
+	return n
+}
+
 func (s *Server) StartTriggeredRun(agentKey, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string) {
 	if s.m.pg == nil || s.chatAgentRef() == nil {
+		return
+	}
+	if !s.triggerAgentExists(agentKey) {
+		log.Printf("[trigger] discarded fire for missing/deleted agent %s: %s", agentKey, firstLine(title, 80))
 		return
 	}
 	cfg := s.readTriggerBehavior(agentKey) // DB read BEFORE the lock (never under queueMu)
@@ -801,6 +832,10 @@ func (s *Server) runTriggeredRun(item triggeredRun) {
 			log.Printf("[trigger] run for %s panicked: %v", item.agentKey, r)
 		}
 	}()
+	if !s.triggerAgentExists(item.agentKey) {
+		log.Printf("[trigger] discarded queued run for missing/deleted agent %s: %s", item.agentKey, firstLine(item.title, 80))
+		return
+	}
 	pg := s.m.pg
 	c, err := pg.CreateConversation(item.agentKey, firstLine(item.title, 60), nil)
 	if err != nil {

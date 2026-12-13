@@ -96,3 +96,47 @@ func TestTaskContextHeaderTruncatesLongGoal(t *testing.T) {
 		t.Fatalf("header should be bounded even for a huge goal, got %d runes", len([]rune(h)))
 	}
 }
+
+func TestPurgeQueuedTriggersForDeletedAgent(t *testing.T) {
+	s := &Server{
+		triggerQ: map[string][]triggeredRun{
+			"gone": {{agentKey: "gone", title: "one"}, {agentKey: "gone", title: "two"}},
+			"kept": {{agentKey: "kept", title: "three"}},
+		},
+		triggerActive: map[string]int{"gone": 1, "kept": 0},
+		triggerCfg:    map[string]triggerBehavior{"gone": {runMode: "serial"}, "kept": {runMode: "serial"}},
+	}
+	if n := s.purgeQueuedTriggersForAgent("gone"); n != 2 {
+		t.Fatalf("purged=%d, want 2 queued runs", n)
+	}
+	s.queueMu.Lock()
+	defer s.queueMu.Unlock()
+	if len(s.triggerQ["gone"]) != 0 {
+		t.Fatalf("deleted agent queue not cleared: %v", s.triggerQ["gone"])
+	}
+	if _, ok := s.triggerCfg["gone"]; ok {
+		t.Fatal("deleted agent trigger config must be dropped")
+	}
+	if len(s.triggerQ["kept"]) != 1 {
+		t.Fatalf("other agent queue must be untouched, got %v", s.triggerQ["kept"])
+	}
+	if s.triggerActive["gone"] != 1 {
+		t.Fatal("an already-running fire is not queued work and must keep its active count")
+	}
+}
+
+func TestRunTriggeredRunDiscardsMissingAgentWithoutDB(t *testing.T) {
+	s := &Server{m: &Manager{}}
+	if s.triggerAgentExists("anything") {
+		t.Fatal("missing DB/agent must fail closed")
+	}
+	// Must return (discard) instead of dereferencing a nil DB handle.
+	s.runTriggeredRun(triggeredRun{agentKey: "deleted-agent", title: "stale fire", message: "body"})
+}
+
+func TestPurgeQueuedTriggersOnZeroServer(t *testing.T) {
+	s := &Server{}
+	if n := s.purgeQueuedTriggersForAgent("nobody"); n != 0 {
+		t.Fatalf("purged=%d, want 0", n)
+	}
+}
