@@ -83,6 +83,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # Required to create a release.
+    # The secrets context is unavailable in step `if:` conditions (using it
+    # there makes the whole workflow file invalid), so map the signing key
+    # to env at job level and test the env var in the step condition below.
+    env:
+      ARTEX_RELEASE_ED25519_KEY: ${{ secrets.ARTEX_RELEASE_ED25519_KEY }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -99,10 +104,8 @@ jobs:
       # once pinned, binaries refuse releases without a valid signature.
       # The private key must exist ONLY here (CI secret), never in the repo.
       - name: Sign checksums (maintainer release key)
-        if: ${{ secrets.ARTEX_RELEASE_ED25519_KEY != '' }}
+        if: ${{ env.ARTEX_RELEASE_ED25519_KEY != '' }}
         working-directory: dist
-        env:
-          ARTEX_RELEASE_ED25519_KEY: ${{ secrets.ARTEX_RELEASE_ED25519_KEY }}
         run: |
           umask 077
           keyfile="$(mktemp)"
