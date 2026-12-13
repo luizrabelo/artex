@@ -242,10 +242,85 @@ func (s *AssetStore) AddAgentScope(taskID int64, kind, value, reason, source str
 	default:
 		return ts, fmt.Errorf("unsupported kind: %s (company/root_domain/subdomain/ip/cidr/icp/keyword)", kind)
 	}
+	// Agent-originated declarations may establish the initial scope or repeat
+	// values already inside the authorized edge, but may never WIDEN it on the
+	// agent's own assertion: task scope is the task's authorization boundary,
+	// and a reason string is not operator confirmation (audit finding
+	// h-scope-agent-self-widens-task-scope-without-operator-confirmation).
+	// Widening is an operator action (source="manual" via the UI/API above);
+	// company-wide scope likewise never originates from an agent.
+	if source == "agent" {
+		existing, err := s.ListTaskScope(taskID)
+		if err != nil {
+			return ts, err
+		}
+		if !scopeCovered(existing, ts) {
+			return ts, fmt.Errorf("scope widening requires operator confirmation: %s %q is outside this task's current authorized scope; an operator must declare it via the UI/API", kind, value)
+		}
+	}
 	if err := s.upsertTaskScope(ts); err != nil {
 		return ts, err
 	}
 	return ts, nil
+}
+
+// scopeCovered reports whether candidate scope cand is already authorized by
+// existing: either the task has no scope yet (bootstrap — the first
+// declaration establishes scope from the task objective; company-wide scope
+// is exempted even here, as it must never originate from an agent assertion),
+// or some existing row covers cand. Coverage is deliberately conservative:
+// a company row does not cover arbitrary domains/networks (that would need an
+// asset lookup), and a subdomain row never covers its root domain.
+func scopeCovered(existing []TaskScope, cand TaskScope) bool {
+	if len(existing) == 0 {
+		return cand.Kind != "company"
+	}
+	for _, e := range existing {
+		if scopeRowCovers(e, cand) {
+			return true
+		}
+	}
+	return false
+}
+
+// scopeRowCovers reports whether the single existing scope row e already
+// authorizes candidate cand (both already normalized by AddAgentScope).
+func scopeRowCovers(e, cand TaskScope) bool {
+	switch cand.Kind {
+	case "company":
+		return e.Kind == "company" && e.CompanyID != nil && cand.CompanyID != nil && *e.CompanyID == *cand.CompanyID
+	case "root_domain":
+		return e.Kind == "root_domain" && cand.Domain != "" && e.Domain == cand.Domain
+	case "subdomain":
+		if cand.Domain == "" {
+			return false
+		}
+		switch e.Kind {
+		case "subdomain":
+			return e.Domain == cand.Domain
+		case "root_domain":
+			return e.Domain != "" && (cand.Domain == e.Domain || strings.HasSuffix(cand.Domain, "."+e.Domain))
+		}
+		return false
+	case "ip", "cidr":
+		if e.Kind != "ip" && e.Kind != "cidr" {
+			return false
+		}
+		_, candNet, err := net.ParseCIDR(cand.Net)
+		if err != nil {
+			return false
+		}
+		_, eNet, err := net.ParseCIDR(e.Net)
+		if err != nil || !eNet.Contains(candNet.IP) {
+			return false
+		}
+		eOnes, _ := eNet.Mask.Size()
+		cOnes, _ := candNet.Mask.Size()
+		return eOnes <= cOnes
+	case "icp", "keyword":
+		return e.Kind == cand.Kind && cand.Value != "" && e.Value == cand.Value
+	}
+	return false
 }
 
 // DeleteTaskScope removes a single scope row by id, scoped to the given task.

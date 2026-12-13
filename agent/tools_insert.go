@@ -438,7 +438,7 @@ func (t *ToolSet) addTaskScope() actool.CoreTool {
 		"add_task_scope",
 		"Add test scope to **this task** — this defines the task's authorization boundary and the denominator for asset test coverage.\n"+
 			"Supported kinds: company (all assets belonging to the company) / root_domain (the root domain and all subdomains) / subdomain (one exact subdomain) / ip / cidr / icp / keyword.\n"+
-			"Note: hosts encountered by workers are **automatically** added to scope as exact subdomains. Use this tool to **deliberately widen scope** by including an entire root domain/company or adding a specific subdomain/IP.\n"+
+			"Note: hosts encountered by workers are **automatically** added to scope as exact subdomains. Use this tool to establish the task's initial scope from the objective, or to declare subdomains/IPs inside the currently authorized boundary. Widening beyond the operator-authorized scope (a new company, root domain, or network) is rejected and requires the operator to declare it in the UI.\n"+
 			"value: company name or ID (company must exist); root_domain/subdomain domain; ip/cidr IP or network; icp/keyword registration number or company keyword.\n"+
 			"Always provide reason for auditability. Use the entries array for multiple items.",
 		obj(map[string]any{
