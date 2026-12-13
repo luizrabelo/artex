@@ -2,6 +2,14 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # Manual re-run for an existing version tag (e.g. after a workflow fix):
+  # build from that tag's tree and (re)publish its GitHub release assets.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing version tag to (re)release, e.g. v0.4.0"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -12,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -40,6 +50,8 @@ jobs:
           - { goos: windows, goarch: amd64 }
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26"
@@ -52,7 +64,7 @@ jobs:
         env:
           ARTEX_TARGET_OS: ${{ matrix.goos }}
           ARTEX_TARGET_ARCH: ${{ matrix.goarch }}
-          ARTEX_BUILD_VERSION: ${{ github.ref_name }}
+          ARTEX_BUILD_VERSION: ${{ inputs.tag || github.ref_name }}
           ARTEX_SKIP_FRONTEND: "1"
           ARTEX_SKIP_NPM_CI: "1"
           # UPX-packed ELF binaries may crash under some Linux kernels, virtualization
@@ -114,6 +126,7 @@ jobs:
           openssl pkeyutl -sign -rawin -inkey "$keyfile" -in SHA256SUMS -out SHA256SUMS.sig
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           files: |
             dist/*.zip
             dist/SHA256SUMS*
@@ -127,8 +140,17 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # Upload the image digest asset to the release.
+    # Same pattern as the signing step above: secrets are unavailable in
+    # step `if:` conditions, so map them to job env and test the env var.
+    # When the Docker Hub secrets are not configured the publish steps are
+    # skipped (instead of failing the whole release at docker/login) and
+    # the GitHub release assets from the previous job still stand.
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
       - uses: actions/checkout@v4 # Fetch the Dockerfile and skills/.
+        with:
+          ref: ${{ inputs.tag }}
       - uses: actions/download-artifact@v4
         with:
           name: bin-linux-amd64
@@ -138,20 +160,26 @@ jobs:
           name: bin-linux-arm64
           path: dist/arm64
       - uses: docker/setup-qemu-action@v3
+        if: ${{ env.DOCKERHUB_USERNAME != '' }}
       - uses: docker/setup-buildx-action@v3
+        if: ${{ env.DOCKERHUB_USERNAME != '' }}
       - uses: docker/login-action@v3
+        if: ${{ env.DOCKERHUB_USERNAME != '' }}
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - uses: docker/metadata-action@v5
         id: meta
+        if: ${{ env.DOCKERHUB_USERNAME != '' }}
         with:
           images: luizrabelo/artex
           tags: |
             type=ref,event=tag
+            type=raw,value=${{ inputs.tag || github.ref_name }}
             type=raw,value=latest
       - uses: docker/build-push-action@v6
         id: build
+        if: ${{ env.DOCKERHUB_USERNAME != '' }}
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -161,8 +189,9 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Publish image digest to the release
+        if: ${{ env.DOCKERHUB_USERNAME != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           printf '%s\n' "${{ steps.build.outputs.digest }}" > docker-digest.txt
-          gh release upload "${{ github.ref_name }}" docker-digest.txt --clobber
+          gh release upload "${{ inputs.tag || github.ref_name }}" docker-digest.txt --clobber
