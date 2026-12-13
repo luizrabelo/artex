@@ -77,7 +77,7 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 			fmt.Fprintf(&b, "%s\n\n", s)
 		}
 		if e := strings.TrimSpace(f.Evidence); e != "" {
-			fmt.Fprintf(&b, "**Evidence:**\n\n```\n%s\n```\n\n", e)
+			fmt.Fprintf(&b, "**Evidence:**\n\n%s", fencedBlock(e))
 		}
 		if rep := strings.TrimSpace(f.Report); rep != "" {
 			b.WriteString("**Detailed report:**\n\n")
@@ -108,7 +108,7 @@ func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
 		fmt.Fprintf(&b, "## Overview\n\n%s\n\n", s)
 	}
 	if e := strings.TrimSpace(f.Evidence); e != "" {
-		fmt.Fprintf(&b, "## Evidence\n\n```\n%s\n```\n\n", e)
+		fmt.Fprintf(&b, "## Evidence\n\n%s", fencedBlock(e))
 	}
 	if rep := strings.TrimSpace(f.Report); rep != "" {
 		b.WriteString("## Detailed report\n\n")
@@ -117,6 +117,36 @@ func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
 	}
 	b.WriteString(findingTrafficMarkdown(f, true))
 	return b.String()
+}
+
+// mdFence returns a Markdown code fence longer than any backtick run in
+// content (minimum 3), so evidence text containing fences (e.g. a PoC pasted
+// from another report) cannot terminate the enclosing block early and inject
+// structure into the generated report.
+func mdFence(content string) string {
+	longest, run := 0, 0
+	for _, r := range content {
+		if r == '`' {
+			run++
+			if run > longest {
+				longest = run
+			}
+		} else {
+			run = 0
+		}
+	}
+	n := longest + 1
+	if n < 3 {
+		n = 3
+	}
+	return strings.Repeat("`", n)
+}
+
+// fencedBlock renders content in a fenced code block whose fence cannot be
+// terminated early by backticks inside the content.
+func fencedBlock(content string) string {
+	f := mdFence(content)
+	return f + "\n" + content + "\n" + f + "\n\n"
 }
 
 var unsafeFilenameChars = regexp.MustCompile(`[^\p{Han}\p{L}\p{N}._-]+`)
