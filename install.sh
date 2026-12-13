@@ -34,6 +34,20 @@ verify_docker_script(){
   actual="$(sha256sum "$1" | cut -d' ' -f1)"
   [ "$actual" = "$DOCKER_SCRIPT_SHA256" ]
 }
+# Verify the pulled artex image against the digest published with its release
+# (audit: imagem-latest-tag). The image tag is mutable — a re-pointed tag must
+# not start unverified. $1 = image tag ("latest" or a release tag like v1.2.3).
+verify_artex_image_digest(){
+  local tag="${1:-latest}" expected="" actual="" dl="" rel="https://api.github.com/repos/luizrabelo/artex/releases/latest"
+  [ "$tag" != "latest" ] && rel="https://api.github.com/repos/luizrabelo/artex/releases/tags/$tag"
+  dl="$(curl -fsSL "$rel" | grep -o '"browser_download_url": *"[^"]*docker-digest\.txt"' | head -n 1 | cut -d'"' -f4)"
+  [ -n "$dl" ] || die "Could not locate docker-digest.txt for release '$tag'; refusing to start an unverified image"
+  expected="$(curl -fsSL "$dl" | tr -d '[:space:]')"
+  actual="$(docker image inspect --format='{{index .RepoDigests 0}}' "luizrabelo/artex:$tag" 2>/dev/null | cut -d'@' -f2)"
+  [ -n "$expected" ] && [ -n "$actual" ] || die "Could not read published/local image digest for tag '$tag'; refusing to start an unverified image"
+  [ "$actual" = "$expected" ] || die "Image digest mismatch for luizrabelo/artex:$tag (expected $expected, got $actual); refusing to start. The tag may have been re-pointed — investigate before retrying."
+  ok "Image digest verified for luizrabelo/artex:$tag ($actual)"
+}
 rand(){ head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24; }
 
 # ── Docker detection / automatic installation ────
@@ -91,6 +105,12 @@ install_docker(){
   fi
   info "Pulling images and starting services…"
   docker compose pull || true
+  local artex_tag="latest"
+  if [ -f .env ]; then
+    local t; t="$(grep '^ARTEX_TAG=' .env | tail -n 1 | cut -d= -f2 | tr -d '[:space:]')"
+    [ -n "$t" ] && artex_tag="$t"
+  fi
+  verify_artex_image_digest "$artex_tag"
   docker compose up -d
   ok "Started → http://localhost:8787"
   info "View logs: docker compose logs -f artex"
