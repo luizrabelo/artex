@@ -1321,6 +1321,6 @@ export const api = {
   // enough for these POSTs anymore.
   applyUpdate: (password: string, confirmVersion: string) =>
     post<{ ok: boolean; target: string }>(`/update/apply`, { password, confirm_version: confirmVersion }),
-  rollbackUpdate: (password: string) =>
-    post<{ ok: boolean }>(`/update/rollback`, { password, confirm: "rollback" }),
+  rollbackUpdate: (password: string, confirmVersion: string) =>
+    post<{ ok: boolean }>(`/update/rollback`, { password, confirm_version: confirmVersion }),
 };

@@ -247,15 +247,21 @@ func (s *Server) updateCheck(w http.ResponseWriter, r *http.Request) {
 		mode = "docker"
 	}
 	boot := bootUpdateState()
+	backupVersion, hasBackup := selfupdate.BackupInfo()
 	out := map[string]any{
 		"current":     current,
 		"mode":        mode,
 		"os":          runtime.GOOS,
 		"arch":        runtime.GOARCH,
-		"has_backup":  selfupdate.HasBackup(),
+		"has_backup":  hasBackup,
 		"repo":        selfupdate.Repo,
 		"boot_notice": boot.Detail,
 		"rolled_back": boot.RolledBack,
+	}
+	if hasBackup {
+		// The version the rollback would restore; the UI shows it in the
+		// confirmation dialog and sends it back as confirm_version.
+		out["backup_version"] = backupVersion
 	}
 
 	// The banner uses the cache by default; an explicit check can set force=1.
@@ -372,13 +378,16 @@ func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
 // updateRollback restores the previous version (artex.old, backed up before installation).
 func (s *Server) updateRollback(w http.ResponseWriter, r *http.Request) {
 	// Step-up (see updateApply): downgrading the binary persists on disk
-	// across session revocation, so it demands the current password plus an
-	// explicit confirmation token — a bare authenticated POST no longer
-	// suffices. Checked before claiming the slot so a failed step-up never
-	// occupies it.
+	// across session revocation, so it demands the current password plus
+	// confirmation of the exact backup version the UI showed — a bare
+	// authenticated POST no longer suffices. Checked before claiming the
+	// slot so a failed step-up never occupies it. Rollback() re-verifies
+	// the backup's provenance (record, digest, expiry, floor) under the
+	// update lock; this pre-check only mirrors the decision for the
+	// confirmation comparison.
 	var req struct {
-		Password string `json:"password"`
-		Confirm  string `json:"confirm"`
+		Password       string `json:"password"`
+		ConfirmVersion string `json:"confirm_version"`
 	}
 	if err := decode(r, &req); err != nil {
 		writeErr(w, 400, "Invalid request format")
@@ -391,8 +400,13 @@ func (s *Server) updateRollback(w http.ResponseWriter, r *http.Request) {
 	if !s.requirePasswordStepUp(w, r, "update", req.Password) {
 		return
 	}
-	if req.Confirm != "rollback" {
-		writeErr(w, 400, "Confirm the rollback by sending confirm=rollback")
+	backupVersion, ok := selfupdate.BackupInfo()
+	if !ok {
+		writeErr(w, 400, "No eligible rollback backup is available (missing, expired, or unverifiable); reinstall a signed release instead")
+		return
+	}
+	if req.ConfirmVersion != backupVersion {
+		writeErr(w, 400, fmt.Sprintf("Confirm the backup version %s to roll back", backupVersion))
 		return
 	}
 	// Claim the slot atomically (the same slot apply uses) BEFORE touching any
@@ -403,7 +417,7 @@ func (s *Server) updateRollback(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 409, "An update or rollback is already in progress")
 		return
 	}
-	if err := selfupdate.Rollback(); err != nil {
+	if err := selfupdate.Rollback(BuildVersion); err != nil {
 		updHub.endRollback()
 		writeErr(w, 400, err.Error())
 		return
