@@ -15,6 +15,16 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { api, sseUrl } from "@/lib/api";
 import type { UpdateCheck, UpdateProgress } from "@/lib/types";
@@ -46,6 +56,12 @@ export function UpdateCard() {
   // we must switch to polling /api/health.
   const [restarting, setRestarting] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  // Password step-up: replacing/rolling back the binary requires re-proving
+  // the current password in a confirmation dialog (the session JWT alone no
+  // longer suffices server-side). confirmAction selects which operation the
+  // dialog submits; a failed attempt keeps the dialog open for a retry.
+  const [confirmAction, setConfirmAction] = React.useState<"update" | "rollback" | null>(null);
+  const [stepUpPassword, setStepUpPassword] = React.useState("");
 
   // quiet also determines whether to bypass the backend cache. Automatic checks on
   // page entry use the cache (the top bar just checked); manual "Check for updates"
@@ -137,48 +153,57 @@ export function UpdateCard() {
 
   const doUpdate = () => {
     if (!info) return;
-    const from = info.current;
-    const ok = window.confirm(
-      `Update to ${info.latest}?\n\n` +
-        "The program will restart and interrupt any running tasks.\n" +
-        (info.mode === "docker"
-          ? "\nNote: An in-container update only replaces the program; it does not update tools such as playwright or nmap in the image. " +
-            "If the new version requires new tools, use docker compose pull instead."
-          : ""),
-    );
-    if (!ok) return;
-
-    setBusy(true);
-    setProgress({ phase: "downloading", percent: 0, message: "Preparing…" });
-    const es = openStream(from);
-    api.applyUpdate().catch((e) => {
-      es.close();
-      setBusy(false);
-      setProgress(null);
-      toast.error("Failed to start update: " + (e as Error).message);
-    });
+    setConfirmAction("update");
   };
 
   const doRollback = () => {
     if (!info) return;
-    if (
-      !window.confirm(
-        "Roll back to the previous version?\n\nThe program will restart and interrupt any running tasks.\nNote: The database schema will not be rolled back, and the older version may not recognize data written by the newer version.",
-      )
-    )
+    setConfirmAction("rollback");
+  };
+
+  const closeStepUp = () => {
+    setConfirmAction(null);
+    setStepUpPassword("");
+  };
+
+  // Submit the pending action with the step-up password. On refusal (e.g. a
+  // wrong password) the dialog stays open so the operator can retry; on
+  // acceptance it closes and the existing progress/restart flow takes over.
+  const submitStepUp = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!info || !stepUpPassword) {
+      toast.error("Enter your current password to confirm");
       return;
-    const from = info.current;
-    setBusy(true);
-    api
-      .rollbackUpdate()
-      .then(() => {
-        toast.success("Switched to the previous version. Restarting…");
-        void waitForNewVersion(from);
-      })
-      .catch((e) => {
-        setBusy(false);
-        toast.error("Rollback failed: " + (e as Error).message);
-      });
+    }
+    if (confirmAction === "update") {
+      const from = info.current;
+      setBusy(true);
+      setProgress({ phase: "downloading", percent: 0, message: "Preparing…" });
+      const es = openStream(from);
+      api
+        .applyUpdate(stepUpPassword, info.latest ?? "")
+        .then(() => closeStepUp())
+        .catch((err) => {
+          es.close();
+          setBusy(false);
+          setProgress(null);
+          toast.error("Failed to start update: " + (err as Error).message);
+        });
+    } else if (confirmAction === "rollback") {
+      const from = info.current;
+      setBusy(true);
+      api
+        .rollbackUpdate(stepUpPassword)
+        .then(() => {
+          closeStepUp();
+          toast.success("Switched to the previous version. Restarting…");
+          void waitForNewVersion(from);
+        })
+        .catch((err) => {
+          setBusy(false);
+          toast.error("Rollback failed: " + (err as Error).message);
+        });
+    }
   };
 
   const phase = progress?.phase;
@@ -190,8 +215,9 @@ export function UpdateCard() {
   const pct = downloading ? Math.max(progress?.percent ?? 0, 0) : 100;
 
   return (
-    // The settings page uses a multi-column masonry layout; cards provide their own
-    // vertical spacing and avoid splitting across columns (see page.tsx).
+    <>
+    {/* The settings page uses a multi-column masonry layout; cards provide their own
+        vertical spacing and avoid splitting across columns (see page.tsx). */}
     <Card className="mb-4 break-inside-avoid md:mb-6">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
@@ -317,5 +343,60 @@ export function UpdateCard() {
         </p>
       </CardContent>
     </Card>
+
+    <Dialog
+      open={confirmAction !== null}
+      onOpenChange={(open) => {
+        if (!open && !busy) closeStepUp();
+      }}
+    >
+      <DialogContent className="sm:max-w-md">
+        <form onSubmit={submitStepUp}>
+          <DialogHeader>
+            <DialogTitle>
+              {confirmAction === "update" ? `Update to ${info?.latest ?? ""}?` : "Roll back to the previous version?"}
+            </DialogTitle>
+            <DialogDescription>
+              {confirmAction === "update" ? (
+                <>
+                  The program will restart and interrupt any running tasks.
+                  {info?.mode === "docker" &&
+                    " An in-container update only replaces the program; it does not update tools such as playwright or nmap in the image. If the new version requires new tools, use docker compose pull instead."}{" "}
+                  Confirm with your current password.
+                </>
+              ) : (
+                <>
+                  The program will restart and interrupt any running tasks. The database schema will not be
+                  rolled back, and the older version may not recognize data written by the newer version. Confirm
+                  with your current password.
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3 py-4">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="update-stepup-password">Current password</Label>
+              <Input
+                id="update-stepup-password"
+                type="password"
+                autoComplete="current-password"
+                value={stepUpPassword}
+                disabled={busy}
+                onChange={(e) => setStepUpPassword(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={closeStepUp} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={busy || !stepUpPassword}>
+              {busy ? "Working…" : confirmAction === "update" ? "Update" : "Roll back"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
