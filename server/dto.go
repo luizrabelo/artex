@@ -317,6 +317,16 @@ type FindingDTO struct {
 	Name      string `json:"name,omitempty"` // Finding name; frontend falls back to vulnclass when empty.
 	Severity  string `json:"severity"`       // critical | high | medium | low
 	Status    string `json:"status"`         // pending | in_progress | confirmed | resolved | fixed | false_positive | ignored | duplicate | risk_accepted
+	// Verification (proof): unverified | verifying | verified | refuted | inconclusive,
+	// with POE level, confidence, counter-evidence and retest linkage.
+	VerificationStatus  string `json:"verification_status"`
+	POELevel            string `json:"poe_level,omitempty"` // none | observed | reproduced | exploited
+	ConfidenceLevel     string `json:"confidence_level,omitempty"`
+	ConfidenceRationale string `json:"confidence_rationale,omitempty"`
+	CounterEvidence     string `json:"counter_evidence,omitempty"`
+	VerifiedBy          string `json:"verified_by,omitempty"`
+	VerifiedAt          string `json:"verified_at,omitempty"`
+	RetestFindingID     string `json:"retest_finding_id,omitempty"`
 	Summary   string `json:"summary"`
 	Evidence  string `json:"evidence"`
 	Report    string `json:"report,omitempty"` // Detailed Markdown report; returned only by detail endpoints, empty in lists.
@@ -383,14 +393,15 @@ func findingDTO(n *db.Node) FindingDTO {
 	var p findingPayload
 	_ = json.Unmarshal(n.Payload, &p)
 	d := FindingDTO{
-		ID:        i64s(n.ID),
-		VulnClass: p.VulnClass,
-		Name:      p.Name,
-		Severity:  p.Severity,
-		Status:    db.FindingPending,
-		Summary:   p.Summary,
-		Evidence:  rawString(p.Evidence),
-		TS:        rfc3339(n.CreatedAt),
+		ID:                 i64s(n.ID),
+		VulnClass:          p.VulnClass,
+		Name:               p.Name,
+		Severity:           p.Severity,
+		Status:             db.FindingPending,
+		VerificationStatus: db.VerificationUnverified,
+		Summary:            p.Summary,
+		Evidence:           rawString(p.Evidence),
+		TS:                 rfc3339(n.CreatedAt),
 	}
 	if n.SourceTaskID > 0 {
 		d.SourceTaskID = i64s(n.SourceTaskID)
@@ -438,6 +449,13 @@ func findingAssetDTOs(ids []int64, assets map[int64]*db.Asset) []FindingAssetDTO
 	return out
 }
 
+func verificationStatusOrUnverified(s string) string {
+	if s == "" {
+		return db.VerificationUnverified
+	}
+	return s
+}
+
 // findingFromDB converts a standalone DBFinding row to a FindingDTO. task_id and
 // task_description are empty when the originating task has been deleted (NULL).
 func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
@@ -454,10 +472,22 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 		Name:      f.Name,
 		Severity:  f.Severity,
 		Status:    status,
-		Summary:   f.Summary,
-		Evidence:  f.Evidence,
-		Report:    f.Report,
-		TS:        rfc3339(f.CreatedAt),
+		VerificationStatus:  verificationStatusOrUnverified(f.VerificationStatus),
+		POELevel:             f.POELevel,
+		ConfidenceLevel:      f.ConfidenceLevel,
+		ConfidenceRationale:  f.ConfidenceRationale,
+		CounterEvidence:      f.CounterEvidence,
+		VerifiedBy:           f.VerifiedBy,
+		Summary:              f.Summary,
+		Evidence:             f.Evidence,
+		Report:               f.Report,
+		TS:                   rfc3339(f.CreatedAt),
+	}
+	if f.VerifiedAt != nil {
+		d.VerifiedAt = rfc3339(*f.VerifiedAt)
+	}
+	if f.RetestFindingID != nil {
+		d.RetestFindingID = i64s(*f.RetestFindingID)
 	}
 	d.Assets = findingAssetDTOs(f.AssetIDs, assets)
 	if f.TaskID != nil {

@@ -31,7 +31,17 @@ type DBFinding struct {
 	Worker          string
 	AssetIDs        []int64
 	Status          string
-	Report          string // Detailed report (Markdown); populated only by GetFinding, omitted from list queries
+	// Verification (migration 0005): status/POE/confidence assessment with
+	// counter-evidence and a link to the retest-produced finding.
+	VerificationStatus  string
+	POELevel            string
+	ConfidenceLevel     string
+	ConfidenceRationale string
+	CounterEvidence     string
+	VerifiedBy          string
+	VerifiedAt          *time.Time
+	RetestFindingID     *int64
+	Report              string // Detailed report (Markdown); populated only by GetFinding, omitted from list queries
 	CreatedAt       time.Time
 	TaskDescription string // populated via LEFT JOIN on tasks
 }
@@ -105,7 +115,10 @@ func (d *DB) AddFinding(taskID, nodeID int64, vulnclass, name, severity, summary
 const findingSelectCols = `f.id, f.task_id, f.node_id, f.vulnclass, COALESCE(f.name, ''), f.severity, f.summary,
 	       f.evidence, f.worker, f.asset_ids, COALESCE(f.status, 'pending'), f.created_at,
 	       COALESCE(t.description, '') AS task_description, f.evidence_version, f.report_evidence_version,
- (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=f.id)`
+ (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=f.id),
+	       COALESCE(f.verification_status, 'unverified'), COALESCE(f.poe_level, ''), COALESCE(f.confidence_level, ''),
+	       COALESCE(f.confidence_rationale, ''), COALESCE(f.counter_evidence, ''), COALESCE(f.verified_by, ''),
+	       f.verified_at, f.retest_finding_id`
 
 // scanFindings materializes rows selected via findingSelectCols.
 func scanFindings(rows interface {
@@ -118,7 +131,8 @@ func scanFindings(rows interface {
 		f := &DBFinding{}
 		var aidsJSON string
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
-			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt, &f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount); err != nil {
+			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt, &f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount,
+			&f.VerificationStatus, &f.POELevel, &f.ConfidenceLevel, &f.ConfidenceRationale, &f.CounterEvidence, &f.VerifiedBy, &f.VerifiedAt, &f.RetestFindingID); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &f.AssetIDs)
@@ -150,9 +164,11 @@ func (d *DB) ListFindings(limit int) ([]*DBFinding, error) {
 // filter on that column". Sort is "severity" (severity desc, then newest) or
 // anything else (newest first).
 type FindingFilter struct {
-	Severity  string // high | medium | low
-	Status    string // pending | false_positive | ignored | resolved
-	VulnClass string
+	Severity     string // high | medium | low
+	Status       string // pending | false_positive | ignored | resolved
+	Verification string // verified | refuted | unverified | verifying | inconclusive
+	POE          string // observed | reproduced | exploited | none
+	VulnClass    string
 	TaskID    string // Task ID as a string; empty/invalid means do not filter by task
 	Query     string // Fuzzy search across name/type/summary/evidence/report body
 	Sort      string // "severity" | "time"
@@ -186,6 +202,8 @@ func (f FindingFilter) where() (string, []any) {
 	}
 	add("severity", f.Severity)
 	add("status", f.Status)
+	add("verification_status", f.Verification)
+	add("poe_level", f.POE)
 	add("vulnclass", f.VulnClass)
 	// task_id is a bigint column and must be compared as an integer (not with the text add above);
 	// empty/invalid values are ignored.
@@ -512,7 +530,8 @@ func (d *DB) ListFindingsForExport(f FindingFilter, ids []int64) ([]*DBFinding, 
 		var aidsJSON string
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
 			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt,
-			&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Report); err != nil {
+			&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount,
+			&f.VerificationStatus, &f.POELevel, &f.ConfidenceLevel, &f.ConfidenceRationale, &f.CounterEvidence, &f.VerifiedBy, &f.VerifiedAt, &f.RetestFindingID, &f.Report); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &f.AssetIDs)
@@ -641,7 +660,8 @@ func (d *DB) GetFinding(id int64) (*DBFinding, error) {
 		WHERE f.id = $1`, id).Scan(
 		&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
 		&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt,
-		&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Report)
+		&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount,
+		&f.VerificationStatus, &f.POELevel, &f.ConfidenceLevel, &f.ConfidenceRationale, &f.CounterEvidence, &f.VerifiedBy, &f.VerifiedAt, &f.RetestFindingID, &f.Report)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
