@@ -2,6 +2,7 @@ package selfupdate
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -57,6 +58,17 @@ func Bootstrap() (Action, State) {
 	if err != nil {
 		log.Printf("[update] bootstrap skipped: %v", err)
 		return Continue, State{}
+	}
+
+	// Hold the cross-process update lock across the swap/rollback below so a
+	// parallel instance cannot rename binaries underneath us. Fail-open: a
+	// wedged lockfile must never prevent startup (the previous behavior);
+	// the log line is the operator-visible signal, and stale locks are
+	// stolen automatically after swapLockStaleAfter.
+	if release, lerr := acquireSwapLock(p); lerr != nil {
+		log.Printf("[update] bootstrap continuing without the update lock: %v", lerr)
+	} else {
+		defer release()
 	}
 
 	if _, err := os.Stat(p.New); err == nil {
@@ -276,6 +288,15 @@ func Rollback() error {
 	if err != nil {
 		return err
 	}
+	// Fail-closed cross-process lock: refuse to rename binaries while another
+	// process (Stage download, Bootstrap swap, parallel instance) owns the
+	// directory. The in-process half is the updateHub slot the HTTP handler
+	// claims before calling Rollback.
+	release, err := acquireSwapLock(p)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if _, err := os.Stat(p.Old); err != nil {
 		return errors.New("no previous version is available to roll back to (" + p.Old + " does not exist)")
 	}
@@ -284,8 +305,11 @@ func Rollback() error {
 		return fmt.Errorf("previous version cannot run; refusing to roll back: %w", err)
 	}
 	// Swap the current and backup versions so rollback can itself be reversed.
-	tmp := p.Current + ".swap"
-	_ = os.Remove(tmp)
+	// The temp name is unique per attempt: a fixed ".swap" path (with an
+	// unconditional Remove) let one rollback delete the aside-moved copy of a
+	// concurrent one. The update lock serializes attempts; the unique name
+	// keeps even a lock breach from destroying the other attempt's binary.
+	tmp := uniqueSwapTmp(p.Current)
 	if err := os.Rename(p.Current, tmp); err != nil {
 		return fmt.Errorf("move current version aside: %w", err)
 	}
@@ -298,6 +322,16 @@ func Rollback() error {
 	}
 	_ = os.Remove(p.Marker)
 	return nil
+}
+
+// uniqueSwapTmp returns a per-attempt temp path next to the current binary
+// (same directory, so the rename stays atomic on one filesystem).
+func uniqueSwapTmp(current string) string {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return fmt.Sprintf("%s.swap.%d", current, time.Now().UnixNano())
+	}
+	return current + ".swap." + hex.EncodeToString(b[:])
 }
 
 // HasBackup reports whether a previous version is available for rollback, so the frontend

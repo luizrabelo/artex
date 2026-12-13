@@ -58,6 +58,14 @@ func Stage(ctx context.Context, c *http.Client, rel *Release, currentVersion str
 	if err := checkWritable(p.Dir); err != nil {
 		return err
 	}
+	// Serialize with any other process mutating this directory (a manual
+	// rollback, a parallel instance, Bootstrap's swap): the download is the
+	// long holder, so the lock is taken before the first network call.
+	release, err := acquireSwapLock(p)
+	if err != nil {
+		return err
+	}
+	defer release()
 
 	name := AssetName(rel.TagName, runtime.GOOS, runtime.GOARCH)
 	asset, ok := rel.FindAsset(name)

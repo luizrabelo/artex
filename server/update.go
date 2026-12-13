@@ -126,8 +126,12 @@ type updateProgress struct {
 
 // updateHub holds the progress for an update and broadcasts it to SSE subscribers.
 //
-// running also acts as a mutex: another POST /api/update/apply receives 409
-// during an update, preventing concurrent goroutines from writing to artex.new.
+// running also acts as a mutex shared by apply and rollback: a second POST
+// /api/update/apply or /api/update/rollback receives 409 while either holds
+// the slot, preventing concurrent goroutines from renaming binaries over
+// each other. The slot is acquired atomically (begin/beginRollback), never
+// observed-then-checked — the old snapshot-then-act shape let an apply start
+// between the rollback handler's check and its renames.
 type updateHub struct {
 	mu      sync.Mutex
 	running bool
@@ -151,6 +155,28 @@ func (h *updateHub) begin(version string) bool {
 	h.cur = updateProgress{Phase: selfupdate.PhaseDownload, Percent: 0, Message: "Preparing…", Version: version}
 	h.fanout(h.cur)
 	return true
+}
+
+// beginRollback claims the same slot for a manual rollback, without touching
+// the download-progress state (there is no download to report). The caller
+// must call endRollback when the rollback fails; on success the slot stays
+// claimed until the process exits for the restart, closing the window
+// between the renames and the supervisor relaunch.
+func (h *updateHub) beginRollback() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.running {
+		return false
+	}
+	h.running = true
+	return true
+}
+
+// endRollback releases a slot claimed by beginRollback after a failed rollback.
+func (h *updateHub) endRollback() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.running = false
 }
 
 // finish ends an update. A nil error means staging succeeded and restart is pending.
@@ -321,14 +347,21 @@ func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
 
 // updateRollback restores the previous version (artex.old, backed up before installation).
 func (s *Server) updateRollback(w http.ResponseWriter, r *http.Request) {
-	if _, running := updHub.snapshot(); running {
-		writeErr(w, 409, "Cannot roll back while an update is in progress")
+	// Claim the slot atomically (the same slot apply uses) BEFORE touching any
+	// binary: observing snapshot() and then acting was check-then-act, so an
+	// apply starting in between could lose its staged binary to cleanStaged
+	// or swap renames underneath the rollback.
+	if !updHub.beginRollback() {
+		writeErr(w, 409, "An update or rollback is already in progress")
 		return
 	}
 	if err := selfupdate.Rollback(); err != nil {
+		updHub.endRollback()
 		writeErr(w, 400, err.Error())
 		return
 	}
+	// On success the slot intentionally stays claimed: the process exits for
+	// the restart momentarily, and releasing would reopen the race window.
 	log.Printf("[update] manually rolled back to the previous version; exiting shortly to complete the switch")
 	writeJSON(w, 202, map[string]any{"ok": true})
 	go func() {
