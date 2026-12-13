@@ -68,6 +68,7 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 		// deferred until that skill is invoked (regardless of direct visibility).
 		var closers []io.Closer
 		serverTools := map[string][]string{} // server name → its tool names
+		seenMCPNames := map[string]bool{}    // full-name collision guard (toolname.go)
 		var allNames, globalNames []string
 		globalSet := map[string]bool{}
 		{
@@ -95,6 +96,10 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 					continue
 				}
 				for _, t := range ts {
+					if !claimToolName(seenMCPNames, t.Name()) {
+						log.Printf("[mcp] duplicate tool name %q (server %s loses to an earlier server with the same concatenated name); dropping it fail-closed", t.Name(), m.Name)
+						continue
+					}
 					extra = append(extra, t)
 					allNames = append(allNames, t.Name())
 					serverTools[m.Name] = append(serverTools[m.Name], t.Name())
@@ -260,7 +265,12 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 			return meterTool(agent.DecorateTool(t, row.Description, schema), pg, row.Key, agentKey, runInfo)
 		}
 		out := tools[:0:0]
+		emitted := map[string]bool{} // defense in depth: never emit a name twice (toolname.go)
 		for _, t := range tools {
+			if !claimToolName(emitted, t.Name()) {
+				log.Printf("[tools] duplicate tool name %q dropped during resolve (fail-closed)", t.Name())
+				continue
+			}
 			row, known := byKey[t.Name()]
 			if !known { // MCP/skill/host tool: no row → untouched
 				out = append(out, t)
