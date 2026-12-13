@@ -5,15 +5,13 @@
 AI-powered autonomous penetration testing system (Go backend + Next.js frontend)
 
 
-🌐 **Live Demo**: [https://artex-demo.vercel.app/](https://artex-demo.vercel.app/)
+**Current release:** v0.4.18 — see [CHANGELOG](CHANGELOG.md) for details.
 
 </div>
 
 ---
 
 ## Screenshots
-
-> See the [online demo](https://artex-demo.vercel.app/) for the full interactive experience.
 
 | Dashboard (overview / token usage / activity stream) | Task list |
 | :---: | :---: |
@@ -64,13 +62,13 @@ Assets can be synchronized directly from [ScopeSentry](https://github.com/Autumn
 
 ## Installation
 
-> Requires a **PostgreSQL** database. Exploration requires an **LLM** (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`; these can also be configured in the UI).
+> Requires a **PostgreSQL** database and an **LLM** (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY`/`GOOGLE_API_KEY` for the native Gemini provider; these can also be configured in the UI). Agent shell commands run in per-task Docker sandbox containers by default, so a reachable Docker daemon is required unless you explicitly opt out with `ARTEX_SANDBOX=local` (see [Configuration](#configuration)).
 
 ### Option 1: One-line Install Script (Recommended)
 
 ```bash
-git clone https://github.com/Autumn-27/ARTEX.git
-cd ARTEX
+git clone https://github.com/luizrabelo/artex.git
+cd artex
 ./install.sh
 ```
 
@@ -79,17 +77,19 @@ The script detects and installs Docker if needed, then prompts you to choose **�
 - **① Docker for everything**: Enter a Postgres password (or press Enter to generate one) → write `.env` automatically → `docker compose up -d`.
 - **② Run locally**: Choose a database (use an existing one or start one with Docker) → generate `config.json` → compile a single binary with the frontend embedded using `go` → start.
 
-After installation, open **http://localhost:8787** (visit `/setup` on first launch to set the administrator password).
+After installation, open **http://localhost:8787** (on first launch, visit `/setup` to create the first administrator account; additional user accounts and revocable sessions are managed in the auth settings).
 
 ### Option 2: Docker Compose (Manual)
 
 ```bash
-git clone https://github.com/Autumn-27/ARTEX.git
-cd ARTEX
+git clone https://github.com/luizrabelo/artex.git
+cd artex
 cp .env.example .env          # Set POSTGRES_PASSWORD and optionally ANTHROPIC_API_KEY
-docker compose up -d          # Pull the autumn27/artex and postgres images
+docker compose up -d          # Pull the luizrabelo/artex and postgres images
 # → http://localhost:8787
 ```
+
+The API port binds to loopback (`127.0.0.1:8787`) by default; expose it beyond the host only through a TLS reverse proxy (see [Reverse Proxy Deployment](#reverse-proxy-deployment-https--port-443-only)) or by explicitly rebinding in `docker-compose.yml`.
 
 The image includes common tools (ripgrep/curl/vim/npm/nmap…). `./skills` and `./data` are persisted using bind mounts.
 
@@ -100,7 +100,7 @@ Legacy SSE services usually establish an event stream with `GET /sse`, then rece
 
 ### Option 3: Download a Prebuilt Binary (Releases)
 
-Download the platform-specific zip from [Releases](https://github.com/Autumn-27/ARTEX/releases). Extract it to get `artex` + `start.sh` (`start.bat` on Windows) + `skills/` + `config.example.json`:
+Download the platform-specific zip from [Releases](https://github.com/luizrabelo/artex/releases) (this fork's releases). Extract it to get `artex` + `start.sh` (`start.bat` on Windows) + `skills/` + `config.example.json`:
 
 ```bash
 cp config.example.json config.json   # Configure the database connection
@@ -128,7 +128,7 @@ CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
 
 ```bash
 ./build.sh --release
-# Artifacts: dist/artex-0.3.3-*.zip
+# Artifacts: dist/artex-<version>-*.zip
 ```
 
 UPX self-extracting binaries may be incompatible with some Linux kernels, virtualization environments, or security policies, so UPX is disabled by default. Use `ARTEX_TARGETS` to customize targets. If the target environment is compatible, pass `--upx` to further reduce binary size:
@@ -142,7 +142,7 @@ ARTEX_TARGETS=linux/amd64,windows/amd64 ./build.sh --release
 
 ## Updating
 
-> Updates replace only the program; data is preserved: the Postgres volume `pgdata`, `./data` (jwt.key / SQLite, etc.), and `./skills` are retained. **Database migrations do not need to be run manually**—on every startup, `artex` idempotently reapplies `schema.sql` (including `ADD COLUMN` / `CREATE INDEX IF NOT EXISTS`), so restarting performs migrations. We still recommend backing up `./data` and the database before updating.
+> Updates replace only the program; data is preserved: the Postgres volume `pgdata`, `./data` (jwt.key / SQLite, etc.), and `./skills` are retained. **Database migrations do not need to be run manually**—startup applies pending numbered migrations from `db/migrations/` (recorded in `schema_migrations` with checksums; drift fails closed). Existing databases adopt the frozen `schema.sql` baseline on first boot and never re-run it. We still recommend backing up `./data` and the database before updating (see [Backup and Restore](#backup-and-restore)).
 
 ### Option 1: One-Click Update in the UI (Recommended)
 
@@ -160,7 +160,7 @@ After clicking **Update**: the platform-specific release package is downloaded �
 ### Option 2: One-Click Update Script
 
 ```bash
-cd ARTEX
+cd artex
 ./update.sh
 ```
 
@@ -172,9 +172,9 @@ The script optionally runs `git pull` to fetch the latest code, then prompts you
 ### Option 3: Docker Compose (Manual)
 
 ```bash
-cd ARTEX
+cd artex
 git pull                       # Update compose / scripts (optional)
-# Set ARTEX_TAG=v0.2.0 in .env to pin a version; defaults to latest
+# Set ARTEX_TAG=v0.4.18 in .env to pin a version; defaults to latest
 docker compose pull artex
 docker compose up -d artex     # Restart with the new image → automatically migrate the schema
 docker image prune -f          # Remove old images (optional)
@@ -182,7 +182,7 @@ docker image prune -f          # Remove old images (optional)
 
 ### Option 4: Prebuilt Binary (Releases)
 
-Download the new version's zip from [Releases](https://github.com/Autumn-27/ARTEX/releases). Stop the old process, replace `artex` and `skills/` (keep your `config.json` and `data/`), then restart:
+Download the new version's zip from [Releases](https://github.com/luizrabelo/artex/releases). Stop the old process, replace `artex` and `skills/` (keep your `config.json` and `data/`), then restart:
 
 ```bash
 cp -r <extracted-directory>/skills ./ && cp <extracted-directory>/artex ./
@@ -215,12 +215,14 @@ CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
 }
 ```
 
-**LLM**: `export ANTHROPIC_API_KEY=sk-...` (or `OPENAI_API_KEY`), or enter it on the **LLM Configuration** page in the UI.
+**LLM**: `export ANTHROPIC_API_KEY=sk-...` (or `OPENAI_API_KEY`, or `GEMINI_API_KEY` / `GOOGLE_API_KEY` for the native Gemini `generateContent` provider), or enter credentials on the **LLM Configuration** page in the UI. Gemini profiles are currently created through the API (the web provider picker does not offer Gemini yet).
 Optional: `ARTEX_LLM_PROVIDER` / `ARTEX_LLM_MODEL` / `ARTEX_LLM_BASE_URL` / `ARTEX_LLM_PROXY`.
 
 **Concurrency**: Configure the number of work agents per task in **System Settings** (default: 3).
 
 **Common arguments**: `./start.sh -addr :8787 -proxy :8788` (`-addr` serves the frontend and API; `-proxy` is the traffic-recording proxy). The startup script passes the arguments through to `artex` unchanged.
+
+**Sandbox**: agent shell commands run inside long-lived per-task Docker containers by default (`ARTEX_SANDBOX=required`, the default; `docker` is equivalent). Startup fails closed when no Docker daemon is reachable — commands never silently fall back to the host. `ARTEX_SANDBOX=local` is an explicit host-execution opt-out (loud startup warning; stdio MCP servers are refused while sandboxing is active). Set `ARTEX_SANDBOX_IMAGE` to use a pre-built toolbox image instead of the embedded one built on demand.
 
 ### Reverse Proxy Deployment (HTTPS / Port 443 Only)
 
@@ -253,7 +255,21 @@ server {
 
 ---
 
+## Backup and Restore
 
+Backups are created from the API (`POST /api/backup`, authenticated) and stored on the host under `<data>/backups/` as a zip containing a plain-SQL `pg_dump` (`--clean --if-exists`) plus a SHA-256 manifest; add `{"with_data": true}` to also archive the data directory. Archives are not downloadable over HTTP. Restore (`POST /api/backup/restore`, password step-up) verifies every digest, stages the archive, and applies it transactionally with `psql -1` at the next startup — a failed restore leaves the current database untouched and records the outcome in `<data>/restore/status.json`. Set `ARTEX_PG_DUMP_BIN` / `ARTEX_PSQL_BIN` to use version-matched PostgreSQL client tools (the Docker image ships `postgresql-client`).
+
+---
+
+## External Agents, Scanner Output, and Language
+
+- **MCP server (`/mcp`)**: ARTEX can also *serve* MCP tools to external agents. The stateless JSON-RPC endpoint is disabled by default; enable it in system settings and mint scoped bearer tokens (`read`, `task:create`, `task:control`, `assets:write`, `findings:write`) with optional expiry, company restrictions, and an IP allowlist. Every tool call is audit-logged. This is separate from configuring remote MCP servers for ARTEX's own agents (see the note under Installation).
+- **Scanner output ingestion**: import bbot, nmap, httpx, and nuclei output through the asset-ingest API or the `ingest_scan_output` agent tool; values are validated and typed before they can enter the asset graph, and nuclei matches can be recorded as findings.
+- **Verified findings**: findings carry a verification record (status, proof-of-exploitation level, confidence, counter-evidence) with a full assessment history, enforced by cross-field rules in the store and API.
+- **User accounts**: login uses per-user accounts with revocable server-side sessions (immediate, per-session revocation); the first administrator is created at `/setup`.
+- **Interface language**: the web UI defaults to English and ships a pt-BR (Brazilian Portuguese) locale, switchable from the top bar; untranslated strings fall back to English.
+
+---
 
 ## Development
 
@@ -282,7 +298,7 @@ In this release, history is available through finding details and sessions, but 
 
 ## System Architecture
 
-ARTEX is an **LLM-powered multi-agent autonomous penetration testing system**: a Go monolithic backend (with the Next.js frontend embedded) + PostgreSQL. Agent capabilities are provided by the [`norma`](https://github.com/Autumn-27/norma) SDK (`agentcore` / `tool` / `permission` / `harness` / `memory` / `transcript`). Its core is a **dual-graph architecture**, supported by two autonomy mechanisms: **process-level information sharing between workers** and a **planner that shares a todolist across rounds to keep attack chains on track**.
+ARTEX is an **LLM-powered multi-agent autonomous penetration testing system**: a Go monolithic backend (with the Next.js frontend embedded) + PostgreSQL. Agent capabilities are provided by the [`norma`](https://github.com/luizrabelo/norma) SDK — this fork's maintained copy, currently pinned at v0.4.5 in `go.mod` (`agentcore` / `tool` / `permission` / `harness` / `memory` / `transcript`). Its core is a **dual-graph architecture**, supported by two autonomy mechanisms: **process-level information sharing between workers** and a **planner that shares a todolist across rounds to keep attack chains on track**.
 
 ### High-Level Architecture
 
@@ -308,7 +324,7 @@ flowchart TB
   end
   subgraph SUB["Supporting subsystems"]
     PROXY["Traffic-recording proxy | MITM + CA audit trail"]
-    GUARD["guard / intercept | tool approval gate"]
+    GUARD["guard / intercept / egress gate | tool approval gate"]
     ENR["enrich | asynchronous DNS / HTTP enrichment"]
     EXT["MCP · skills · memory · reports"]
   end
@@ -337,8 +353,8 @@ flowchart TB
 | **server** | `net/http` routes + JWT authentication + SSE; `Manager` owns the lifecycle of tasks, engine, and DB store |
 | **engine** | One `plannerLoop` + N worker goroutines per task; intent claiming, timeout/pause/drain |
 | **agent** | goals / planner / worker / mainagent; `ToolSet` exposes both graphs as LLM tools |
-| **db** | PostgreSQL implementation of both graphs (pgx); schema is idempotently created on startup via `go:embed` |
-| **Supporting systems** | Recording MITM proxy, approval gate, asynchronous enrichment, MCP/skills/memory/reports |
+| **db** | PostgreSQL implementation of both graphs (pgx); numbered versioned migrations (`db/migrations/`) are applied at startup and recorded in `schema_migrations` |
+| **Supporting systems** | Recording MITM proxy, approval gate, egress target gate, Docker sandbox, asynchronous enrichment, MCP client/server, scanner ingestion, skills/memory/reports |
 
 ### Dual-Graph Architecture: Exploration Graph + Asset Graph
 
@@ -450,23 +466,12 @@ This keeps attack chains **progressing reliably, without duplication or reorderi
 
 ---
 
-## Community
-
-Scan the QR code to follow the **SecSentry** WeChat Official Account, then send a direct message to join the community.
-
-<div align="center">
-
-<img src="screenshots/wx.png" alt="SecSentry WeChat Official Account" width="480" />
-
-</div>
-
----
 ## References
 
-https://github.com/oritera/Cairn
+The fact/intent exploration-graph model — a shared blackboard of facts, intents, and hints searched from an origin toward a goal — follows [Cairn](https://github.com/oritera/Cairn), the original reference credited in the upstream ARTEX README. Cairn is a conceptual reference only: ARTEX neither vendors nor depends on Cairn code (different language and runtime). A fork, [luizrabelo/Cairn](https://github.com/luizrabelo/Cairn), is kept for tracking upstream, and [docs/CAIRN-ANALYSIS.md](docs/CAIRN-ANALYSIS.md) records what we evaluated borrowing from it.
 
 
-## License and Disclaimer
+## License
 
 ### Open-Source License
 
@@ -474,26 +479,3 @@ This project is licensed under the **GNU Affero General Public License v3.0 (AGP
 
 This means anyone may use, modify, and distribute the project, but **derivative works must also be open-sourced under AGPL-3.0**. In particular, **if you modify the project and make it available to users over a network (for example, as an online service), you must also make the complete corresponding source code available to those users**.
 
-> ⚠️ **Important**: The open-source license itself does not restrict how the software may be used. The following **Usage Restrictions** and **Disclaimer** are additional terms and formal notices from the authors to users. Please observe them.
-
-**ARTEX is for personal learning, code study, and local technical validation only. It must not be used to conduct real-world testing against any online system or website.**
-
-### Permitted Uses
-
-- Use is limited to **reading, learning about, and studying this project's source code**, and validating technical principles in a **locally isolated environment**.
-- Permitted non-offensive uses include personal learning, academic research, and code review.
-
-### Prohibited Uses
-
-- **Do not use this tool to scan, probe, exploit, or attack any website, online service, or networked system** (regardless of authorization or ownership).
-- Do not use this tool for real-world penetration testing, offensive or defensive operations, or in production environments.
-- Do not use this tool for unauthorized access, data theft, extortion, denial of service, or any destructive or criminal activity.
-- Do not use this tool in violation of the laws or regulations of your country or region.
-
-### Compliance Responsibility
-
-Users are responsible for complying with all cybersecurity, data protection, and computer-crime laws and regulations in their country or region (in mainland China, including but not limited to the Cybersecurity Law, Data Security Law, Personal Information Protection Law, and related judicial interpretations). **Users bear all legal liability and consequences arising from their use of this tool.**
-
-### Disclaimer
-
-This project is provided "AS IS", without warranties of any kind, express or implied. The authors and contributors are not liable for any direct or indirect loss, data loss, system damage, or legal disputes resulting from use of this tool, regardless of whether it is used appropriately. **By downloading, installing, or using this project, you acknowledge that you have read, understood, and agreed to all the terms above.**
