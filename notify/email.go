@@ -136,14 +136,14 @@ func (c emailChannel) Send(ctx context.Context, cfg map[string]any, m Message) (
 // its underlying connection in an unexported field, so external code cannot access it.
 // Once handed off, only a preconfigured deadline can enforce the timeout; this also
 // covers a blocked handshake.
-// Attach the same blockInternalDial guard used by HTTP channels. Without it, SMTP would
+// Attach the same BlockInternalDial guard used by HTTP channels. Without it, SMTP would
 // be an SSRF gap: setting host to 169.254.169.254 or 127.0.0.1 would connect directly.
 // A failed smtp.NewClient handshake includes the peer's response in the error, which
 // delivery history would echo from last_error, creating a semi-blind read primitive.
 // Timing differences between "connection refused" and a timeout can also probe ports.
 // Dial-time enforcement is the final check and also covers DNS rebinding.
 func emailDial(ctx context.Context, addr, host string, implicitTLS bool) (*smtp.Client, error) {
-	d := &net.Dialer{Timeout: emailDialTimeout, Control: blockInternalDial}
+	d := &net.Dialer{Timeout: emailDialTimeout, Control: BlockInternalDial}
 	var conn net.Conn
 	var err error
 	if implicitTLS {

@@ -9,8 +9,11 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Autumn-27/artex/notify"
 )
 
 func TestRenderTemplateCommand(t *testing.T) {
@@ -80,6 +83,30 @@ func TestScriptToolEnvAllowlist(t *testing.T) {
 			t.Fatalf("allowlist must keep PATH: %v", env)
 		}
 	}
+}
+
+// Regression: an http custom tool must not dial loopback/internal targets
+// from the server's network position (SSRF) unless the operator opted in
+// via notify.AllowLocalTargetsEnv. The guard judges the resolved IP at dial
+// time, so the dummy is never even contacted.
+func TestHTTPToolBlocksLoopbackByDefault(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		_, _ = io.WriteString(w, "probe-ok")
+	}))
+	defer srv.Close()
+
+	t.Setenv(notify.AllowLocalTargetsEnv, "") // default-deny
+	spec, _ := json.Marshal(httpExec{Method: "GET", URL: srv.URL + "/probe", TimeoutMs: 5000})
+	res, err := (&Server{}).runHTTPTool(context.Background(), spec, map[string]any{}, nil)
+	if err != nil {
+		t.Fatalf("runHTTPTool returned Go error: %v", err)
+	}
+	if hits.Load() != 0 {
+		t.Fatalf("loopback dummy was contacted %d times; dial guard did not block", hits.Load())
+	}
+	_ = res
 }
 
 func TestRenderTemplateHTTP(t *testing.T) {
@@ -164,6 +191,11 @@ print("port=" + str(a["port"]))
 // method/url/header/body templates are rendered from params, the request is sent,
 // and the response status+body are returned. No recording proxy → s.m untouched.
 func TestRunHTTPTool(t *testing.T) {
+	// The dummy receiver is on loopback; the SSRF dial guard blocks it by
+	// default, so this functional test opts in explicitly (same pattern as
+	// notify_api_test.go). Default-deny is covered by
+	// TestHTTPToolBlocksLoopbackByDefault.
+	t.Setenv(notify.AllowLocalTargetsEnv, "1")
 	var gotMethod, gotAuth, gotBody string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotMethod = r.Method

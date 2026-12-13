@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/notify"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
 )
@@ -472,9 +474,22 @@ func (s *Server) runHTTPTool(ctx context.Context, execRaw json.RawMessage, param
 	for k, v := range spec.Headers {
 		req.Header.Set(k, renderTemplate(v, params, identity))
 	}
-	client := &http.Client{Timeout: timeoutOr(spec.TimeoutMs, 30000)}
+	// SSRF guard (same dial policy as notify): the template URL may place
+	// agent-controlled parameters in the authority, and a target may answer
+	// with internal redirects — so the resolved IP is judged at dial time
+	// (loopback/link-local/private/metadata denied unless the operator
+	// opted in via notify.AllowLocalTargetsEnv) and redirects are confined
+	// to the original host. With an operator-configured proxy the proxy
+	// chooses the destination, so the dial guard (which would only see the
+	// proxy) is not installed; the redirect policy still applies.
+	client := &http.Client{
+		Timeout:       timeoutOr(spec.TimeoutMs, 30000),
+		CheckRedirect: notify.CheckSameHostRedirect,
+	}
 	if tr := s.httpProxyTransport(spec); tr != nil {
 		client.Transport = tr
+	} else {
+		client.Transport = guardedDirectTransport()
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -485,6 +500,21 @@ func (s *Server) runHTTPTool(ctx context.Context, execRaw json.RawMessage, param
 	out := map[string]any{"status": resp.StatusCode, "body": string(respBody)}
 	b, _ := json.Marshal(out)
 	return actool.Text(actool.Capture(tc, string(b))), nil
+}
+
+// guardedDirectTransport clones the default transport's tuning, drops the
+// environment proxy (with a proxy the dial guard would only ever see the
+// proxy address, never the destination — silently bypassing it), and
+// installs notify's SSRF dial guard.
+func guardedDirectTransport() *http.Transport {
+	t, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 10 * time.Second, Control: notify.BlockInternalDial}).DialContext}
+	}
+	clone := t.Clone()
+	clone.Proxy = nil
+	clone.DialContext = (&net.Dialer{Timeout: 10 * time.Second, Control: notify.BlockInternalDial}).DialContext
+	return clone
 }
 
 // httpProxyTransport builds a Transport for the http tool's proxy config, or nil

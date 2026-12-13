@@ -33,6 +33,10 @@ import (
 //
 // Export AllowLocalTargetsEnv so tests can enable it explicitly. Tests in this and the
 // server package use httptest receivers on 127.0.0.1, which the guard would otherwise block.
+//
+// The same opt-in also governs the server's custom HTTP tools (BlockInternalDial
+// below): one operator decision — "internal destinations are trusted on this
+// deployment" — rather than two divergent policies for the same process.
 const AllowLocalTargetsEnv = "ARTEX_NOTIFY_ALLOW_LOCAL"
 
 func allowLocalTargets() bool {
@@ -63,14 +67,17 @@ func isBlockedDialIP(ip net.IP) bool {
 		ip.IsInterfaceLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() || ip.IsPrivate()
 }
 
-// blockInternalDial is an http.Transport dialer's Control hook that checks the target
+// BlockInternalDial is an http.Transport dialer's Control hook that checks the target
 // address **when the connection is established**.
 //
 // The dial stage is the final enforcement point, unlike checking only when config is
 // saved. It also covers two ways to bypass config validation: DNS rebinding (resolving
 // to a public IP during validation and a private one at connection time) and redirects
 // (cross-host redirects are rejected, but same-host redirects can still change paths).
-func blockInternalDial(_, address string, _ syscall.RawConn) error {
+//
+// Exported for reuse by the server's custom HTTP tools, which dial
+// agent-controlled URLs from the same privileged network position.
+func BlockInternalDial(_, address string, _ syscall.RawConn) error {
 	if allowLocalTargets() {
 		return nil
 	}
@@ -92,7 +99,7 @@ func blockInternalDial(_, address string, _ syscall.RawConn) error {
 // the default tuning (connection pools, HTTP/2, timeouts, etc.), but the
 // environment proxy is dropped (Proxy=nil): with a proxy, DialContext would
 // only see the proxy address — never the webhook destination — silently
-// bypassing blockInternalDial. Notifications go direct; the project global
+// bypassing BlockInternalDial. Notifications go direct; the project global
 // outbound proxy serves pentest target traffic, not IM delivery.
 var notifyTransport = func() *http.Transport {
 	t, ok := http.DefaultTransport.(*http.Transport)
@@ -101,7 +108,7 @@ var notifyTransport = func() *http.Transport {
 	}
 	clone := t.Clone()
 	clone.Proxy = nil
-	clone.DialContext = (&net.Dialer{Timeout: 10 * time.Second, Control: blockInternalDial}).DialContext
+	clone.DialContext = (&net.Dialer{Timeout: 10 * time.Second, Control: BlockInternalDial}).DialContext
 	return clone
 }()
 
@@ -118,18 +125,25 @@ var notifyTransport = func() *http.Transport {
 // Telegram bot token) are **in the URL**, so following a cross-host redirect would
 // expose credentials to the redirect target. Same-host redirects (e.g. adding a
 // trailing slash) remain allowed.
+// CheckSameHostRedirect is an http.Client.CheckRedirect policy: at most 5
+// redirects, and never across hosts — a redirect must not silently retarget
+// the request to a different authority than the one originally dialed
+// (and, for the direct transport, dial-guarded). Exported for reuse by the
+// server's custom HTTP tools.
+func CheckSameHostRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return errors.New("too many redirects")
+	}
+	if len(via) > 0 && req.URL.Host != via[0].URL.Host {
+		return fmt.Errorf("cross-host redirect blocked (%s → %s)", via[0].URL.Host, req.URL.Host)
+	}
+	return nil
+}
+
 var httpClient = &http.Client{
-	Timeout:   15 * time.Second,
-	Transport: notifyTransport,
-	CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 5 {
-			return errors.New("too many redirects")
-		}
-		if len(via) > 0 && req.URL.Host != via[0].URL.Host {
-			return fmt.Errorf("cross-host redirect blocked (%s → %s)", via[0].URL.Host, req.URL.Host)
-		}
-		return nil
-	},
+	Timeout:       15 * time.Second,
+	Transport:     notifyTransport,
+	CheckRedirect: CheckSameHostRedirect,
 }
 
 // respBodyLimit caps response-body reads. A misbehaving peer may return huge content,
