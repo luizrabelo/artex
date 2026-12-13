@@ -172,6 +172,19 @@ type Traffic struct {
 	upstream atomic.Pointer[url.URL]
 }
 
+// mitmSSLInsecureEnv is the explicit operator opt-in to disable upstream
+// TLS certificate verification in the MITM proxy (targets with broken or
+// self-signed certificates). Off by default; see the startup warning in Open.
+const mitmSSLInsecureEnv = "ARTEX_MITM_SSL_INSECURE"
+
+func mitmSSLInsecure() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(mitmSSLInsecureEnv))) {
+	case "1", "true", "yes":
+		return true
+	}
+	return false
+}
+
 // Open initializes the traffic tree, blob store and SQLite index under dir.
 func Open(dir, addr string) (*Traffic, error) {
 	for _, d := range []string{dir, filepath.Join(dir, "_index"), filepath.Join(dir, "_blobs"), filepath.Join(dir, "_ca")} {
@@ -201,9 +214,21 @@ func Open(dir, addr string) (*Traffic, error) {
 		return nil, err
 	}
 
+	// Upstream TLS verification is ON by default: the MITM must authenticate
+	// the real target, or anyone able to intercept the proxy→target hop can
+	// impersonate the target with any self-signed certificate and have
+	// forged content recorded as genuine target traffic (audit finding
+	// h-trev-mitm-ssl-insecure-upstream-target-impersonation). Targets with
+	// broken/self-signed certificates need the explicit operator opt-in
+	// (mitmSSLInsecureEnv) — a conscious decision, logged loudly at startup,
+	// never a silent hardcoded default.
+	sslInsecure := mitmSSLInsecure()
+	if sslInsecure {
+		log.Printf("[traffic] WARNING: MITM upstream TLS verification DISABLED via %s — target certificates are NOT authenticated (impersonation/injection possible); captured traffic integrity is not guaranteed", mitmSSLInsecureEnv)
+	}
 	p, err := mproxy.NewProxy(&mproxy.Options{
 		Addr:        addr,
-		SslInsecure: true,
+		SslInsecure: sslInsecure,
 		CaRootPath:  filepath.Join(dir, "_ca"),
 	})
 	if err != nil {
