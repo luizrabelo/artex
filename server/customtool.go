@@ -499,12 +499,22 @@ func identity(s string) string { return s }
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // renderTemplate replaces {name} placeholders with each param's rendered value.
+//
+// Single pass over the template (strings.NewReplacer): substituted values
+// are never rescanned, so a value containing "{other}" cannot be
+// re-substituted later and break out of its own shell-quoted span (the
+// previous sequential ReplaceAll loop let map order decide whether a
+// param value's embedded marker was expanded inside another param's
+// quotes, unbalancing them).
 func renderTemplate(tmpl string, params map[string]any, quote func(string) string) string {
-	out := tmpl
-	for k, v := range params {
-		out = strings.ReplaceAll(out, "{"+k+"}", quote(valToStr(v)))
+	if len(params) == 0 {
+		return tmpl
 	}
-	return out
+	pairs := make([]string, 0, len(params)*2)
+	for k, v := range params {
+		pairs = append(pairs, "{"+k+"}", quote(valToStr(v)))
+	}
+	return strings.NewReplacer(pairs...).Replace(tmpl)
 }
 
 // valToStr renders a param value: scalars as-is, arrays/objects as compact JSON.
