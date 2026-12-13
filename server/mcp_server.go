@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/db"
-	actool "github.com/Autumn-27/norma/tool"
+	actool "github.com/luizrabelo/norma/tool"
 )
 
 // The MCP server endpoint: a stateless Streamable HTTP endpoint at /mcp

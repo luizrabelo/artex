@@ -10,8 +10,8 @@ import (
 
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/scaningest"
-	acperm "github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
+	acperm "github.com/luizrabelo/norma/permission"
+	actool "github.com/luizrabelo/norma/tool"
 )
 
 // ingestScanOutput is the ingest_scan_output agent tool: it parses a

@@ -9,11 +9,11 @@ import (
 
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/norma/agentcore"
-	"github.com/Autumn-27/norma/llm"
-	"github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Autumn-27/norma/transcript"
+	"github.com/luizrabelo/norma/agentcore"
+	"github.com/luizrabelo/norma/llm"
+	"github.com/luizrabelo/norma/permission"
+	actool "github.com/luizrabelo/norma/tool"
+	"github.com/luizrabelo/norma/transcript"
 )
 
 // Planner is the event-driven LLM planner (docs §4.3): each time the asset or

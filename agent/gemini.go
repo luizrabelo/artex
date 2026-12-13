@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Autumn-27/norma/llm"
+	"github.com/luizrabelo/norma/llm"
 )
 
 // FormatGemini selects the native Google Gemini generateContent REST API

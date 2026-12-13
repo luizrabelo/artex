@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	actool "github.com/Autumn-27/norma/tool"
+	actool "github.com/luizrabelo/norma/tool"
 )
 
 // SandboxNote is appended to the Bash description in sandbox sessions so

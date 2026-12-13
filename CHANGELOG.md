@@ -4,6 +4,10 @@ This file records notable changes to the project and follows the format of [Keep
 
 ## [Unreleased]
 
+### Dependencies
+
+- **Migrated the agent runtime dependency from `github.com/Autumn-27/norma` v0.4.4 to `github.com/luizrabelo/norma` v0.4.5**: the norma module moved to the `luizrabelo` fork — all 94 importing files were repointed and `go.mod`/`go.sum` regenerated — and v0.4.5 is the fork's current `main`, so the bump also picks up everything merged since v0.4.4: Anthropic adaptive thinking for 5.5-generation models, the opt-in Keenable `web_search` backend, process-group kill when Bash times out, and the per-task memory watchdog on Linux. Upstream's changes are additive or internal (new optional `agentcore.Options` fields, a new `ThinkingType` value, unexported machinery), so no artex call site needed adjustment: `go build ./...` and `go vet ./...` pass, and the test suite shows no new failures (the four pre-existing `sidequestion` bounded-compaction failures documented in `docs/DECISIONS.md` are unchanged).
+
 ## [0.4.18] - 2026-12-13
 
 ### govulncheck becomes a blocking CI gate

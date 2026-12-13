@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Autumn-27/norma/llm"
+	"github.com/luizrabelo/norma/llm"
 )
 
 // Recognition and continuation of no-op turns (reasoning only, no text or tools);

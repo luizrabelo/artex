@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	actool "github.com/Autumn-27/norma/tool"
+	actool "github.com/luizrabelo/norma/tool"
 )
 
 func fakeFileTool(name string) actool.CoreTool {
