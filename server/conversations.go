@@ -624,30 +624,78 @@ func (s *Server) triggerAgentExists(agentKey string) bool {
 // alone: they started before the deletion. Returns the number discarded.
 func (s *Server) purgeQueuedTriggersForAgent(agentKey string) int {
 	s.queueMu.Lock()
-	n := len(s.triggerQ[agentKey])
+	dropped := s.triggerQ[agentKey]
+	n := len(dropped)
 	delete(s.triggerQ, agentKey)
 	delete(s.triggerCfg, agentKey)
+	for _, it := range dropped {
+		for _, k := range it.idemKeys {
+			delete(s.triggerInflight, k)
+		}
+	}
 	s.queueMu.Unlock()
 	if n > 0 {
 		log.Printf("[trigger] discarded %d queued run(s) for deleted agent %s", n, agentKey)
+	}
+	// Their durable claims must not stay pending forever (the startup
+	// reconciliation would otherwise keep trying to deliver to a deleted agent).
+	var pg *db.DB
+	if s.m != nil {
+		pg = s.m.pg
+	}
+	for _, it := range dropped {
+		for _, k := range it.idemKeys {
+			setSchedClaimStatus(pg, k, schedClaimDiscarded, 0)
+		}
 	}
 	return n
 }
 
 func (s *Server) StartTriggeredRun(agentKey, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string) {
+	s.startTriggeredRun("", agentKey, title, message, taskID, mergeable, taskDesc, taskGoal)
+}
+
+// StartTriggeredRunKeyed is StartTriggeredRun carrying the durable scheduler
+// claim key for this delivery. The key makes enqueue idempotent within the
+// process (triggerInflight) and ties the run to its claim, which is marked
+// done once the conversation is created — so a crash can neither lose the
+// fire (watermark already advanced) nor duplicate it (watermark not yet).
+func (s *Server) StartTriggeredRunKeyed(idemKey, agentKey, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string) {
+	s.startTriggeredRun(idemKey, agentKey, title, message, taskID, mergeable, taskDesc, taskGoal)
+}
+
+func (s *Server) startTriggeredRun(idemKey, agentKey, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string) {
 	if s.m.pg == nil || s.chatAgentRef() == nil {
 		return
 	}
 	if !s.triggerAgentExists(agentKey) {
 		log.Printf("[trigger] discarded fire for missing/deleted agent %s: %s", agentKey, firstLine(title, 80))
+		setSchedClaimStatus(s.m.pg, idemKey, schedClaimDiscarded, 0)
 		return
 	}
 	cfg := s.readTriggerBehavior(agentKey) // DB read BEFORE the lock (never under queueMu)
 	s.queueMu.Lock()
+	defer s.queueMu.Unlock()
+	if idemKey != "" {
+		if s.triggerInflight == nil {
+			s.triggerInflight = map[string]bool{}
+		}
+		if s.triggerInflight[idemKey] {
+			// Same delivery already queued/running in this process (e.g. the
+			// startup reconciliation enqueued it and the next scheduler tick
+			// replayed the same watermark pass). Enqueueing again would create
+			// a duplicate conversation for one event.
+			return
+		}
+		s.triggerInflight[idemKey] = true
+	}
 	s.triggerCfg[agentKey] = cfg
-	s.triggerQ[agentKey] = append(s.triggerQ[agentKey], triggeredRun{agentKey: agentKey, title: title, message: message, taskID: taskID, taskDesc: taskDesc, taskGoal: taskGoal, mergeable: mergeable})
+	item := triggeredRun{agentKey: agentKey, title: title, message: message, taskID: taskID, taskDesc: taskDesc, taskGoal: taskGoal, mergeable: mergeable}
+	if idemKey != "" {
+		item.idemKeys = []string{idemKey}
+	}
+	s.triggerQ[agentKey] = append(s.triggerQ[agentKey], item)
 	s.pumpLocked(agentKey)
-	s.queueMu.Unlock()
 }
 
 // pumpLocked launches queued fires for one agent up to its concurrency limit, then
@@ -679,6 +727,9 @@ func (s *Server) pumpLocked(agentKey string) {
 func (s *Server) runAndPump(agentKey string, item triggeredRun) {
 	s.runTriggeredRun(item)
 	s.queueMu.Lock()
+	for _, k := range item.idemKeys {
+		delete(s.triggerInflight, k)
+	}
 	s.triggerActive[agentKey]--
 	if s.triggerActive[agentKey] <= 0 && len(s.triggerQ[agentKey]) == 0 {
 		delete(s.triggerActive, agentKey)
@@ -778,6 +829,7 @@ func mergeTriggeredRuns(items []triggeredRun) triggeredRun {
 		taskID:    first.taskID,
 		mergeable: true,
 		// taskDesc/taskGoal left empty: header already embedded above.
+		idemKeys: collectIdemKeys(items),
 	}
 }
 
@@ -820,7 +872,25 @@ func mergeAllRuns(items []triggeredRun) triggeredRun {
 		taskID:    first.taskID,
 		mergeable: true,
 		// taskDesc/taskGoal left empty: per-task headers already embedded above.
+		idemKeys: collectIdemKeys(items),
 	}
+}
+
+// collectIdemKeys aggregates the durable claim keys of every folded item
+// (deduplicated, order-stable), so completing/discarding a merged run settles
+// each original delivery exactly once.
+func collectIdemKeys(items []triggeredRun) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, it := range items {
+		for _, k := range it.idemKeys {
+			if k != "" && !seen[k] {
+				seen[k] = true
+				out = append(out, k)
+			}
+		}
+	}
+	return out
 }
 
 // runTriggeredRun creates the conversation for one queued fire, records the human
@@ -834,13 +904,23 @@ func (s *Server) runTriggeredRun(item triggeredRun) {
 	}()
 	if !s.triggerAgentExists(item.agentKey) {
 		log.Printf("[trigger] discarded queued run for missing/deleted agent %s: %s", item.agentKey, firstLine(item.title, 80))
+		for _, k := range item.idemKeys {
+			setSchedClaimStatus(s.m.pg, k, schedClaimDiscarded, 0)
+		}
 		return
 	}
 	pg := s.m.pg
 	c, err := pg.CreateConversation(item.agentKey, firstLine(item.title, 60), nil)
 	if err != nil {
+		// Claims stay pending: the startup reconciliation re-delivers this
+		// fire instead of the watermark pass having silently skipped it.
 		log.Printf("[trigger] create conversation for %s failed: %v", item.agentKey, err)
 		return
+	}
+	// The delivery is durable now (conversation + id recorded in the claim):
+	// mark every folded claim done so a watermark replay cannot duplicate it.
+	for _, k := range item.idemKeys {
+		setSchedClaimStatus(pg, k, schedClaimDone, c.ID)
 	}
 	msg := finalTriggerMessage(item) // prepend the task-context header for single (non-merged) fires
 	if _, err := pg.AppendConvActivity(c.ID, db.Activity{Worker: item.agentKey, Kind: "user", Summary: firstLine(msg, 200), Detail: msg}); err != nil {

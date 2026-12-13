@@ -87,12 +87,18 @@ type Server struct {
 	// counts in-flight runs per agent (replaces a boolean drain flag); a run's
 	// completion decrements it and re-pumps to fill the freed slot. triggerCfg caches
 	// the agent's last-read policy so the pump never queries the DB while holding queueMu.
-	// Distinct agents always run concurrently. Queue is in-memory (matches chatBusy); a
-	// restart drops pending fires — the scheduler re-fires from watermarks next tick.
-	queueMu       sync.Mutex
-	triggerQ      map[string][]triggeredRun
-	triggerActive map[string]int
-	triggerCfg    map[string]triggerBehavior
+	// Distinct agents always run concurrently. Queue is in-memory (matches chatBusy), but
+	// every scheduler fire is claimed durably BEFORE enqueue (scheduler_state claim.*):
+	// a restart drops the in-memory queue yet reconciles pending claims at scheduler
+	// startup, and completed claims stop a replayed watermark pass from duplicating a
+	// run. triggerInflight holds the claim keys currently queued/active in THIS process
+	// so a same-process replay cannot enqueue the same delivery twice (lazy-initialized:
+	// tests build Server literals without it).
+	queueMu         sync.Mutex
+	triggerQ        map[string][]triggeredRun
+	triggerActive   map[string]int
+	triggerCfg      map[string]triggerBehavior
+	triggerInflight map[string]bool
 
 	// profChatAgents caches a per-profile ChatAgent (chat page), keyed by profile id.
 	// Built lazily on first use; invalidated when any profile is saved/activated/deleted
@@ -145,6 +151,11 @@ type triggeredRun struct {
 	taskDesc  string // Task description (shared by fires for the same task); rendered once when merged.
 	taskGoal  string // Task goal (shared by fires for the same task); rendered once when merged.
 	mergeable bool   // true for finding/goal event triggers (merge by taskID)
+	// idemKeys are the durable scheduler claim keys behind this run (one per
+	// original delivery; merged runs aggregate the keys of every folded item).
+	// They are marked done once the conversation exists and discarded when the
+	// run is dropped, so a crash can neither lose nor duplicate the delivery.
+	idemKeys []string
 }
 
 func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDir string) *Server {
