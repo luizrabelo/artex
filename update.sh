@@ -12,6 +12,20 @@ ok(){   printf '\033[32m[+]\033[0m %s\n' "$*"; }
 warn(){ printf '\033[33m[!]\033[0m %s\n' "$*"; }
 die(){  printf '\033[31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 ask(){  local p="$1" d="${2:-}" a; read -rp "$p${d:+ [$d]}: " a; echo "${a:-$d}"; }
+# Verify the pulled artex image against the digest published with its release
+# (audit: imagem-latest-tag). The image tag is mutable — a re-pointed tag must
+# not start unverified. $1 = image tag ("latest" or a release tag like v1.2.3).
+verify_artex_image_digest(){
+  local tag="${1:-latest}" expected="" actual="" dl="" rel="https://api.github.com/repos/luizrabelo/artex/releases/latest"
+  [ "$tag" != "latest" ] && rel="https://api.github.com/repos/luizrabelo/artex/releases/tags/$tag"
+  dl="$(curl -fsSL "$rel" | grep -o '"browser_download_url": *"[^"]*docker-digest\.txt"' | head -n 1 | cut -d'"' -f4)"
+  [ -n "$dl" ] || die "Could not locate docker-digest.txt for release '$tag'; refusing to start an unverified image"
+  expected="$(curl -fsSL "$dl" | tr -d '[:space:]')"
+  actual="$(docker image inspect --format='{{index .RepoDigests 0}}' "luizrabelo/artex:$tag" 2>/dev/null | cut -d'@' -f2)"
+  [ -n "$expected" ] && [ -n "$actual" ] || die "Could not read published/local image digest for tag '$tag'; refusing to start an unverified image"
+  [ "$actual" = "$expected" ] || die "Image digest mismatch for luizrabelo/artex:$tag (expected $expected, got $actual); refusing to start. The tag may have been re-pointed — investigate before retrying."
+  ok "Image digest verified for luizrabelo/artex:$tag ($actual)"
+}
 
 # ── Optional: sync the repository to the latest code ──────────────────
 sync_repo(){
@@ -45,6 +59,12 @@ update_docker(){
   # already-running instance untouched.
   info "Pulling the new image (artex only)…"
   docker compose pull artex
+  local artex_tag="latest"
+  if [ -f .env ]; then
+    local t; t="$(grep '^ARTEX_TAG=' .env | tail -n 1 | cut -d= -f2 | tr -d '[:space:]')"
+    [ -n "$t" ] && artex_tag="$t"
+  fi
+  verify_artex_image_digest "$artex_tag"
   info "Recreating and starting (artex migrates the schema at startup)…"
   docker compose up -d artex
   ok "Update complete → http://localhost:8787"
