@@ -7,13 +7,6 @@ on:
 permissions:
   contents: read
 
-# The four sidequestion bounded-compaction tests below are known to fail on
-# the inherited tree (see docs/DECISIONS.md, "Post-audit compile/test gate"):
-# they were already failing before this workflow existed and are being
-# tracked separately, so they are skipped here instead of keeping CI red.
-env:
-  KNOWN_FAILING_SKIP: "TestSideLongExchangeAndSnapshotCompactionAreBounded|TestSideSummaryCancellationAndFailureDoNotAdvanceMemory|TestSideSummaryCallCapAndStaticBudget|TestSideTwentyLongRepliesRespectSmallWindow"
-
 jobs:
   go:
     runs-on: ubuntu-latest
@@ -25,7 +18,7 @@ jobs:
           cache: true
       - run: go build ./...
       - run: go vet ./...
-      - run: go test -skip "$KNOWN_FAILING_SKIP" ./...
+      - run: go test ./...
 
   race:
     runs-on: ubuntu-latest
@@ -35,7 +28,7 @@ jobs:
         with:
           go-version: "1.26"
           cache: true
-      - run: go test -race -skip "$KNOWN_FAILING_SKIP" ./agent/... ./server/... ./intercept/... ./guard/... ./traffic/... ./db/...
+      - run: go test -race ./agent/... ./server/... ./intercept/... ./guard/... ./traffic/... ./db/...
 
   govulncheck:
     runs-on: ubuntu-latest
