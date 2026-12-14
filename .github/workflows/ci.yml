@@ -10,6 +10,28 @@ permissions:
 jobs:
   go:
     runs-on: ubuntu-latest
+    # PostgreSQL-backed suites (agent/db/server/evidence/intercept/llmrec/…)
+    # skip themselves when no DSN is configured, so this job provides a real
+    # server and the test step below gives every package its own fresh
+    # database: suites assume a clean database (profiles, settings, users
+    # rows left by another package's suite change their behavior), and the
+    # per-package advisory locks in TestMain only serialize execution, not
+    # state. Sequential per-package runs with a dropped/recreated database
+    # are the deterministic configuration the suites were developed under.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: artex
+          POSTGRES_PASSWORD: ci-test-password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U artex"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -18,7 +40,21 @@ jobs:
           cache: true
       - run: go build ./...
       - run: go vet ./...
-      - run: go test ./...
+      - name: Ensure psql client
+        run: command -v psql >/dev/null || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: Go tests (fresh database per package)
+        run: |
+          set -euo pipefail
+          admin="postgres://artex:ci-test-password@127.0.0.1:5432/postgres?sslmode=disable"
+          for pkg in $(go list ./...); do
+            db="t_$(echo "$pkg" | sed 's|.*/||; s|[^a-z0-9]|_|g')"
+            psql "$admin" -v ON_ERROR_STOP=1 -q \
+              -c "DROP DATABASE IF EXISTS $db WITH (FORCE)" \
+              -c "CREATE DATABASE $db"
+            echo "== $pkg (db=$db)"
+            ARTEX_PG_DSN="postgres://artex:ci-test-password@127.0.0.1:5432/$db?sslmode=disable" \
+              go test -count=1 "$pkg"
+          done
 
   race:
     runs-on: ubuntu-latest
