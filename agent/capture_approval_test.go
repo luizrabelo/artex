@@ -36,7 +36,10 @@ func TestCaptureApprovalLifecycle(t *testing.T) {
 	if err := ic.SetEnabledTools([]string{"ApprovalAuditProbe"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := ic.SetJudgeConfig(intercept.JudgeConfig{Enabled: true, AskTimeoutSeconds: 1, AskTimeoutAction: "allow"}); err != nil {
+	// FailAction "allow" is explicit: the judge's fail-closed default is deny
+	// (see intercept.defaultJudgeFailAction), and the model_fallback case below
+	// exercises the unparseable-output path applying the configured policy.
+	if err := ic.SetJudgeConfig(intercept.JudgeConfig{Enabled: true, AskTimeoutSeconds: 1, AskTimeoutAction: "allow", FailAction: "allow"}); err != nil {
 		t.Fatal(err)
 	}
 

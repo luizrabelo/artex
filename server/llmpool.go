@@ -86,7 +86,10 @@ func newLLMHealthRegistry(pg *db.DB) *llmpool.Registry {
 			// decision is made once, not on every boot.
 			if h.DestHash == "" || h.DestHash != llmProfileDestHashForID(pg, h.ProfileID) {
 				log.Printf("[llmpool] discarding persisted circuit-breaker state for profile #%d (destination changed or unverifiable since it was recorded)", h.ProfileID)
-				go func(id int64) { _ = pg.ClearLLMHealth(id) }(h.ProfileID)
+				// Synchronous: the discard decision must be durable before this
+				// boot proceeds, or a fast restart re-reads the stale row and
+				// re-decides (and logs) the same discard on every boot.
+				_ = pg.ClearLLMHealth(h.ProfileID)
 				continue
 			}
 			st := llmpool.State{Fails: h.Fails, Trips: h.Trips, LastError: h.LastError, LastAt: h.LastAt}
