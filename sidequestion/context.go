@@ -95,17 +95,28 @@ func (b *contextBuilder) summarize(ctx context.Context, prior, text string) (str
 		if chunkBytes < 1024 {
 			return "", ErrContextBudget
 		}
-		n := min(len(text), chunkBytes)
-		for n < len(text) && !utf8.RuneStart(text[n]) {
-			n--
-		}
-		part := text[:n]
-		req := llm.CompletionRequest{
-			System: []string{summaryInstruction}, Thinking: "disabled", MaxTokens: 2048,
-			Messages: []llm.Message{llm.UserText("[Previous summary]\n" + prior + "\n[New material segment]\n" + part)},
-		}
-		if EstimateInputTokens(req)+req.MaxTokens+512 > b.window {
-			return "", ErrContextBudget
+		// The (janela-folgas)*3 sizing assumes ~3 bytes/token, but the
+		// estimator's per-message and system framing can push the real
+		// request past the window. Halve the chunk until the estimated
+		// request fits instead of abandoning oversized material outright.
+		var req llm.CompletionRequest
+		var n int
+		for {
+			n = min(len(text), chunkBytes)
+			for n < len(text) && !utf8.RuneStart(text[n]) {
+				n--
+			}
+			req = llm.CompletionRequest{
+				System: []string{summaryInstruction}, Thinking: "disabled", MaxTokens: 2048,
+				Messages: []llm.Message{llm.UserText("[Previous summary]\n" + prior + "\n[New material segment]\n" + text[:n])},
+			}
+			if EstimateInputTokens(req)+req.MaxTokens+512 <= b.window {
+				break
+			}
+			if n <= 1024 {
+				return "", ErrContextBudget
+			}
+			chunkBytes = n / 2
 		}
 		b.calls++
 		msg, stop, usage, err := b.service.Provider.Complete(ctx, req)
