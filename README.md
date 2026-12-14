@@ -91,6 +91,8 @@ docker compose up -d          # Pull the ghcr.io/luizrabelo/artex and postgres i
 
 The API port binds to loopback (`127.0.0.1:8787`) by default; expose it beyond the host only through a TLS reverse proxy (see [Reverse Proxy Deployment](#reverse-proxy-deployment-https--port-443-only)) or by explicitly rebinding in `docker-compose.yml`.
 
+Agent shell commands run in per-task Docker sandbox containers by default (`ARTEX_SANDBOX=required`), which needs a Docker daemon reachable from inside the container — the stock compose file does not mount the host socket, so the service fails closed at boot. For a single-host setup, set `ARTEX_SANDBOX=local` in `.env` to run commands inside the artex container itself (weaker isolation; see [Configuration](#configuration)).
+
 The image includes common tools (ripgrep/curl/vim/npm/nmap…). `./skills` and `./data` are persisted using bind mounts.
 
 For remote MCP, select `http` (Streamable HTTP) or `sse` (legacy SSE) in system settings.
