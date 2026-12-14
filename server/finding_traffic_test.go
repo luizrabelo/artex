@@ -37,6 +37,11 @@ func trafficEvidenceServer(t *testing.T) (*Server, *db.RecordedFinding, func(str
 	}
 	tid, _ := strconv.ParseInt(task.ID, 10, 64)
 	t.Cleanup(func() { m.pg.Exec(`DELETE FROM task_archives WHERE task_id=$1`, tid); m.pg.DeleteTask(tid) })
+	// Evidence binding requires the traffic host to be inside the task's
+	// authorized scope; declare it the way an operator would (manual).
+	if _, err := m.pg.Assets().AddAgentScope(tid, "root_domain", "evidence.local", "test fixture", "manual"); err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	s := New(ctx, m, t.TempDir(), t.TempDir(), t.TempDir())
@@ -267,6 +272,11 @@ func TestFindingTrafficArchiveV3RoundTripAndRetry(t *testing.T) {
 	}
 	sid, _ := strconv.ParseInt(sharedTask.ID, 10, 64)
 	defer s.m.pg.DeleteTask(sid)
+	// The shared finding binds the same evidence.local traffic; its task
+	// needs the host in scope too (see trafficEvidenceServer).
+	if _, err := s.m.pg.Assets().AddAgentScope(sid, "root_domain", "evidence.local", "test fixture", "manual"); err != nil {
+		t.Fatal(err)
+	}
 	shared, err := s.evidenceStore().Record(ctx, db.RecordFindingInput{TaskID: sid, ExplorationID: sharedTask.ExpID, Summary: "shared", Severity: "low"}, []db.TrafficRef{{TrafficID: "original"}})
 	if err != nil {
 		t.Fatal(err)

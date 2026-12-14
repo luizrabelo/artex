@@ -543,6 +543,54 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 						m["pct"] = cov.Pct
 					}
 				}
+				// Expose the authorized scope itself: the task_scope rows,
+				// with company rows expanded to the company's scope rules, so
+				// the planner sees the full authorized edge (domains, networks,
+				// ICP filings, keywords) in the overview.
+				if rows, err := t.as.ListTaskScope(t.taskID); err == nil && len(rows) > 0 {
+					scope := make([]map[string]any, 0, len(rows))
+					for _, row := range rows {
+						entry := map[string]any{"kind": row.Kind, "source": row.Source}
+						switch {
+						case row.Domain != "":
+							entry["value"] = row.Domain
+						case row.Net != "":
+							entry["value"] = row.Net
+						case row.Value != "":
+							entry["value"] = row.Value
+						case row.CompanyID != nil:
+							entry["company_id"] = *row.CompanyID
+						}
+						if row.Kind == "company" && row.CompanyID != nil && t.cs != nil {
+							if rules, err := t.cs.GetScope(*row.CompanyID); err == nil {
+								expanded := make([]map[string]any, 0, len(rules))
+								keywords := make([]string, 0)
+								truncated := false
+								for _, r := range rules {
+									v := r.Raw
+									if v == "" {
+										v = r.Domain + r.Net + r.Value
+									}
+									if r.Kind == "keyword" && len(keywords) < 50 {
+										keywords = append(keywords, v)
+									}
+									if len(expanded) >= 50 {
+										truncated = true
+										continue
+									}
+									expanded = append(expanded, map[string]any{"kind": r.Kind, "value": v})
+								}
+								entry["company_scope"] = expanded
+								entry["company_keywords"] = keywords
+								if truncated {
+									entry["company_scope_truncated"] = true
+								}
+							}
+						}
+						scope = append(scope, entry)
+					}
+					m["scope"] = scope
+				}
 			}
 			if hosts, err := t.as.HostsByTaskWithSources(t.taskID); err == nil {
 				// Include only the host count, not the flat list in graph_overview. Large
