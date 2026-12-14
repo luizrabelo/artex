@@ -367,8 +367,8 @@ export default function ToolsPage() {
   }, []);
   React.useEffect(() => {
     reload();
-    api.agents().then(setAgents).catch(() => {});
-    api.settings().then((s) => setCaptureOn(!!s.traffic_capture)).catch(() => {});
+    api.agents().then(setAgents).catch(() => undefined);
+    api.settings().then((s) => setCaptureOn(!!s.traffic_capture)).catch(() => undefined);
   }, [reload]);
 
   const [query, setQuery] = React.useState("");
