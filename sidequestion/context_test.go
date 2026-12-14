@@ -224,7 +224,9 @@ func TestSideSummaryCancellationAndFailureDoNotAdvanceMemory(t *testing.T) {
 				case "truncated":
 					return assistant("partial"), "length", usage, nil
 				case "too-large":
-					return assistant(strings.Repeat("C", 5000)), "end_turn", usage, nil
+					// Well above the 2200-token summary cap in summarize()
+					// (~12000 chars at the current chars/4 * 4/3 estimator).
+					return assistant(strings.Repeat("C", 12000)), "end_turn", usage, nil
 				case "tool":
 					return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{{Type: llm.BlockToolUse, ID: "forbidden", Name: "Bash"}}}, "tool_use", usage, nil
 				}
