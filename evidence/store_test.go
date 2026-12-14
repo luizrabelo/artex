@@ -34,6 +34,13 @@ func evidenceFixture(t *testing.T) (*Store, db.RecordFindingInput, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { pg.DeleteFindingsByTask(task.ID); pg.DeleteTask(task.ID) })
+	// Evidence binding requires the traffic host to be inside the task's
+	// authorized scope; declare the fixture hosts the way an operator would.
+	for _, host := range []string{"fixture.local", "old.local"} {
+		if _, err := pg.Assets().AddAgentScope(task.ID, "root_domain", host, "test fixture", "manual"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	dir := t.TempDir()
 	tr, err := traffic.Open(filepath.Join(dir, "traffic"), ":0")
 	if err != nil {
