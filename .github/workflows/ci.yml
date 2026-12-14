@@ -98,3 +98,5 @@ jobs:
         working-directory: web
       - run: npx tsc --noEmit
         working-directory: web
+      - run: npm run build:static
+        working-directory: web
