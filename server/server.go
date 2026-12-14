@@ -408,6 +408,16 @@ func (s *Server) saveLLMConfig(cfg agent.Config) error {
 			}
 		}
 	}
+	// ListProfiles masks the API key (and proxy password) for display, so the
+	// material-change comparison below must reload the stored row unmasked —
+	// otherwise every legacy save looks like a key rotation and resets the
+	// breaker. Same load pgSaveProfile uses for its stored profile.
+	if id != 0 {
+		if full, err := s.m.pg.ProfileByID(id); err == nil && full != nil {
+			storedDefault = full
+			storedProxy = full.Proxy
+		}
+	}
 	newProf := &db.LLMProfile{
 		ID: id, Name: "default", Format: format, Model: cfg.Model, BaseURL: cfg.BaseURL, Proxy: withStoredProxyPassword(cfg.Proxy, storedProxy),
 		APIKey: cfg.APIKey, RatePerSecond: cfg.RatePerSecond, RatePerMinute: cfg.RatePerMinute,
