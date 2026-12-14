@@ -12,6 +12,12 @@ import (
 const stepUpTestIP = "203.0.113.77:1234"
 const stepUpTestPassword = "correct horse battery"
 
+// stepUpTestUser is the dedicated account the step-up fixtures authenticate
+// as. Step-up resolves the CALLER's account hash first (users/sessions), so
+// seeding only the legacy auth.password_hash setting made these tests depend
+// on whatever password other tests sharing the DB gave the ARTEX account.
+const stepUpTestUser = "stepup-op"
+
 func cleanupStepUpThrottle() {
 	loginThrottle.recordSuccessKeys("203.0.113.77", stepUpThrottleKey("update", ""))
 }
@@ -20,6 +26,20 @@ func newStepUpRequest(path, body string) *http.Request {
 	req := httptest.NewRequest("POST", path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.RemoteAddr = stepUpTestIP
+	return req
+}
+
+// newStepUpAuthedRequest is newStepUpRequest carrying a token for the
+// dedicated step-up account, so requirePasswordStepUp authenticates against
+// that account (its token subject) instead of the shared ARTEX account.
+func newStepUpAuthedRequest(t *testing.T, s *Server, path, body string) *http.Request {
+	t.Helper()
+	token, err := signJWTForUser(s.jwtKey, stepUpTestUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := newStepUpRequest(path, body)
+	req.Header.Set("Authorization", "Bearer "+token)
 	return req
 }
 
@@ -82,18 +102,27 @@ func TestUpdateHandlersRequirePasswordBody(t *testing.T) {
 	}
 }
 
-// seedStepUpPassword stores a bcrypt hash of the known test password and
-// returns a cleanup that removes it again.
+// seedStepUpPassword creates the dedicated step-up account holding the known
+// test password and returns a cleanup that removes it again. The account
+// (not the legacy setting) is what requirePasswordStepUp verifies against
+// for a token carrying that account as subject.
 func seedStepUpPassword(t *testing.T, s *Server) func() {
 	t.Helper()
 	hash, err := bcrypt.GenerateFromPassword([]byte(stepUpTestPassword), bcrypt.DefaultCost)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.m.pg.SetSetting(authPassKey, string(hash)); err != nil {
+	pg := s.m.pg
+	if _, err := pg.Exec(`DELETE FROM users WHERE username=$1`, stepUpTestUser); err != nil {
 		t.Fatal(err)
 	}
-	return func() { _ = s.m.pg.DeleteSetting(authPassKey) }
+	if _, _, err := pg.CreateUser(stepUpTestUser, string(hash)); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		_ = pg.DeleteSetting(authPassKey)
+		_, _ = pg.Exec(`DELETE FROM users WHERE username=$1`, stepUpTestUser)
+	}
 }
 
 func newStepUpServer(t *testing.T) *Server {
@@ -103,7 +132,7 @@ func newStepUpServer(t *testing.T) *Server {
 		t.Skipf("postgres unavailable (%v) — skipping", err)
 	}
 	t.Cleanup(func() { m.Close() })
-	return &Server{m: m}
+	return &Server{m: m, jwtKey: []byte("stepup-test-jwt-key")}
 }
 
 func TestUpdateRollbackStepUpRejectsWrongPassword(t *testing.T) {
@@ -113,7 +142,7 @@ func TestUpdateRollbackStepUpRejectsWrongPassword(t *testing.T) {
 	defer cleanupStepUpThrottle()
 
 	w := httptest.NewRecorder()
-	s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"wrong guess","confirm_version":"v0.0.0"}`))
+	s.updateRollback(w, newStepUpAuthedRequest(t, s, "/api/update/rollback", `{"password":"wrong guess","confirm_version":"v0.0.0"}`))
 	if w.Code != 401 {
 		t.Fatalf("wrong password = %d, want 401; body=%s", w.Code, w.Body.String())
 	}
@@ -127,12 +156,12 @@ func TestUpdateRollbackStepUpRequiresConfirmation(t *testing.T) {
 
 	// Correct password but no confirmation token → refused before any rename.
 	w := httptest.NewRecorder()
-	s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"`+stepUpTestPassword+`"}`))
+	s.updateRollback(w, newStepUpAuthedRequest(t, s, "/api/update/rollback", `{"password":"`+stepUpTestPassword+`"}`))
 	if w.Code != 400 {
 		t.Fatalf("missing confirmation = %d, want 400; body=%s", w.Code, w.Body.String())
 	}
 	w = httptest.NewRecorder()
-	s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"`+stepUpTestPassword+`","confirm_version":"v9.9.9"}`))
+	s.updateRollback(w, newStepUpAuthedRequest(t, s, "/api/update/rollback", `{"password":"`+stepUpTestPassword+`","confirm_version":"v9.9.9"}`))
 	if w.Code != 400 {
 		t.Fatalf("wrong confirmation = %d, want 400; body=%s", w.Code, w.Body.String())
 	}
@@ -143,12 +172,17 @@ func TestUpdateStepUpWithoutInitializedPassword(t *testing.T) {
 	defer cleanupStepUpThrottle()
 	// Deterministic starting point regardless of other tests sharing the DB:
 	// no initialized password means there is nothing to step up with (403).
+	// The caller's dedicated account must not exist either, or step-up would
+	// resolve its hash instead of reporting uninitialized.
+	if _, err := s.m.pg.Exec(`DELETE FROM users WHERE username=$1`, stepUpTestUser); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.m.pg.DeleteSetting(authPassKey); err != nil {
 		t.Fatal(err)
 	}
 
 	w := httptest.NewRecorder()
-	s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"anything at all","confirm_version":"v0.0.0"}`))
+	s.updateRollback(w, newStepUpAuthedRequest(t, s, "/api/update/rollback", `{"password":"anything at all","confirm_version":"v0.0.0"}`))
 	if w.Code != 403 {
 		t.Fatalf("uninitialized password = %d, want 403; body=%s", w.Code, w.Body.String())
 	}
@@ -165,13 +199,13 @@ func TestUpdateStepUpThrottlesAfterFailures(t *testing.T) {
 
 	for i := 0; i < loginFreeFailures; i++ {
 		w := httptest.NewRecorder()
-		s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"wrong","confirm_version":"v0.0.0"}`))
+		s.updateRollback(w, newStepUpAuthedRequest(t, s, "/api/update/rollback", `{"password":"wrong","confirm_version":"v0.0.0"}`))
 		if w.Code != 401 {
 			t.Fatalf("failure %d = %d, want 401; body=%s", i+1, w.Code, w.Body.String())
 		}
 	}
 	w := httptest.NewRecorder()
-	s.updateRollback(w, newStepUpRequest("/api/update/rollback", `{"password":"`+stepUpTestPassword+`","confirm_version":"v0.0.0"}`))
+	s.updateRollback(w, newStepUpAuthedRequest(t, s, "/api/update/rollback", `{"password":"`+stepUpTestPassword+`","confirm_version":"v0.0.0"}`))
 	if w.Code != 429 {
 		t.Fatalf("throttled attempt with correct password = %d, want 429; body=%s", w.Code, w.Body.String())
 	}

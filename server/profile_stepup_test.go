@@ -72,7 +72,7 @@ func TestSaveProfileBaseURLChangeRequiresStepUp(t *testing.T) {
 
 	save := func(body string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
-		s.pgSaveProfile(w, newStepUpRequest("/api/llm/profiles", body))
+		s.pgSaveProfile(w, newStepUpAuthedRequest(t, s, "/api/llm/profiles", body))
 		return w
 	}
 	base := func(extra string) string {
