@@ -408,6 +408,15 @@ func (s *Server) saveLLMConfig(cfg agent.Config) error {
 			}
 		}
 	}
+	// ListProfiles never reads the api key (hint variant), so comparing
+	// against its copy would always see a credential change and reset the
+	// breaker on every save. Reload the stored profile with its key — the
+	// same load pgSaveProfile uses for its material-change check.
+	if storedDefault != nil {
+		if full, err := s.m.pg.ProfileByID(storedDefault.ID); err == nil && full != nil {
+			storedDefault = full
+		}
+	}
 	newProf := &db.LLMProfile{
 		ID: id, Name: "default", Format: format, Model: cfg.Model, BaseURL: cfg.BaseURL, Proxy: withStoredProxyPassword(cfg.Proxy, storedProxy),
 		APIKey: cfg.APIKey, RatePerSecond: cfg.RatePerSecond, RatePerMinute: cfg.RatePerMinute,
