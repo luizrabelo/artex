@@ -43,10 +43,10 @@ verify_artex_image_digest(){
   dl="$(curl -fsSL "$rel" | grep -o '"browser_download_url": *"[^"]*docker-digest\.txt"' | head -n 1 | cut -d'"' -f4)"
   [ -n "$dl" ] || die "Could not locate docker-digest.txt for release '$tag'; refusing to start an unverified image"
   expected="$(curl -fsSL "$dl" | tr -d '[:space:]')"
-  actual="$(docker image inspect --format='{{index .RepoDigests 0}}' "luizrabelo/artex:$tag" 2>/dev/null | cut -d'@' -f2)"
+  actual="$(docker image inspect --format='{{index .RepoDigests 0}}' "ghcr.io/luizrabelo/artex:$tag" 2>/dev/null | cut -d'@' -f2)"
   [ -n "$expected" ] && [ -n "$actual" ] || die "Could not read published/local image digest for tag '$tag'; refusing to start an unverified image"
-  [ "$actual" = "$expected" ] || die "Image digest mismatch for luizrabelo/artex:$tag (expected $expected, got $actual); refusing to start. The tag may have been re-pointed — investigate before retrying."
-  ok "Image digest verified for luizrabelo/artex:$tag ($actual)"
+  [ "$actual" = "$expected" ] || die "Image digest mismatch for ghcr.io/luizrabelo/artex:$tag (expected $expected, got $actual); refusing to start. The tag may have been re-pointed — investigate before retrying."
+  ok "Image digest verified for ghcr.io/luizrabelo/artex:$tag ($actual)"
 }
 rand(){ head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24; }
 
