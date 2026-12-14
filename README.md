@@ -85,7 +85,7 @@ After installation, open **http://localhost:8787** (on first launch, visit `/set
 git clone https://github.com/luizrabelo/artex.git
 cd artex
 cp .env.example .env          # Set POSTGRES_PASSWORD and optionally ANTHROPIC_API_KEY
-docker compose up -d          # Pull the luizrabelo/artex and postgres images
+docker compose up -d          # Pull the ghcr.io/luizrabelo/artex and postgres images
 # → http://localhost:8787
 ```
 

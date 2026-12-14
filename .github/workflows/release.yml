@@ -132,19 +132,22 @@ jobs:
             dist/SHA256SUMS*
           generate_release_notes: true
 
-  # 4) Publish a multi-architecture image to Docker Hub using the Linux binaries built above.
-  #    The image only installs tools and copies the binaries; arm64 only needs to emulate the
-  #    apt layer, making the build much faster.
+  # 4) Publish a multi-architecture image to GHCR (always, via GITHUB_TOKEN)
+  #    and additionally to Docker Hub when its secrets are configured, using
+  #    the Linux binaries built above. The image only installs tools and
+  #    copies the binaries; arm64 only needs to emulate the apt layer,
+  #    making the build much faster.
   docker:
     needs: [binaries, release]
     runs-on: ubuntu-latest
     permissions:
       contents: write # Upload the image digest asset to the release.
+      packages: write # Push the image to GHCR (ghcr.io/luizrabelo/artex).
     # Same pattern as the signing step above: secrets are unavailable in
     # step `if:` conditions, so map them to job env and test the env var.
-    # When the Docker Hub secrets are not configured the publish steps are
-    # skipped (instead of failing the whole release at docker/login) and
-    # the GitHub release assets from the previous job still stand.
+    # When the Docker Hub secrets are not configured its publish steps are
+    # skipped (instead of failing the whole release at docker/login) while
+    # the GHCR publish and the GitHub release assets still stand.
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
@@ -160,9 +163,32 @@ jobs:
           name: bin-linux-arm64
           path: dist/arm64
       - uses: docker/setup-qemu-action@v3
-        if: ${{ env.DOCKERHUB_USERNAME != '' }}
       - uses: docker/setup-buildx-action@v3
-        if: ${{ env.DOCKERHUB_USERNAME != '' }}
+      # GHCR publish needs no configured secrets: GITHUB_TOKEN with
+      # `packages: write` (job permissions above) is enough.
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v5
+        id: meta-ghcr
+        with:
+          images: ghcr.io/luizrabelo/artex
+          tags: |
+            type=ref,event=tag
+            type=raw,value=${{ inputs.tag || github.ref_name }}
+            type=raw,value=latest
+      - uses: docker/build-push-action@v6
+        id: build
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-ghcr.outputs.tags }}
+          labels: ${{ steps.meta-ghcr.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       - uses: docker/login-action@v3
         if: ${{ env.DOCKERHUB_USERNAME != '' }}
         with:
@@ -178,7 +204,7 @@ jobs:
             type=raw,value=${{ inputs.tag || github.ref_name }}
             type=raw,value=latest
       - uses: docker/build-push-action@v6
-        id: build
+        id: build-hub
         if: ${{ env.DOCKERHUB_USERNAME != '' }}
         with:
           context: .
@@ -189,7 +215,6 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Publish image digest to the release
-        if: ${{ env.DOCKERHUB_USERNAME != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
