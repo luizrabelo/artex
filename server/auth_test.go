@@ -70,6 +70,71 @@ func TestAuthInitFailsClosedWhenDataSourceUnavailable(t *testing.T) {
 	}
 }
 
+// The initial account is fixed as ARTEX: a divergent username on init must be
+// rejected explicitly (400, no account created) instead of being silently
+// discarded while the caller believes they chose their sign-in name. The
+// fixed name then signs in normally; the rejected name never exists.
+func TestAuthInitRejectsDivergentUsername(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v)", err)
+	}
+	defer m.Close()
+
+	s := &Server{m: m, jwtKey: []byte(strings.Repeat("k", 32))}
+	init := func(body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		s.authInit(w, httptest.NewRequest("POST", "/api/auth/init", strings.NewReader(body)))
+		return w
+	}
+
+	w := init(`{"username":"operator","password":"correct horse battery"}`)
+	if w.Code != 400 {
+		t.Fatalf("divergent username: status=%d want 400; body=%s", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), "token") {
+		t.Fatalf("must not issue a token for a divergent username: %s", w.Body.String())
+	}
+	if count, err := m.pg.CountUsers(); err != nil || count != 0 {
+		t.Fatalf("divergent username must not create an account: count=%d err=%v", count, err)
+	}
+
+	if w := init(`{"username":"ARTEX","password":"correct horse battery"}`); w.Code != 200 {
+		t.Fatalf("init as ARTEX: status=%d want 200; body=%s", w.Code, w.Body.String())
+	}
+	// The successful init/login below persist a real ARTEX account with
+	// session rows. Later tests in this package share this database and rely
+	// on its absence: session-aware auth rejects legacy (pre-session) tokens
+	// for users that have session rows (TestCoreTaskLifecyclePG), and step-up
+	// resolves the account hash over the legacy settings fallback whenever
+	// the ARTEX row exists (TestMCPServerPG). Remove both again to leave the
+	// shared database as found.
+	user, err := m.pg.GetUserByUsername("ARTEX")
+	if err != nil || user == nil {
+		t.Fatalf("init must create the ARTEX account: user=%v err=%v", user, err)
+	}
+	defer func() {
+		if err := m.pg.DeleteUserSessions(user.ID); err != nil {
+			t.Errorf("cleanup sessions: %v", err)
+		}
+		if err := m.pg.DeleteUserByUsername("ARTEX"); err != nil {
+			t.Errorf("cleanup user: %v", err)
+		}
+	}()
+
+	login := func(body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		s.authLogin(w, httptest.NewRequest("POST", "/api/auth/login", strings.NewReader(body)))
+		return w
+	}
+	if w := login(`{"username":"operator","password":"correct horse battery"}`); w.Code != 401 {
+		t.Fatalf("login as divergent name: status=%d want 401; body=%s", w.Code, w.Body.String())
+	}
+	if w := login(`{"username":"ARTEX","password":"correct horse battery"}`); w.Code != 200 {
+		t.Fatalf("login as ARTEX: status=%d want 200; body=%s", w.Code, w.Body.String())
+	}
+}
+
 func TestExtractTokenQueryOnlyOnSSEGETRoutes(t *testing.T) {
 	cases := []struct {
 		name       string
