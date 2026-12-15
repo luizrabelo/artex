@@ -571,10 +571,20 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
+		Username string `json:"username"`
 		Password string `json:"password"`
 	}
 	if err := decode(r, &req); err != nil || req.Password == "" {
 		writeErr(w, 400, "Password cannot be empty")
+		return
+	}
+	// The initial account is the fixed single-operator ARTEX account (see
+	// CreateUser below). Reject an explicitly different username instead of
+	// silently discarding it: callers that send one must find out the account
+	// they will actually sign in with is always ARTEX (the web UI never sends
+	// a username and shows ARTEX read-only at login).
+	if req.Username != "" && req.Username != "ARTEX" {
+		writeErr(w, 400, "The initial account is fixed as ARTEX; omit username or use ARTEX")
 		return
 	}
 	if msg := validatePassword(req.Password); msg != "" {

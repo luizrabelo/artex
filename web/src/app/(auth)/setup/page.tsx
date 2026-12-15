@@ -81,7 +81,7 @@ export default function SetupPage() {
             <p className="mx-auto max-w-xl text-muted-foreground">
               {unavailable
                 ? "The backend or database is temporarily unavailable. Setup has been disabled to avoid overwriting an existing password. Restore the service and try again."
-                : "Welcome to ARTEX. Set an account password to get started (at least 12 characters)."}
+                : "Welcome to ARTEX. This sets the password for the fixed administrator account (ARTEX) — at least 12 characters."}
             </p>
           </div>
           {unavailable ? (

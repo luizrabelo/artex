@@ -263,6 +263,29 @@ func (d *DB) UserHasAnySession(username string) (bool, error) {
 	return exists, nil
 }
 
+// DeleteUserByUsername removes the account row. Session rows referencing it
+// must be removed first (DeleteUserSessions) unless the FK cascades. Tests
+// exercising real init/login flows against a shared package database use it
+// to restore the no-account state other tests rely on (legacy password
+// fallback, first-init assumptions).
+func (d *DB) DeleteUserByUsername(username string) error {
+	if _, err := d.Exec(`DELETE FROM users WHERE username = $1`, username); err != nil {
+		return fmt.Errorf("delete user: %w", err)
+	}
+	return nil
+}
+
+// DeleteUserSessions removes every session row of a user. Unlike revocation
+// (rows stay for audit), deletion also clears UserHasAnySession — tests that
+// exercise real init/login flows against a shared package database use it to
+// restore the no-sessions state legacy-token tests rely on.
+func (d *DB) DeleteUserSessions(userID int64) error {
+	if _, err := d.Exec(`DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
+		return fmt.Errorf("delete user sessions: %w", err)
+	}
+	return nil
+}
+
 // DeleteExpiredSessions prunes rows past expiry (revoked rows too once
 // expired). Returns rows removed; run opportunistically at login.
 func (d *DB) DeleteExpiredSessions(before time.Time) (int64, error) {
