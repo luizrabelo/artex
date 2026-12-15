@@ -588,8 +588,8 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
         <p className="text-muted-foreground mb-3 text-xs">{tt("Select the MCP servers this agent can see.")}</p>
         <div className="grid gap-2">
           {mcp.map((m) => (
-            <label key={m.id} className="flex items-center gap-2 rounded-md border p-2 text-sm">
-              <Checkbox checked={mcpVisible.includes(m.id)} onCheckedChange={() => toggleMcp(m.id)} />
+            <label key={m.id} htmlFor={`mcp-vis-${m.id}`} className="flex items-center gap-2 rounded-md border p-2 text-sm">
+              <Checkbox id={`mcp-vis-${m.id}`} checked={mcpVisible.includes(m.id)} onCheckedChange={() => toggleMcp(m.id)} />
               {m.name}
               <span className="text-muted-foreground ml-auto text-xs">{m.transport}</span>
             </label>
@@ -602,9 +602,9 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
       <TabsContent value="skill" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <p className="text-muted-foreground mb-3 text-xs">{tt("Select the skills this agent can see.")}</p>
         <div className="grid gap-2">
-          {skills.map((s) => (
-            <label key={s.name} className="flex items-center gap-2 rounded-md border p-2 text-sm">
-              <Checkbox checked={skillVisible.includes(s.name)} onCheckedChange={() => toggleSkill(s.name)} />
+          {skills.map((s, i) => (
+            <label key={s.name} htmlFor={`skill-vis-${i}`} className="flex items-center gap-2 rounded-md border p-2 text-sm">
+              <Checkbox id={`skill-vis-${i}`} checked={skillVisible.includes(s.name)} onCheckedChange={() => toggleSkill(s.name)} />
               <span className="font-mono text-xs">{s.name}</span>
               {s.description && <span className="text-muted-foreground ml-auto truncate text-xs">{s.description}</span>}
             </label>
@@ -623,12 +623,14 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
             return (
               <label
                 key={t.key}
+                htmlFor={`tool-bind-${t.key}`}
                 className={cn(
                   "flex items-center gap-2 rounded-md border p-2 text-sm",
                   gated && "opacity-60",
                 )}
               >
                 <Checkbox
+                  id={`tool-bind-${t.key}`}
                   checked={t.agents.includes(agentKey)}
                   disabled={gated}
                   onCheckedChange={() => toggleTool(t)}
@@ -998,8 +1000,8 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
 
         {/* Schedule */}
         <div className="grid gap-1.5">
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onInterval} onCheckedChange={(v) => setOnInterval(!!v)} /> {tt("Scheduled")}</label>
+          <label htmlFor="trg-interval-on" className="flex items-center gap-2 text-sm">
+            <Checkbox id="trg-interval-on" checked={onInterval} onCheckedChange={(v) => setOnInterval(!!v)} /> {tt("Scheduled")}</label>
           {onInterval && (
             <div className="grid gap-1.5">
               <div className="flex items-center gap-2">
@@ -1016,8 +1018,8 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
 
         {/* finding */}
         <div className="grid gap-1.5">
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onFinding} onCheckedChange={(v) => setOnFinding(!!v)} /> {tt("When a finding is discovered")}</label>
+          <label htmlFor="trg-finding-on" className="flex items-center gap-2 text-sm">
+            <Checkbox id="trg-finding-on" checked={onFinding} onCheckedChange={(v) => setOnFinding(!!v)} /> {tt("When a finding is discovered")}</label>
           {onFinding && (
             <Textarea className="text-xs" rows={2} value={findingMsg}
               placeholder={tt("Message to send when a finding is discovered (task and finding details are included)")} onChange={(e) => setFindingMsg(e.target.value)} />
@@ -1026,8 +1028,8 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
 
         {/* Goal met */}
         <div className="grid gap-1.5">
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onGoalMet} onCheckedChange={(v) => setOnGoalMet(!!v)} /> {tt("When a goal is met")}</label>
+          <label htmlFor="trg-goal-on" className="flex items-center gap-2 text-sm">
+            <Checkbox id="trg-goal-on" checked={onGoalMet} onCheckedChange={(v) => setOnGoalMet(!!v)} /> {tt("When a goal is met")}</label>
           {onGoalMet && (
             <Textarea className="text-xs" rows={2} value={goalMsg}
               placeholder={tt("Message to send when a goal is met (task and goal details are included)")} onChange={(e) => setGoalMsg(e.target.value)} />
@@ -1036,8 +1038,8 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
 
         {/* Task timeout */}
         <div className="grid gap-1.5">
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onTaskTimeout} onCheckedChange={(v) => setOnTaskTimeout(!!v)} /> {tt("On task timeout")}</label>
+          <label htmlFor="trg-timeout-on" className="flex items-center gap-2 text-sm">
+            <Checkbox id="trg-timeout-on" checked={onTaskTimeout} onCheckedChange={(v) => setOnTaskTimeout(!!v)} /> {tt("On task timeout")}</label>
           {onTaskTimeout && (
             <Textarea className="text-xs" rows={2} value={taskTimeoutMsg}
               placeholder={tt("Message to send on task timeout (task ID and goal are included)")} onChange={(e) => setTaskTimeoutMsg(e.target.value)} />
@@ -1046,8 +1048,8 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
 
         {/* Tool call */}
         <div className="grid gap-1.5">
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onToolCall} onCheckedChange={(v) => setOnToolCall(!!v)} /> {tt("On tool call")}</label>
+          <label htmlFor="trg-toolcall-on" className="flex items-center gap-2 text-sm">
+            <Checkbox id="trg-toolcall-on" checked={onToolCall} onCheckedChange={(v) => setOnToolCall(!!v)} /> {tt("On tool call")}</label>
           {onToolCall && (
             <div className="grid gap-1.5">
               <div className="text-muted-foreground text-xs">
@@ -1056,8 +1058,8 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
                 {tools.length === 0 && <span className="text-muted-foreground text-xs">{tt("(No tools available)")}</span>}
                 <div className="grid gap-1">
                   {tools.map((tool) => (
-                    <label key={tool.key} className="flex items-start gap-2 text-xs">
-                      <Checkbox className="mt-0.5" checked={toolNames.includes(tool.key)}
+                    <label key={tool.key} htmlFor={`trg-tool-${tool.key}`} className="flex items-start gap-2 text-xs">
+                      <Checkbox id={`trg-tool-${tool.key}`} className="mt-0.5" checked={toolNames.includes(tool.key)}
                         onCheckedChange={() => toggleTool(tool.key)} />
                       <span className="min-w-0">
                         <span className="font-medium">{tool.key}</span>
@@ -1075,8 +1077,8 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
 
         {/* Task created */}
         <div className="grid gap-1.5">
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onTaskCreate} onCheckedChange={(v) => setOnTaskCreate(!!v)} /> {tt("On task creation")}</label>
+          <label htmlFor="trg-taskcreate-on" className="flex items-center gap-2 text-sm">
+            <Checkbox id="trg-taskcreate-on" checked={onTaskCreate} onCheckedChange={(v) => setOnTaskCreate(!!v)} /> {tt("On task creation")}</label>
           {onTaskCreate && (
             <Textarea className="text-xs" rows={2} value={taskCreateMsg}
               placeholder={tt("Message to send when a task is created (task ID and goal are included)")} onChange={(e) => setTaskCreateMsg(e.target.value)} />
